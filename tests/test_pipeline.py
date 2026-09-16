@@ -2,11 +2,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 
 from france_dashboard.analysis import build_comparison_frame
 from france_dashboard.pipeline import (
+    prepare_data,
     load_insee_population_series,
     load_recorded_safety,
     load_residence_title_series,
@@ -210,6 +212,34 @@ class DescriptiveComparisonTests(unittest.TestCase):
 
         self.assertEqual(comparison["period"].tolist(), ["2022", "2023"])
         self.assertIn("rupture en 2024", note)
+
+
+class MedallionPublishTests(unittest.TestCase):
+    def test_publishes_silver_gold_and_legacy_compatibility_outputs(self):
+        source_frame = pd.DataFrame(
+            [{"indicator_id": "fixture", "period": "2020", "geography_id": "FR", "value": 1.0}]
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with patch("france_dashboard.pipeline.load_residence_title_series", return_value=[source_frame]), \
+                    patch("france_dashboard.pipeline.load_insee_population_series", return_value=[]), \
+                    patch("france_dashboard.pipeline.load_recorded_safety", return_value=pd.DataFrame()), \
+                    patch("france_dashboard.pipeline.load_eurostat_series", return_value=[]):
+                result = prepare_data(
+                    raw_root=root / "raw",
+                    fallback_root=root / "fallback",
+                    output_root=root / "gold",
+                    silver_root=root / "silver",
+                    legacy_output_root=root / "processed",
+                )
+
+            self.assertEqual(len(result), 1)
+            self.assertTrue((root / "silver" / "observations.csv").is_file())
+            self.assertTrue((root / "gold" / "indicators.csv").is_file())
+            self.assertTrue((root / "processed" / "indicators.csv").is_file())
+            silver_manifest = json.loads((root / "silver" / "manifest.json").read_text())
+            gold_manifest = json.loads((root / "gold" / "manifest.json").read_text())
+            self.assertEqual(silver_manifest["dataset_version"], gold_manifest["dataset_version"])
 
 
 if __name__ == "__main__":

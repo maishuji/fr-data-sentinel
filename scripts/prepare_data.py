@@ -16,7 +16,9 @@ def main() -> int:
         print(f"Unable to prepare data: {error}")
         return 1
     print(f"Prepared {len(frame):,} observations across {frame['indicator_id'].nunique()} indicators.")
-    print("Output: data/processed/indicators.csv")
+    print("Gold output: data/gold/indicators.csv")
+    print("Silver output: data/silver/observations.csv")
+    print("Compatibility output: data/processed/indicators.csv")
     return 0
 
 

@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from france_dashboard.catalog import INDICATORS, REGIONS  # noqa: E402
 from france_dashboard.analysis import build_comparison_frame  # noqa: E402
 
-DATA_PATH = Path("data/processed/indicators.csv")
+GOLD_DATA_PATH = Path("data/gold/indicators.csv")
+LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
 COMMON_DOWNLOAD_COLUMNS = [
     "indicator_id", "period", "geography_id", "geography_name", "value", "unit",
     "denominator", "denominator_year", "denominator_value", "population_group",
@@ -32,9 +33,10 @@ COLORS = {
 
 
 def load_indicators() -> pd.DataFrame:
-    if not DATA_PATH.exists():
+    data_path = GOLD_DATA_PATH if GOLD_DATA_PATH.exists() else LEGACY_DATA_PATH
+    if not data_path.exists():
         return pd.DataFrame()
-    frame = pd.read_csv(DATA_PATH, dtype={"period": str, "geography_id": str}, keep_default_na=False)
+    frame = pd.read_csv(data_path, dtype={"period": str, "geography_id": str}, keep_default_na=False)
     for column in ("value", "count", "denominator_value"):
         if column in frame:
             frame[column] = pd.to_numeric(frame[column], errors="coerce")

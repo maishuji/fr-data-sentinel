@@ -1,0 +1,40 @@
+import unittest
+
+import pandas as pd
+
+from app import _series_figure, app
+
+
+class DashboardTests(unittest.TestCase):
+    def test_series_chart_uses_numeric_years_and_splits_at_source_break(self):
+        frame = pd.DataFrame(
+            [
+                {"indicator_id": "immigrant_population_share", "period": "2022", "geography_id": "FR", "value": 10.3, "break_id": ""},
+                {"indicator_id": "immigrant_population_share", "period": "2023", "geography_id": "FR", "value": 10.7, "break_id": ""},
+                {
+                    "indicator_id": "immigrant_population_share",
+                    "period": "2024",
+                    "geography_id": "FR",
+                    "value": 9.8,
+                    "break_id": "insee_population_census_2024",
+                },
+            ]
+        )
+
+        figure = _series_figure("immigrant_population_share", frame)
+
+        self.assertEqual(len(figure.data), 2)
+        self.assertEqual(list(figure.data[0].x), [2022, 2023])
+        self.assertEqual(list(figure.data[1].x), [2024])
+        self.assertEqual(figure.layout.xaxis.tickformat, ".0f")
+
+    def test_dash_layout_and_dependencies_are_served(self):
+        client = app.server.test_client()
+
+        self.assertEqual(client.get("/").status_code, 200)
+        self.assertEqual(client.get("/_dash-layout").status_code, 200)
+        self.assertEqual(client.get("/_dash-dependencies").status_code, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

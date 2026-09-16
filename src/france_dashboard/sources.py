@@ -1,0 +1,69 @@
+"""Authoritative source registry and Eurostat API query definitions."""
+
+RAW_DOWNLOADS = {
+    "insee_immigrant_population_2026": {
+        "url": "https://www.insee.fr/fr/statistiques/fichier/3633212/Essentiel_Immigres-Etrangers_donnees.xlsx",
+        "dataset_url": "https://www.insee.fr/fr/statistiques/3633212",
+        "publisher": "Insee",
+        "license": "Conditions de réutilisation Insee (voir la page source)",
+        "filename": "insee_immigres_etrangers_juin_2026.xlsx",
+        "fallback": "insee_immigres_etrangers_juin_2026.xlsx",
+        "release": "2026-06; estimations to 2025",
+    },
+    "interior_first_titles_2023": {
+        "url": "https://www.data.gouv.fr/api/1/datasets/r/c94fe165-fdc3-4dbe-b2ab-698f60daf574",
+        "dataset_url": "https://www.data.gouv.fr/datasets/titres-de-sejour-publication-du-27-juin-2024",
+        "publisher": "Ministère de l’Intérieur — DSED",
+        "license": "Licence Ouverte / Open Licence 2.0",
+        "filename": "admission_motif_juin_2024.csv",
+        "fallback": "admission_motif_juin_2024.csv",
+        "release": "2024-06",
+    },
+    "interior_valid_titles_2023": {
+        "url": "https://www.data.gouv.fr/api/1/datasets/r/09683b68-0519-44d6-aa0a-30b1cdeab144",
+        "dataset_url": "https://www.data.gouv.fr/datasets/titres-de-sejour-publication-du-27-juin-2024",
+        "publisher": "Ministère de l’Intérieur — DSED",
+        "license": "Licence Ouverte / Open Licence 2.0",
+        "filename": "stock_titres_valides_juin_2024.csv",
+        "fallback": "stock_titres_valides_juin_2024.csv",
+        "release": "2024-06",
+    },
+    "ssmsi_regional_2025": {
+        "url": "https://www.data.gouv.fr/api/1/datasets/r/75753852-aca0-4c53-bfd4-a29513358d2f",
+        "dataset_url": "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales",
+        "publisher": "Ministère de l’Intérieur — SSMSI",
+        "license": "Licence Ouverte / Open Licence 2.0",
+        "filename": "donnee-reg-data.gouv-2025-geographie2026-produit-le2026-06-25.csv",
+        "fallback": "delinquance_reg_2025.csv",
+        "release": "2026-07-09 / années 2016–2025",
+    },
+}
+
+EUROSTAT_SERIES = {
+    "eurostat_gov_debt": {
+        "dataset": "gov_10dd_edpt1",
+        "filters": {"freq": "A", "unit": "PC_GDP", "sector": "S13", "na_item": "GD", "geo": "FR"},
+        "indicator_id": "public_debt_gdp",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/gov_10dd_edpt1/default/table?lang=fr",
+    },
+    "eurostat_gdp_per_capita": {
+        "dataset": "nama_10_pc",
+        "filters": {"freq": "A", "unit": "CLV20_EUR_HAB", "na_item": "B1GQ", "geo": "FR"},
+        "indicator_id": "real_gdp_per_capita",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_pc/default/table?lang=fr",
+    },
+    "eurostat_unemployment": {
+        "dataset": "une_rt_a",
+        "filters": {"freq": "A", "age": "Y15-74", "unit": "PC_ACT", "sex": "T", "geo": "FR"},
+        "indicator_id": "unemployment_rate",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/une_rt_a/default/table?lang=fr",
+    },
+    "eurostat_employment_rate": {
+        "dataset": "lfsi_emp_a",
+        "filters": {"freq": "A", "indic_em": "EMP_LFS", "sex": "T", "age": "Y20-64", "unit": "PC_POP", "geo": "FR"},
+        "indicator_id": "employment_rate",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/lfsi_emp_a/default/table?lang=fr",
+    },
+}
+
+EUROSTAT_API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"

@@ -1,4 +1,4 @@
-.PHONY: create-env fetch-data prepare-data data run test
+.PHONY: create-env fetch-data prepare-data data run test lint
 
 create-env:
 	@echo "Creating virtual environment..."
@@ -20,3 +20,6 @@ run: prepare-data
 
 test:
 	PYTHONPATH=src venv/bin/python -m unittest discover -s tests -v
+
+lint:
+	PYLINTHOME=/tmp/pylint PYTHONPATH=src venv/bin/python -m pylint app.py scripts src tests

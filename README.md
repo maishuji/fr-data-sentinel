@@ -19,6 +19,18 @@ make prepare-data
 make run
 ```
 
+## Quality checks
+
+Run the same lint and test checks used by CI before opening a pull request:
+
+```bash
+make lint
+make test
+```
+
+CI also runs `pip-audit` against the pinned requirements and Hadolint for any
+Dockerfiles introduced by the deployment packaging.
+
 To archive a fresh copy of every source even when a previous copy exists:
 
 ```bash

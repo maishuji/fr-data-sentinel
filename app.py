@@ -1,32 +1,640 @@
+"""French-language Dash app for exploring documented indicators on France."""
+
+from pathlib import Path
+import sys
+
 import pandas as pd
-import dash
-from dash import html, dcc, dash_table
 import plotly.express as px
+from dash import Dash, Input, Output, State, dcc, html
 
-# Load data
-df = pd.read_csv("data/debt.csv")
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-# Initialize Dash app
-app = dash.Dash(__name__)
-app.title = "France Public Debt Dashboard"
+from france_dashboard.catalog import INDICATORS, REGIONS  # noqa: E402
+from france_dashboard.analysis import build_comparison_frame  # noqa: E402
 
-# Line chart
-fig = px.line(df, x="year", y="debt_in_billions", title="French Public Debt Over Time (in € Billions)")
+DATA_PATH = Path("data/processed/indicators.csv")
+COMMON_DOWNLOAD_COLUMNS = [
+    "indicator_id", "period", "geography_id", "geography_name", "value", "unit",
+    "denominator", "denominator_year", "denominator_value", "population_group",
+    "category", "count_unit", "count", "source_id", "source_release",
+    "retrieved_at", "status", "break_id", "notes",
+]
+COLORS = {
+    "ink": "#162d40",
+    "muted": "#586b7c",
+    "blue": "#296b8c",
+    "teal": "#4b9b8e",
+    "gold": "#d79a36",
+    "paper": "#f3f6f8",
+    "white": "#ffffff",
+    "line": "#d9e1e7",
+}
 
-# Layout
-app.layout = html.Div([
-    html.H1("💰 French Public Debt Dashboard", style={"textAlign": "center"}),
-    dcc.Graph(figure=fig),
-    html.H2("📊 Raw Data", style={"marginTop": "40px"}),
-    dash_table.DataTable(
-        data=df.to_dict('records'),
-        columns=[{"name": i, "id": i} for i in df.columns],
-        style_table={"overflowX": "auto"},
-        style_cell={"padding": "10px"},
-        style_header={"backgroundColor": "lightgrey", "fontWeight": "bold"},
+
+def load_indicators() -> pd.DataFrame:
+    if not DATA_PATH.exists():
+        return pd.DataFrame()
+    frame = pd.read_csv(DATA_PATH, dtype={"period": str, "geography_id": str}, keep_default_na=False)
+    for column in ("value", "count", "denominator_value"):
+        if column in frame:
+            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    return frame
+
+
+DATA = load_indicators()
+
+
+def _format_number(value: float, digits: int = 0) -> str:
+    if pd.isna(value):
+        return "Indisponible"
+    formatted = f"{value:,.{digits}f}"
+    return formatted.replace(",", " ").replace(".", ",")
+
+
+def _base_figure(figure):
+    figure.update_layout(
+        template="plotly_white",
+        margin={"l": 16, "r": 20, "t": 54, "b": 20},
+        font={"family": "Arial, sans-serif", "color": COLORS["ink"]},
+        title={"x": 0.02, "xanchor": "left", "font": {"size": 17}},
+        hovermode="x unified",
+        legend={"orientation": "h", "y": 1.02, "x": 1, "xanchor": "right"},
     )
-])
+    figure.update_xaxes(title=None, showgrid=False, linecolor=COLORS["line"])
+    figure.update_yaxes(gridcolor="#e7edf1", zeroline=False)
+    return figure
+
+
+def _panel(children, **style):
+    panel_style = {
+        "background": COLORS["white"],
+        "border": f"1px solid {COLORS['line']}",
+        "borderRadius": "12px",
+        "padding": "20px",
+        "boxShadow": "0 2px 8px rgba(22, 45, 64, .04)",
+    }
+    panel_style.update(style)
+    return html.Div(children, style=panel_style)
+
+
+def _source_note(indicator_id: str):
+    indicator = INDICATORS[indicator_id]
+    rows = DATA[DATA["indicator_id"].eq(indicator_id)] if not DATA.empty else DATA
+    provenance = []
+    if not rows.empty:
+        france_rows = rows[rows["geography_id"].eq("FR")].sort_values("period")
+        latest = france_rows.iloc[-1] if not france_rows.empty else rows.iloc[-1]
+        provenance.append(f"Dernière période préparée : {latest['period']}.")
+        if latest.get("source_release"):
+            provenance.append(f"Publication source : {latest['source_release']}.")
+        if latest.get("retrieved_at") and latest["retrieved_at"] != "not recorded":
+            provenance.append(f"Téléchargement : {latest['retrieved_at']}.")
+        if latest.get("status") and latest["status"] not in {"published", "final or not marked provisional"}:
+            provenance.append(f"Statut source : {latest['status']}.")
+    return html.Div(
+        [
+            html.P(indicator["description"], style={"margin": "0 0 6px"}),
+            html.P(indicator["note"], style={"margin": "0 0 8px", "color": COLORS["muted"]}),
+            html.P(" ".join(provenance), style={"margin": "0 0 8px", "color": COLORS["muted"], "fontSize": "12px"}) if provenance else html.Div(),
+            html.A(
+                "Ouvrir la source officielle ↗",
+                href=indicator["source_url"],
+                target="_blank",
+                rel="noreferrer",
+                style={"color": COLORS["blue"], "fontWeight": 600},
+            ),
+        ],
+        style={"fontSize": "14px", "lineHeight": "1.5"},
+    )
+
+
+def _empty_state(topic: str):
+    return _panel(
+        [
+            html.H3(f"Données {topic} indisponibles", style={"marginTop": 0}),
+            html.P("Préparez les sources locales avant d’ouvrir le tableau de bord."),
+            html.Code("make fetch-data && make prepare-data"),
+        ],
+        borderLeft=f"4px solid {COLORS['gold']}",
+    )
+
+
+def _latest_card(indicator_id: str, frame: pd.DataFrame | None = None, category: str | None = None):
+    source = DATA if frame is None else frame
+    rows = source[source["indicator_id"].eq(indicator_id)] if not source.empty else source
+    if category is not None and not rows.empty:
+        rows = rows[rows["category"].eq(category)]
+    if not rows.empty:
+        rows = rows[rows["geography_id"].eq("FR")].sort_values("period")
+    indicator = INDICATORS[indicator_id]
+    if rows.empty:
+        value_text, period_text = "En préparation", "Source à intégrer"
+        unit = indicator["unit"]
+        status = ""
+    else:
+        latest = rows.iloc[-1]
+        value = latest["count"] if indicator_id == "recorded_safety" else latest["value"]
+        if indicator_id == "recorded_safety":
+            digits = 0
+        elif "%" in str(latest.get("unit", "")):
+            digits = 1
+        elif "millions" in str(latest.get("unit", "")):
+            digits = 1
+        else:
+            digits = 0
+        value_text = _format_number(value, digits)
+        unit = latest["count_unit"] if indicator_id == "recorded_safety" else latest["unit"]
+        period_text = str(latest["period"])
+        status = str(latest.get("status", ""))
+    children = [
+        html.Div(indicator["label"], style={"fontSize": "14px", "color": COLORS["muted"], "minHeight": "38px"}),
+        html.Div(value_text, style={"fontSize": "26px", "fontWeight": 700, "color": COLORS["ink"], "margin": "12px 0 3px"}),
+        html.Div(f"{unit} · {period_text}", style={"fontSize": "12px", "color": COLORS["muted"]}),
+    ]
+    if status == "provisoire":
+        children.append(html.Div("Valeur provisoire", style={"color": "#8a5a00", "fontSize": "12px", "marginTop": "8px"}))
+    return _panel(children, padding="18px", minWidth="190px", flex="1 1 190px")
+
+
+def _series_figure(indicator_id: str, frame: pd.DataFrame | None = None):
+    source = DATA if frame is None else frame
+    rows = source[source["indicator_id"].eq(indicator_id)].copy() if not source.empty else source
+    if not rows.empty:
+        rows = rows[rows["geography_id"].eq("FR")].copy()
+        rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
+        rows = rows.sort_values("_year")
+    if rows.empty:
+        return _base_figure(px.line(title=INDICATORS[indicator_id]["label"]))
+    indicator = INDICATORS[indicator_id]
+    if "break_id" not in rows:
+        rows["break_id"] = ""
+    max_gap_years = indicator.get("max_gap_years", 1)
+    gap = rows["_year"].diff().gt(max_gap_years) | rows["_year"].diff().lt(1)
+    source_break = rows["break_id"].fillna("").astype(str).ne("")
+    rows["_segment"] = (gap | source_break).cumsum()
+    figure = px.line(
+        rows,
+        x="_year",
+        y="value",
+        line_group="_segment",
+        markers=True,
+        title=indicator["label"],
+        hover_data=[column for column in ("status", "source_release") if column in rows],
+        color_discrete_sequence=[COLORS["blue"]],
+    )
+    figure.update_traces(line={"color": COLORS["blue"], "width": 3}, marker={"size": 7})
+    figure.update_yaxes(title=indicator["unit"])
+    figure.update_xaxes(tickformat=".0f")
+    return _base_figure(figure)
+
+
+def _overview_page():
+    if DATA.empty:
+        return _empty_state("du tableau de bord")
+
+    economy_cards = [_latest_card(indicator_id) for indicator_id in ("real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp")]
+    migration_cards = [
+        _latest_card(indicator_id)
+        for indicator_id in (
+            "immigrant_population_share",
+            "foreign_population_share",
+            "first_residence_titles",
+            "valid_residence_titles",
+        )
+    ]
+    crime_cards = [_latest_card("recorded_safety", category="Homicides")]
+    return html.Div(
+        [
+            _panel(
+                [
+                    html.Div("QUESTION OUVERTE", style={"fontSize": "11px", "fontWeight": 700, "letterSpacing": "1.5px", "color": COLORS["blue"]}),
+                    html.H2("Comment la France évolue-t-elle ?", style={"margin": "8px 0", "fontSize": "30px"}),
+                    html.P(
+                        "Comparez les indicateurs, leurs périodes et leurs sources. Les tendances peuvent diverger; "
+                        "aucun score unique ne résume la trajectoire du pays.",
+                        style={"maxWidth": "860px", "fontSize": "16px", "lineHeight": "1.6", "color": COLORS["muted"]},
+                    ),
+                ],
+                padding="26px",
+            ),
+            html.H3("Économie et finances publiques", style={"margin": "28px 0 12px"}),
+            html.Div(economy_cards, style={"display": "flex", "gap": "14px", "flexWrap": "wrap"}),
+            html.H3("Population et immigration", style={"margin": "28px 0 12px"}),
+            html.Div(migration_cards, style={"display": "flex", "gap": "14px", "flexWrap": "wrap"}),
+            html.H3("Sécurité", style={"margin": "28px 0 12px"}),
+            html.Div(crime_cards, style={"display": "flex", "gap": "14px", "flexWrap": "wrap"}),
+            html.P(
+                "Les valeurs affichées sont des indicateurs distincts. Une évolution simultanée ne prouve pas un lien de cause à effet.",
+                style={"fontSize": "13px", "color": COLORS["muted"], "marginTop": "24px"},
+            ),
+        ]
+    )
+
+
+def _economy_page():
+    options = [
+        {"label": INDICATORS[indicator_id]["label"], "value": indicator_id}
+        for indicator_id in ("real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp")
+    ]
+    return html.Div(
+        [
+            _empty_state("économiques") if DATA.empty or not DATA["indicator_id"].isin(["public_debt_gdp", "real_gdp_per_capita", "employment_rate", "unemployment_rate"]).any() else html.Div(),
+            _panel(
+                [
+                    html.H2("Économie et finances publiques", style={"marginTop": 0}),
+                    html.P("Les séries distinguent l’activité moyenne, le marché du travail et l’endettement public.", style={"color": COLORS["muted"]}),
+                    dcc.Dropdown(id="economy-indicator", options=options, value="real_gdp_per_capita", clearable=False, style={"maxWidth": "480px"}),
+                ]
+            ),
+            _panel(dcc.Graph(id="economy-chart", config={"displaylogo": False}), marginTop="16px"),
+            html.Div(id="economy-source-note", style={"marginTop": "14px"}),
+            html.Button("Télécharger les données CSV", id="economy-download-button", n_clicks=0, style=BUTTON_STYLE),
+            dcc.Download(id="economy-download"),
+        ]
+    )
+
+
+def _migration_page():
+    options = [
+        {"label": INDICATORS[indicator_id]["label"], "value": indicator_id}
+        for indicator_id in (
+            "immigrant_population_share", "foreign_population_share",
+            "immigrant_population_count", "foreign_population_count",
+            "first_residence_titles", "valid_residence_titles",
+        )
+    ]
+    return html.Div(
+        [
+            _empty_state("de population et d’immigration") if DATA.empty or not DATA["indicator_id"].isin(["first_residence_titles", "valid_residence_titles", "immigrant_population_share", "foreign_population_share"]).any() else html.Div(),
+            _panel(
+                [
+                    html.H2("Population et immigration", style={"marginTop": 0}),
+                    html.P(
+                        "L’Insee distingue les immigrés (lieu de naissance et nationalité à la naissance) des étrangers (nationalité actuelle). "
+                        "Les premiers titres sont un flux annuel et les titres valides un stock administratif; aucun ne mesure le solde migratoire.",
+                        style={"color": COLORS["muted"], "maxWidth": "900px", "lineHeight": "1.55"},
+                    ),
+                    dcc.Dropdown(id="migration-indicator", options=options, value="first_residence_titles", clearable=False, style={"maxWidth": "480px"}),
+                ]
+            ),
+            _panel(dcc.Graph(id="migration-chart", config={"displaylogo": False}), marginTop="16px"),
+            html.Div(id="migration-source-note", style={"marginTop": "14px"}),
+            html.Button("Télécharger les données CSV", id="migration-download-button", n_clicks=0, style=BUTTON_STYLE),
+            dcc.Download(id="migration-download"),
+        ]
+    )
+
+
+def _crime_page():
+    crime = DATA[DATA["indicator_id"].eq("recorded_safety")] if not DATA.empty else pd.DataFrame()
+    categories = sorted(crime["category"].dropna().unique()) if not crime.empty else ["Homicides", "Cambriolages de logement"]
+    geography_options = [{"label": "France (somme des régions)", "value": "FR"}]
+    geography_options += [
+        {"label": name, "value": code}
+        for code, name in sorted(REGIONS.items(), key=lambda item: item[1])
+        if code in crime["geography_id"].values
+    ]
+    return html.Div(
+        [
+            _empty_state("de sécurité") if crime.empty else html.Div(),
+            _panel(
+                [
+                    html.H2("Sécurité et délinquance enregistrée", style={"marginTop": 0}),
+                    html.P(
+                        "Les enregistrements ne couvrent pas tous les faits. Selon la catégorie, l’unité compte des victimes, "
+                        "des infractions, des véhicules ou des personnes mises en cause; ces unités ne s’additionnent pas.",
+                        style={"color": COLORS["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
+                    ),
+                    html.Div(
+                        [
+                            html.Div([html.Label("Indicateur"), dcc.Dropdown(id="crime-category", options=categories, value="Homicides", clearable=False)]),
+                            html.Div([html.Label("Territoire"), dcc.Dropdown(id="crime-geography", options=geography_options, value="FR", clearable=False)]),
+                            html.Div([html.Label("Mesure"), dcc.RadioItems(id="crime-metric", options=[{"label": "Taux", "value": "rate"}, {"label": "Nombre", "value": "count"}], value="rate", inline=True)]),
+                        ],
+                        style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(210px, 1fr))", "gap": "14px"},
+                    ),
+                ]
+            ),
+            _panel(dcc.Graph(id="crime-chart", config={"displaylogo": False}), marginTop="16px"),
+            html.Div(id="crime-source-note", style={"marginTop": "14px"}),
+            html.Button("Télécharger les données CSV", id="crime-download-button", n_clicks=0, style=BUTTON_STYLE),
+            dcc.Download(id="crime-download"),
+        ]
+    )
+
+
+def _comparison_page():
+    geography_options = [{"label": "France (somme des régions)", "value": "FR"}]
+    if not DATA.empty:
+        available_geographies = set(DATA.loc[DATA["indicator_id"].eq("recorded_safety"), "geography_id"].astype(str))
+        geography_options += [
+            {"label": name, "value": code}
+            for code, name in sorted(REGIONS.items(), key=lambda item: item[1])
+            if code in available_geographies
+        ]
+    crime_rows = DATA[DATA["indicator_id"].eq("recorded_safety")] if not DATA.empty else pd.DataFrame()
+    categories = sorted(crime_rows["category"].dropna().unique()) if not crime_rows.empty else ["Homicides"]
+    return html.Div(
+        [
+            _empty_state("comparatives") if DATA.empty else html.Div(),
+            _panel(
+                [
+                    html.H2("Comparer des trajectoires", style={"marginTop": 0}),
+                    html.P(
+                        "Cette vue aligne deux séries nationales sur leurs années communes et fixe la première année à 100. "
+                        "Elle décrit des évolutions agrégées; elle n’estime pas l’effet de l’immigration sur un résultat.",
+                        style={"color": COLORS["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
+                    ),
+                    html.Div(
+                        [
+                            html.Div(
+                                [
+                                    html.Label("Mesure migratoire"),
+                                    dcc.Dropdown(
+                                        id="comparison-migration",
+                                        options=[
+                                            {"label": INDICATORS[key]["label"], "value": key}
+                                            for key in ("first_residence_titles", "valid_residence_titles", "immigrant_population_share", "foreign_population_share")
+                                        ],
+                                        value="first_residence_titles",
+                                        clearable=False,
+                                    ),
+                                ]
+                            ),
+                            html.Div(
+                                [
+                                    html.Label("Résultat à comparer"),
+                                    dcc.Dropdown(
+                                        id="comparison-outcome",
+                                        options=[
+                                            {"label": INDICATORS[key]["label"], "value": key}
+                                            for key in ("real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp", "recorded_safety")
+                                        ],
+                                        value="recorded_safety",
+                                        clearable=False,
+                                    ),
+                                ]
+                            ),
+                            html.Div(
+                                [html.Label("Catégorie de sécurité"), dcc.Dropdown(id="comparison-category", options=categories, value="Homicides", clearable=False)],
+                                id="comparison-category-control",
+                            ),
+                            html.Div(
+                                [html.Label("Territoire de sécurité"), dcc.Dropdown(id="comparison-geography", options=geography_options, value="FR", clearable=False)],
+                                id="comparison-geography-control",
+                            ),
+                            html.Div(
+                                [
+                                    html.Label("Mesure de sécurité"),
+                                    dcc.RadioItems(
+                                        id="comparison-crime-measure",
+                                        options=[{"label": "Taux", "value": "rate"}, {"label": "Nombre", "value": "count"}],
+                                        value="rate",
+                                        inline=True,
+                                    ),
+                                ],
+                                id="comparison-crime-measure-control",
+                            ),
+                        ],
+                        style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))", "gap": "14px"},
+                    ),
+                ]
+            ),
+            _panel(dcc.Graph(id="comparison-chart", config={"displaylogo": False}), marginTop="16px"),
+            html.Div(id="comparison-source-note", style={"marginTop": "14px"}),
+            html.Button("Télécharger la comparaison CSV", id="comparison-download-button", n_clicks=0, style=BUTTON_STYLE),
+            dcc.Download(id="comparison-download"),
+        ]
+    )
+
+
+BUTTON_STYLE = {
+    "marginTop": "14px",
+    "background": COLORS["blue"],
+    "color": "white",
+    "border": 0,
+    "borderRadius": "8px",
+    "padding": "11px 16px",
+    "fontWeight": 600,
+    "cursor": "pointer",
+}
+
+TAB_STYLE = {"padding": "13px 17px", "fontWeight": 600, "color": COLORS["muted"]}
+TAB_SELECTED_STYLE = {"padding": "13px 17px", "fontWeight": 700, "color": COLORS["blue"], "borderTop": f"3px solid {COLORS['blue']}"}
+
+app = Dash(__name__)
+app.title = "La France en données"
+app.layout = html.Div(
+    [
+        html.Header(
+            [
+                html.Div("FRANCE / INDICATEURS", style={"fontSize": "11px", "fontWeight": 700, "letterSpacing": "1.8px", "color": COLORS["teal"]}),
+                html.H1("La France en données", style={"margin": "6px 0 4px", "fontSize": "30px"}),
+                html.Div("Des séries vérifiables, des définitions visibles, des conclusions ouvertes.", style={"color": COLORS["muted"]}),
+            ],
+            style={"maxWidth": "1220px", "margin": "0 auto", "padding": "24px 24px 14px"},
+        ),
+        html.Main(
+            dcc.Tabs(
+                id="dashboard-tabs",
+                value="overview",
+                colors={"border": COLORS["line"], "primary": COLORS["blue"], "background": COLORS["paper"]},
+                children=[
+                    dcc.Tab(label="Vue d’ensemble", value="overview", children=[_overview_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Économie", value="economy", children=[_economy_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Population et immigration", value="migration", children=[_migration_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Sécurité", value="crime", children=[_crime_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Comparaisons", value="comparison", children=[_comparison_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                ],
+            ),
+            style={"maxWidth": "1220px", "margin": "0 auto", "padding": "0 24px 40px"},
+        ),
+        html.Footer(
+            "Conçu pour une lecture descriptive. Sources et limites sont indiquées au niveau de chaque indicateur.",
+            style={"maxWidth": "1220px", "margin": "0 auto", "padding": "0 24px 28px", "color": COLORS["muted"], "fontSize": "12px"},
+        ),
+    ],
+    style={"background": COLORS["paper"], "minHeight": "100vh", "color": COLORS["ink"], "fontFamily": "Arial, sans-serif"},
+)
+
+@app.callback(Output("economy-chart", "figure"), Output("economy-source-note", "children"), Input("economy-indicator", "value"))
+def update_economy_chart(indicator_id):
+    return _series_figure(indicator_id), _panel(_source_note(indicator_id))
+
+
+@app.callback(Output("migration-chart", "figure"), Output("migration-source-note", "children"), Input("migration-indicator", "value"))
+def update_migration_chart(indicator_id):
+    return _series_figure(indicator_id), _panel(_source_note(indicator_id))
+
+
+@app.callback(Output("crime-chart", "figure"), Output("crime-source-note", "children"), Input("crime-category", "value"), Input("crime-geography", "value"), Input("crime-metric", "value"))
+def update_crime_chart(category, geography, metric):
+    if DATA.empty:
+        return _base_figure(px.line(title="Les données locales ne sont pas préparées")), _panel(_source_note("recorded_safety"))
+    rows = DATA[(DATA["indicator_id"].eq("recorded_safety")) & DATA["category"].eq(category) & DATA["geography_id"].eq(geography)].sort_values("period")
+    if rows.empty:
+        figure = _base_figure(px.line(title="Aucune observation disponible pour cette sélection"))
+        return figure, _panel(_source_note("recorded_safety"))
+    if metric == "count":
+        y_column = "count"
+        y_title = f"Nombre — unité : {rows['count_unit'].iloc[0]}"
+    else:
+        y_column = "value"
+        y_title = rows["unit"].iloc[-1]
+    title = f"{category} — {rows['geography_name'].iloc[0]}"
+    figure = px.line(rows, x="period", y=y_column, markers=True, title=title)
+    figure.update_traces(line={"color": COLORS["blue"], "width": 3}, marker={"size": 7})
+    figure.update_yaxes(title=y_title)
+    note = html.Div(
+        [
+            _source_note("recorded_safety"),
+            html.P(
+                f"Unité de compte de cette série : {rows['count_unit'].iloc[0]}. "
+                f"Millésime du dénominateur : {rows['denominator_year'].iloc[-1]}.",
+                style={"marginBottom": 0, "fontSize": "13px", "color": COLORS["muted"]},
+            ),
+        ]
+    )
+    return _base_figure(figure), _panel(note)
+
+
+def _download_indicator(indicator_id: str) -> pd.DataFrame:
+    if DATA.empty:
+        return pd.DataFrame(columns=COMMON_DOWNLOAD_COLUMNS)
+    frame = DATA[DATA["indicator_id"].eq(indicator_id)].copy()
+    keep = [column for column in COMMON_DOWNLOAD_COLUMNS if column in frame]
+    return frame[keep]
+
+
+@app.callback(Output("economy-download", "data"), Input("economy-download-button", "n_clicks"), State("economy-indicator", "value"), prevent_initial_call=True)
+def download_economy(_clicks, indicator_id):
+    return dcc.send_data_frame(_download_indicator(indicator_id).to_csv, f"{indicator_id}.csv", index=False)
+
+
+@app.callback(Output("migration-download", "data"), Input("migration-download-button", "n_clicks"), State("migration-indicator", "value"), prevent_initial_call=True)
+def download_migration(_clicks, indicator_id):
+    return dcc.send_data_frame(_download_indicator(indicator_id).to_csv, f"{indicator_id}.csv", index=False)
+
+
+@app.callback(Output("crime-download", "data"), Input("crime-download-button", "n_clicks"), State("crime-category", "value"), State("crime-geography", "value"), State("crime-metric", "value"), prevent_initial_call=True)
+def download_crime(_clicks, category, geography, metric):
+    if DATA.empty:
+        return dcc.send_data_frame(pd.DataFrame(columns=COMMON_DOWNLOAD_COLUMNS).to_csv, "ssmsi.csv", index=False)
+    frame = DATA[(DATA["indicator_id"].eq("recorded_safety")) & DATA["category"].eq(category) & DATA["geography_id"].eq(geography)].copy()
+    if metric == "count":
+        frame["value"] = frame["count"]
+        frame["unit"] = frame["count_unit"]
+    keep = [
+        column
+        for column in (
+            "period", "geography_id", "geography_name", "category", "value", "unit",
+            "denominator", "denominator_value", "denominator_year", "count", "count_unit",
+            "source_id", "source_release", "retrieved_at", "status", "break_id", "notes",
+        )
+        if column in frame
+    ]
+    return dcc.send_data_frame(frame[keep].to_csv, f"ssmsi_{category.lower().replace(' ', '_')}_{geography}.csv", index=False)
+
+
+def _build_comparison(migration_indicator, outcome_indicator, category, geography, metric):
+    comparison, migration_label, outcome_label, error = build_comparison_frame(
+        DATA, migration_indicator, outcome_indicator, category, geography, metric
+    )
+    if error and comparison.empty:
+        figure = _base_figure(px.line(title=error))
+        return comparison, figure, _panel(
+            [
+                html.P(error, style={"marginTop": 0}),
+                html.P(
+                    "Les séries sont agrégées et peuvent différer par définition, période, population couverte et pratiques d’enregistrement. "
+                    "Une co-évolution n’établit pas une causalité.",
+                    style={"color": COLORS["muted"]},
+                ),
+            ]
+        )
+    long = pd.concat(
+        [
+            comparison[["period", "migration_index"]].rename(columns={"migration_index": "index"}).assign(series=migration_label),
+            comparison[["period", "outcome_index"]].rename(columns={"outcome_index": "index"}).assign(series=outcome_label),
+        ],
+        ignore_index=True,
+    )
+    figure = px.line(long, x="period", y="index", color="series", markers=True, title="Évolutions relatives sur la période commune")
+    figure.update_traces(line={"width": 3}, marker={"size": 7})
+    figure.update_yaxes(title="Index (première année commune = 100)")
+    base_period = comparison["period"].iloc[0]
+    summary = html.P(
+        f"{len(comparison)} années communes, de {comparison['period'].iloc[0]} à {comparison['period'].iloc[-1]}; "
+        f"chaque série vaut 100 en {base_period}. Les valeurs brutes et leurs unités restent disponibles au téléchargement.",
+        style={"marginTop": 0},
+    )
+    flagged_status = []
+    for column, label in (("migration_status", "mesure migratoire"), ("outcome_status", "résultat")):
+        statuses = sorted(
+            status for status in comparison[column].dropna().astype(str).unique()
+            if status not in {"published", "final or not marked provisional", ""}
+        )
+        if statuses:
+            flagged_status.append(f"{label} : {', '.join(statuses)}")
+    source_status_note = html.P(
+        "Statut des observations communes — " + "; ".join(flagged_status) + ".",
+        style={"fontSize": "13px", "color": COLORS["muted"]},
+    ) if flagged_status else html.Div()
+    limitation = html.P(
+                "Lecture descriptive uniquement : une mesure migratoire et un résultat peuvent évoluer ensemble "
+        "sans relation de cause à effet. L’âge, la structure urbaine, l’emploi, la population et les changements de mesure "
+        "peuvent aussi contribuer aux évolutions.",
+        style={"color": COLORS["muted"], "lineHeight": "1.55"},
+    )
+    comparison_caveat = html.P(error, style={"fontSize": "13px", "color": COLORS["muted"]}) if error else html.Div()
+    notes = html.Div([summary, comparison_caveat, source_status_note, limitation, _source_note(migration_indicator), _source_note(outcome_indicator)])
+    return comparison, _base_figure(figure), _panel(notes)
+
+
+@app.callback(
+    Output("comparison-chart", "figure"),
+    Output("comparison-source-note", "children"),
+    Input("comparison-migration", "value"),
+    Input("comparison-outcome", "value"),
+    Input("comparison-category", "value"),
+    Input("comparison-geography", "value"),
+    Input("comparison-crime-measure", "value"),
+)
+def update_comparison_chart(migration_indicator, outcome_indicator, category, geography, metric):
+    _, figure, note = _build_comparison(migration_indicator, outcome_indicator, category, geography, metric)
+    return figure, note
+
+
+@app.callback(
+    Output("comparison-category-control", "style"),
+    Output("comparison-geography-control", "style"),
+    Output("comparison-crime-measure-control", "style"),
+    Input("comparison-outcome", "value"),
+)
+def toggle_crime_controls(outcome_indicator):
+    show = {"display": "block"}
+    hide = {"display": "none"}
+    style = show if outcome_indicator == "recorded_safety" else hide
+    return style, style, style
+
+
+@app.callback(
+    Output("comparison-download", "data"),
+    Input("comparison-download-button", "n_clicks"),
+    State("comparison-migration", "value"),
+    State("comparison-outcome", "value"),
+    State("comparison-category", "value"),
+    State("comparison-geography", "value"),
+    State("comparison-crime-measure", "value"),
+    prevent_initial_call=True,
+)
+def download_comparison(_clicks, migration_indicator, outcome_indicator, category, geography, metric):
+    comparison, _, _ = _build_comparison(migration_indicator, outcome_indicator, category, geography, metric)
+    filename = f"comparison_{migration_indicator}_{outcome_indicator}.csv"
+    if outcome_indicator == "recorded_safety":
+        filename = f"comparison_{migration_indicator}_{category.lower().replace(' ', '_')}_{geography}.csv"
+    return dcc.send_data_frame(comparison.to_csv, filename, index=False)
+
 
 if __name__ == "__main__":
-    app.run(debug=True)
-
+    app.run(debug=False)

@@ -1,0 +1,521 @@
+"""Turn source releases into a documented, chart-ready indicator table."""
+
+from __future__ import annotations
+
+import csv
+import json
+import re
+import unicodedata
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from .catalog import INDICATORS, REGIONS
+from .sources import EUROSTAT_SERIES, RAW_DOWNLOADS
+
+COMMON_COLUMNS = [
+    "indicator_id",
+    "period",
+    "geography_id",
+    "geography_name",
+    "value",
+    "unit",
+    "denominator",
+    "denominator_year",
+    "population_group",
+    "source_id",
+    "source_release",
+    "retrieved_at",
+    "status",
+    "break_id",
+    "notes",
+    "category",
+    "count_unit",
+    "count",
+    "denominator_value",
+]
+
+
+def _read_manifest(raw_root: Path) -> dict[str, Any]:
+    manifest_path = raw_root / "manifest.json"
+    if not manifest_path.exists():
+        return {"sources": {}}
+    with manifest_path.open(encoding="utf-8") as source_file:
+        return json.load(source_file)
+
+
+def _source_path(
+    source_id: str,
+    raw_root: Path,
+    fallback_root: Path,
+    manifest: dict[str, Any],
+) -> tuple[Path | None, dict[str, Any]]:
+    metadata = manifest.get("sources", {}).get(source_id, {})
+    relative_path = metadata.get("path")
+    if relative_path:
+        path = raw_root / relative_path
+        if path.is_file():
+            return path, metadata
+
+    spec = RAW_DOWNLOADS.get(source_id, {})
+    fallback = spec.get("fallback")
+    if fallback and (fallback_root / fallback).is_file():
+        return fallback_root / fallback, {
+            "source_release": spec.get("release", "release not recorded locally"),
+            "retrieved_at": "not recorded",
+        }
+    return None, metadata
+
+
+def _clean_label(value: str) -> str:
+    normalized = unicodedata.normalize("NFKC", value).replace("\xa0", " ")
+    return " ".join(normalized.split()).casefold()
+
+
+def _read_table(path: Path) -> list[list[str]]:
+    raw_text = path.read_text(encoding="cp1252")
+    probe_lines = [line for line in raw_text.splitlines()[:12] if line.strip()]
+    delimiter = max(("\t", ";", ","), key=lambda item: sum(line.count(item) for line in probe_lines))
+    return list(csv.reader(raw_text.splitlines(keepends=True), delimiter=delimiter))
+
+
+def _parse_count(value: str) -> float | None:
+    token = unicodedata.normalize("NFKC", value).strip().replace("\xa0", " ")
+    if not token or token in {"-", "n.c.", "nc", "..."}:
+        return None
+    token = token.replace(" ", "")
+    if "," in token and "." not in token:
+        token = token.replace(",", ".")
+    try:
+        return float(token)
+    except ValueError:
+        return None
+
+
+def _find_year_header(rows: list[list[str]]) -> tuple[int, list[tuple[int, int, str]]]:
+    year_pattern = re.compile(r"^((?:19|20)\d{2})")
+    for row_index, row in enumerate(rows[:18]):
+        years: list[tuple[int, int, str]] = []
+        for column_index, cell in enumerate(row):
+            match = year_pattern.match(cell.strip())
+            if match:
+                years.append((column_index, int(match.group(1)), cell.strip()))
+        if len(years) >= 5:
+            return row_index, years
+    raise ValueError("No annual year header with at least five years was found.")
+
+
+def _parse_annual_total(
+    path: Path,
+    row_labels: set[str],
+    source_id: str,
+    metadata: dict[str, Any],
+    indicator_id: str,
+    notes: str,
+) -> pd.DataFrame:
+    rows = _read_table(path)
+    _, year_columns = _find_year_header(rows)
+    selected_row: list[str] | None = None
+    selected_values: list[tuple[int, int, str, float | None]] = []
+
+    for row in rows:
+        if not any(_clean_label(cell) in row_labels for cell in row):
+            continue
+        values = [
+            (column, year, header, _parse_count(row[column]) if column < len(row) else None)
+            for column, year, header in year_columns
+        ]
+        if sum(value is not None for _, _, _, value in values) >= 5:
+            selected_row = row
+            selected_values = values
+            break
+
+    if selected_row is None:
+        raise ValueError(f"Could not find an annual total row in {path.name}.")
+
+    indicator = INDICATORS[indicator_id]
+    observations = []
+    for _, year, year_label, value in selected_values:
+        if value is None:
+            continue
+        observations.append(
+            {
+                "indicator_id": indicator_id,
+                "period": str(year),
+                "geography_id": "FR",
+                "geography_name": "France",
+                "value": value,
+                "unit": indicator["unit"],
+                "denominator": "",
+                "denominator_year": "",
+                "population_group": indicator["description"],
+                "source_id": source_id,
+                "source_release": metadata.get("source_release", "release not recorded"),
+                "retrieved_at": metadata.get("retrieved_at", "not recorded"),
+                "status": "provisoire" if "provisoire" in year_label.casefold() else "final or not marked provisional",
+                "break_id": "",
+                "notes": notes,
+            }
+        )
+    if not observations:
+        raise ValueError(f"No numeric annual values were found in {path.name}.")
+    return pd.DataFrame(observations)
+
+
+def load_residence_title_series(
+    raw_root: Path = Path("data/raw"), fallback_root: Path = Path("data")
+) -> list[pd.DataFrame]:
+    """Read the 2024 publication's historical first-title and valid-title totals."""
+    manifest = _read_manifest(raw_root)
+    series: list[pd.DataFrame] = []
+
+    source_id = "interior_first_titles_2023"
+    path, metadata = _source_path(source_id, raw_root, fallback_root, manifest)
+    if path:
+        series.append(
+            _parse_annual_total(
+                path,
+                {"total (hors britanniques)"},
+                source_id,
+                metadata,
+                "first_residence_titles",
+                "Série de la publication de juin 2024; dernière année provisoire si indiqué par la source.",
+            )
+        )
+
+    source_id = "interior_valid_titles_2023"
+    path, metadata = _source_path(source_id, raw_root, fallback_root, manifest)
+    if path:
+        series.append(
+            _parse_annual_total(
+                path,
+                {"total (hors britanniques)"},
+                source_id,
+                metadata,
+                "valid_residence_titles",
+                "Stock au 31 décembre; série de la publication de juin 2024, hors Britanniques.",
+            )
+        )
+    return series
+
+
+def load_insee_population_series(
+    raw_root: Path = Path("data/raw"), fallback_root: Path = Path("data")
+) -> list[pd.DataFrame]:
+    """Read the Insee annual immigrant and foreign-national population table."""
+    source_id = "insee_immigrant_population_2026"
+    manifest = _read_manifest(raw_root)
+    path, metadata = _source_path(source_id, raw_root, fallback_root, manifest)
+    if path is None:
+        return []
+
+    table = pd.read_excel(path, sheet_name="Figure 5", header=None, dtype=object)
+    year_pattern = re.compile(r"^((?:19|20)\d{2})(?:\s*\(p\))?$", re.IGNORECASE)
+    columns = {
+        "immigrant_population_count": (3, 0.001),
+        "immigrant_population_share": (4, 1.0),
+        "foreign_population_count": (1, 0.001),
+        "foreign_population_share": (2, 1.0),
+    }
+    records: dict[str, list[dict[str, Any]]] = {indicator_id: [] for indicator_id in columns}
+    for row in table.itertuples(index=False, name=None):
+        if not row:
+            continue
+        year_label = str(row[0]).strip()
+        match = year_pattern.match(year_label)
+        if not match:
+            continue
+        year = int(match.group(1))
+        provisional = "(p)" in year_label.casefold()
+        for indicator_id, (column_index, conversion) in columns.items():
+            if column_index >= len(row):
+                continue
+            value = _parse_count(str(row[column_index]))
+            if value is None:
+                continue
+            indicator = INDICATORS[indicator_id]
+            records[indicator_id].append(
+                {
+                    "indicator_id": indicator_id,
+                    "period": str(year),
+                    "geography_id": "FR",
+                    "geography_name": "France",
+                    "value": value * conversion,
+                    "unit": indicator["unit"],
+                    "denominator": "population totale" if "share" in indicator_id else "",
+                    "denominator_year": str(year) if "share" in indicator_id else "",
+                    "population_group": indicator["description"],
+                    "source_id": source_id,
+                    "source_release": metadata.get("source_release", "release not recorded"),
+                    "retrieved_at": metadata.get("retrieved_at", "not recorded"),
+                    "status": "provisoire" if provisional else "final or not marked provisional",
+                    "break_id": "insee_population_census_2024" if year >= 2024 else "",
+                    "notes": (
+                        "Série Insee; le champ géographique historique évolue dans le temps. "
+                        "Rupture de série signalée en 2024; ne pas relier les niveaux avant et après cette date."
+                    ),
+                }
+            )
+
+    return [pd.DataFrame(series) for series in records.values() if series]
+
+
+def _number_series(frame: pd.DataFrame, column: str) -> pd.Series:
+    return pd.to_numeric(frame[column].astype(str).str.replace(",", ".", regex=False), errors="coerce")
+
+
+def _crime_denominator_by_indicator(frame: pd.DataFrame) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for indicator, group in frame.groupby("indicateur", dropna=False):
+        rate = group["_rate"]
+        counts = group["_count"]
+        errors: dict[str, float] = {}
+        for denominator_name, denominator_column in (
+            ("population", "_population"),
+            ("logements", "_dwellings"),
+        ):
+            denominator = group[denominator_column]
+            expected = counts / denominator * 1000
+            differences = (rate - expected).abs().dropna()
+            errors[denominator_name] = float(differences.median()) if not differences.empty else float("inf")
+        result[str(indicator)] = min(errors, key=errors.get)
+    return result
+
+
+def load_recorded_safety(
+    raw_root: Path = Path("data/raw"), fallback_root: Path = Path("data")
+) -> pd.DataFrame | None:
+    """Load SSMSI regional data, retaining source units and published rates."""
+    manifest = _read_manifest(raw_root)
+    path, metadata = _source_path("ssmsi_regional_2025", raw_root, fallback_root, manifest)
+    if path is None:
+        return None
+
+    frame = pd.read_csv(path, sep=";", decimal=",", encoding="utf-8-sig", dtype={"Code_region": str})
+    required = {
+        "Code_region", "annee", "indicateur", "unite_de_compte", "nombre",
+        "taux_pour_mille", "insee_pop", "insee_pop_millesime", "insee_log", "insee_log_millesime",
+    }
+    missing = required - set(frame.columns)
+    if missing:
+        raise ValueError(f"SSMSI source is missing expected columns: {', '.join(sorted(missing))}")
+
+    frame["Code_region"] = frame["Code_region"].astype(str).str.zfill(2)
+    frame["_count"] = _number_series(frame, "nombre")
+    frame["_rate"] = _number_series(frame, "taux_pour_mille")
+    frame["_population"] = _number_series(frame, "insee_pop")
+    frame["_dwellings"] = _number_series(frame, "insee_log")
+    frame["annee"] = pd.to_numeric(frame["annee"], errors="coerce").astype("Int64")
+    denominator_types = _crime_denominator_by_indicator(frame)
+    source_release = metadata.get("source_release", "2026-07-09; years 2016–2025")
+    retrieved_at = metadata.get("retrieved_at", "not recorded")
+    observations: list[dict[str, Any]] = []
+
+    def add_observation(group: pd.DataFrame, geography_id: str, geography_name: str, national: bool) -> None:
+        if group.empty:
+            return
+        indicator_name = str(group["indicateur"].iloc[0])
+        denominator_kind = denominator_types[indicator_name]
+        denominator_column = "_population" if denominator_kind == "population" else "_dwellings"
+        denominator_label = "habitants" if denominator_kind == "population" else "logements"
+        denominator_source_column = "insee_pop" if denominator_kind == "population" else "insee_log"
+        denominator_year_column = "insee_pop_millesime" if denominator_kind == "population" else "insee_log_millesime"
+        raw_count = group["_count"].sum(min_count=1)
+        denominator_value = group[denominator_column].sum(min_count=1)
+        if pd.isna(raw_count):
+            return
+        if national:
+            rate = (raw_count / denominator_value * 1000) if denominator_value and not pd.isna(denominator_value) else None
+            years = pd.to_numeric(group[denominator_year_column], errors="coerce").dropna().astype(int)
+            if years.empty:
+                denominator_year = "not supplied"
+            elif years.min() == years.max():
+                denominator_year = str(years.iloc[0])
+            else:
+                denominator_year = f"{years.min()}–{years.max()} (varies by region)"
+            rate_note = "Taux France calculé comme somme des comptes divisée par somme des dénominateurs régionaux. "
+        else:
+            rate = group["_rate"].iloc[0]
+            denominator_year = str(group[denominator_year_column].iloc[0])
+            denominator_value = group[denominator_column].iloc[0]
+            rate_note = "Taux par 1 000 publié par le SSMSI. "
+        observations.append(
+            {
+                "indicator_id": "recorded_safety",
+                "period": str(int(group["annee"].iloc[0])),
+                "geography_id": geography_id,
+                "geography_name": geography_name,
+                "value": rate,
+                "unit": f"pour 1 000 {denominator_label}",
+                "denominator": denominator_label,
+                "denominator_year": denominator_year,
+                "population_group": "faits enregistrés par la police et la gendarmerie",
+                "source_id": "ssmsi_regional_2025",
+                "source_release": source_release,
+                "retrieved_at": retrieved_at,
+                "status": "published",
+                "break_id": "",
+                "notes": (
+                    rate_note
+                    + "Millésime du dénominateur variable selon les régions. Les unités de compte changent selon l’indicateur."
+                ),
+                "category": indicator_name,
+                "count_unit": str(group["unite_de_compte"].iloc[0]),
+                "count": raw_count,
+                "denominator_value": denominator_value,
+            }
+        )
+
+    for (year, indicator), group in frame.groupby(["annee", "indicateur"], sort=True):
+        if pd.isna(year):
+            continue
+        for _, region_row in group.iterrows():
+            add_observation(pd.DataFrame([region_row]), region_row["Code_region"], REGIONS.get(region_row["Code_region"], region_row["Code_region"]), False)
+        add_observation(group, "FR", "France (somme des régions)", True)
+
+    return pd.DataFrame(observations)
+
+
+def parse_jsonstat_series(document: dict[str, Any]) -> list[tuple[str, float, str]]:
+    """Extract one Eurostat annual series from a filtered JSON-stat response."""
+    dimension_ids = document.get("id", [])
+    sizes = document.get("size", [])
+    dimensions = document.get("dimension", {})
+    if "time" not in dimension_ids:
+        raise ValueError("Eurostat response does not have a time dimension.")
+
+    category_indexes: dict[str, dict[str, int]] = {}
+    for dimension_id in dimension_ids:
+        indexes = dimensions.get(dimension_id, {}).get("category", {}).get("index", {})
+        if isinstance(indexes, list):
+            indexes = {code: position for position, code in enumerate(indexes)}
+        category_indexes[dimension_id] = indexes
+        if dimension_id != "time" and len(indexes) != 1:
+            raise ValueError(
+                f"Eurostat query must filter {dimension_id} to one value; got {len(indexes)}."
+            )
+
+    time_index = category_indexes["time"]
+    sorted_times = sorted(time_index.items(), key=lambda item: item[1])
+    values = document.get("value", [])
+    statuses = document.get("status", {})
+    results: list[tuple[str, float, str]] = []
+
+    for time_code, time_position in sorted_times:
+        coordinates = [
+            time_position if dimension_id == "time" else next(iter(category_indexes[dimension_id].values()))
+            for dimension_id in dimension_ids
+        ]
+        flat_position = 0
+        for index, coordinate in enumerate(coordinates):
+            stride = 1
+            for dimension_size in sizes[index + 1 :]:
+                stride *= dimension_size
+            flat_position += coordinate * stride
+
+        if isinstance(values, dict):
+            value = values.get(str(flat_position))
+        elif flat_position < len(values):
+            value = values[flat_position]
+        else:
+            value = None
+        if value is None:
+            continue
+        try:
+            numeric_value = float(value)
+        except (TypeError, ValueError):
+            continue
+
+        if isinstance(statuses, dict):
+            status = str(statuses.get(str(flat_position), ""))
+        elif flat_position < len(statuses):
+            status = str(statuses[flat_position] or "")
+        else:
+            status = ""
+        results.append((time_code, numeric_value, status))
+    return results
+
+
+def load_eurostat_series(raw_root: Path = Path("data/raw")) -> list[pd.DataFrame]:
+    """Load the most recent locally fetched Eurostat series for the MVP."""
+    manifest = _read_manifest(raw_root)
+    frames: list[pd.DataFrame] = []
+    for source_id, spec in EUROSTAT_SERIES.items():
+        metadata = manifest.get("sources", {}).get(source_id, {})
+        relative_path = metadata.get("path")
+        path = raw_root / relative_path if relative_path else None
+        if path is None or not path.is_file():
+            continue
+        document = json.loads(path.read_text(encoding="utf-8"))
+        source_release = document.get("updated", metadata.get("source_release", "release not recorded"))
+        indicator_id = spec["indicator_id"]
+        indicator = INDICATORS[indicator_id]
+        status_map = {
+            "p": "provisoire",
+            "e": "estimé",
+            "b": "rupture de série",
+            "d": "définition différente",
+            "bd": "rupture de série, définition différente",
+        }
+        records = []
+        for time_code, value, source_status in parse_jsonstat_series(document):
+            records.append(
+                {
+                    "indicator_id": indicator_id,
+                    "period": str(time_code),
+                    "geography_id": "FR",
+                    "geography_name": "France",
+                    "value": value,
+                    "unit": indicator["unit"],
+                    "denominator": "",
+                    "denominator_year": "",
+                    "population_group": indicator["description"],
+                    "source_id": source_id,
+                    "source_release": source_release,
+                    "retrieved_at": metadata.get("retrieved_at", "not recorded"),
+                    "status": status_map.get(source_status, "published" if not source_status else source_status),
+                    "break_id": "",
+                    "notes": indicator["note"],
+                }
+            )
+        if records:
+            frames.append(pd.DataFrame(records))
+    return frames
+
+
+def prepare_data(
+    raw_root: Path = Path("data/raw"),
+    fallback_root: Path = Path("data"),
+    output_root: Path = Path("data/processed"),
+) -> pd.DataFrame:
+    """Build the normalized chart-ready table, skipping unavailable source tracks."""
+    tables: list[pd.DataFrame] = []
+    tables.extend(load_residence_title_series(raw_root, fallback_root))
+    tables.extend(load_insee_population_series(raw_root, fallback_root))
+    safety = load_recorded_safety(raw_root, fallback_root)
+    if safety is not None and not safety.empty:
+        tables.append(safety)
+    tables.extend(load_eurostat_series(raw_root))
+
+    if not tables:
+        raise FileNotFoundError(
+            "No source data is available. Run `make fetch-data` and then `make prepare-data`."
+        )
+    normalized = pd.concat(tables, ignore_index=True, sort=False)
+    for column in COMMON_COLUMNS:
+        if column not in normalized:
+            normalized[column] = ""
+    normalized = normalized[COMMON_COLUMNS]
+    normalized["period"] = normalized["period"].astype(str)
+    output_root.mkdir(parents=True, exist_ok=True)
+    normalized.to_csv(output_root / "indicators.csv", index=False, encoding="utf-8")
+    (output_root / "indicator_catalog.json").write_text(
+        json.dumps(INDICATORS, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return normalized
+
+
+def now_utc_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()

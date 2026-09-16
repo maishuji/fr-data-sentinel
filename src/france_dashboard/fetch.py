@@ -1,0 +1,150 @@
+"""Fetch versioned source releases without overwriting earlier downloads."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import requests
+
+from .sources import EUROSTAT_API, EUROSTAT_SERIES, RAW_DOWNLOADS
+
+USER_AGENT = "fr-data-vigilante/0.1 (open-data research dashboard)"
+
+
+def _timestamp() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _version_stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def _write_release(
+    raw_root: Path,
+    source_id: str,
+    filename: str,
+    content: bytes,
+    metadata: dict[str, Any],
+) -> dict[str, Any]:
+    source_dir = raw_root / source_id
+    source_dir.mkdir(parents=True, exist_ok=True)
+    path = source_dir / filename
+    path.write_bytes(content)
+    release_metadata = {
+        **metadata,
+        "path": str(path.relative_to(raw_root)),
+        "retrieved_at": _timestamp(),
+        "sha256": _sha256(content),
+        "size_bytes": len(content),
+    }
+    return release_metadata
+
+
+def _load_manifest(raw_root: Path) -> dict[str, Any]:
+    path = raw_root / "manifest.json"
+    if not path.exists():
+        return {"sources": {}}
+    with path.open(encoding="utf-8") as manifest_file:
+        return json.load(manifest_file)
+
+
+def _save_manifest(raw_root: Path, manifest: dict[str, Any]) -> None:
+    raw_root.mkdir(parents=True, exist_ok=True)
+    temporary = raw_root / "manifest.json.tmp"
+    temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(raw_root / "manifest.json")
+
+
+def fetch_all(raw_root: Path = Path("data/raw"), refresh: bool = False) -> tuple[int, int]:
+    """Fetch registered CSV/JSON sources, recording each file in a manifest."""
+    raw_root.mkdir(parents=True, exist_ok=True)
+    manifest = _load_manifest(raw_root)
+    manifest.setdefault("sources", {})
+    session = requests.Session()
+    session.headers.update({"User-Agent": USER_AGENT})
+    failed = 0
+    fetched = 0
+
+    for source_id, spec in RAW_DOWNLOADS.items():
+        existing = manifest["sources"].get(source_id, {})
+        old_path = raw_root / existing.get("path", "") if existing.get("path") else None
+        if old_path and old_path.is_file() and not refresh:
+            print(f"Already present: {source_id} ({old_path.name})")
+            continue
+        stamp = _version_stamp() if refresh else "source-release"
+        filename = spec["filename"]
+        if refresh:
+            stem, suffix = Path(filename).stem, Path(filename).suffix
+            filename = f"{stem}_{stamp}{suffix}"
+        try:
+            response = session.get(spec["url"], timeout=60)
+            response.raise_for_status()
+            content = response.content
+            if not content or content.lstrip().startswith(b"<!DOCTYPE html"):
+                raise ValueError("The source returned an empty file or an HTML error page.")
+            metadata = {
+                "source_id": source_id,
+                "publisher": spec["publisher"],
+                "source_url": spec["url"],
+                "dataset_url": spec["dataset_url"],
+                "license": spec["license"],
+                "source_release": spec["release"],
+                "http_status": response.status_code,
+                "content_type": response.headers.get("content-type", ""),
+                "final_url": response.url,
+            }
+            record = _write_release(raw_root, source_id, filename, content, metadata)
+            manifest["sources"][source_id] = record
+            _save_manifest(raw_root, manifest)
+            fetched += 1
+            print(f"Fetched: {source_id} -> {record['path']}")
+        except (requests.RequestException, ValueError) as error:
+            failed += 1
+            print(f"Failed: {source_id}: {error}")
+
+    for source_id, spec in EUROSTAT_SERIES.items():
+        existing = manifest["sources"].get(source_id, {})
+        old_path = raw_root / existing.get("path", "") if existing.get("path") else None
+        if old_path and old_path.is_file() and not refresh:
+            print(f"Already present: {source_id} ({old_path.name})")
+            continue
+        timestamp = _version_stamp()
+        try:
+            params = {**spec["filters"], "lang": "EN", "sinceTimePeriod": "2000"}
+            response = session.get(f"{EUROSTAT_API}{spec['dataset']}", params=params, timeout=60)
+            response.raise_for_status()
+            document = response.json()
+            if document.get("class") != "dataset" or not document.get("value"):
+                raise ValueError("Eurostat returned an empty or unexpected JSON-stat response.")
+            content = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            filename = f"{spec['dataset']}_{timestamp}.json"
+            metadata = {
+                "source_id": source_id,
+                "dataset": spec["dataset"],
+                "publisher": "Eurostat",
+                "source_url": response.url,
+                "dataset_url": spec["source_url"],
+                "license": "Eurostat reuse policy",
+                "source_release": document.get("updated", "not provided"),
+                "http_status": response.status_code,
+                "content_type": response.headers.get("content-type", ""),
+                "final_url": response.url,
+            }
+            record = _write_release(raw_root, source_id, filename, content, metadata)
+            manifest["sources"][source_id] = record
+            _save_manifest(raw_root, manifest)
+            fetched += 1
+            print(f"Fetched: {source_id} -> {record['path']}")
+        except (requests.RequestException, ValueError, json.JSONDecodeError) as error:
+            failed += 1
+            print(f"Failed: {source_id}: {error}")
+
+    return fetched, failed

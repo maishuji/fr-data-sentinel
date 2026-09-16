@@ -1,0 +1,38 @@
+# France data dashboard
+
+A data-led dashboard for examining France's economic, population, and safety trends. The app shows individual indicators with their definitions and source notes; it does not combine them into a single “decline” score or infer causes from correlations.
+
+## Run locally
+
+```bash
+make create-env
+make data
+make run
+```
+
+`make data` downloads the registered public releases and creates `data/processed/indicators.csv`. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
+
+To rebuild charts from already downloaded files without fetching updates:
+
+```bash
+make prepare-data
+make run
+```
+
+To archive a fresh copy of every source even when a previous copy exists:
+
+```bash
+. venv/bin/activate && python scripts/fetch_data.py --refresh
+make prepare-data
+```
+
+## Data included in the first baseline
+
+- Eurostat annual general-government debt as a share of GDP, real GDP per capita, unemployment for ages 15–74, and the employment rate for ages 20–64.
+- Insee annual immigrant and foreign-national population counts and shares. Immigrant status is based on birthplace and nationality at birth; foreign-national status is based on current nationality. The source marks 2024 as a series break and the latest figure as provisional. Historical geographic coverage also changes before 2014.
+- Interior Ministry first residence-title flows and valid-title stocks from the June 2024 publication. These are administrative measures for defined groups and are not counts of all immigrants or net migration.
+- SSMSI annual regional recorded-crime indicators from 2016 through 2025. Categories use different count units; the source's per-thousand denominator can be residents or dwellings, depending on the indicator. Its reference year can vary by region.
+
+Downloaded releases, their retrieval metadata, and SHA-256 hashes are stored under `data/raw/`. Processed observations include source IDs, release details, units, denominators, and caveat notes. Source definitions and limitations are documented in the app and the indicator catalogue in `data/processed/indicator_catalog.json`.
+
+The dashboard is descriptive. Recorded crime is not all crime, “mis en cause” is not equivalent to conviction, and an aggregate relationship between migration and an outcome does not establish causation. Comparative charts stop before a flagged migration-series break, and time-series charts separate observations at reported breaks or gaps longer than the source’s expected cadence.

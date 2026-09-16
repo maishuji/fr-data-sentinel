@@ -1,4 +1,22 @@
+.PHONY: create-env fetch-data prepare-data data run test
+
 create-env:
 	@echo "Creating virtual environment..."
 	python3 -m venv venv
-	. venv/bin/activate && pip install -r requirements.txt
+	. venv/bin/activate && python -m pip install -r requirements.txt
+
+fetch-data:
+	. venv/bin/activate && python scripts/fetch_data.py
+
+prepare-data:
+	. venv/bin/activate && python scripts/prepare_data.py
+
+data:
+	$(MAKE) fetch-data
+	$(MAKE) prepare-data
+
+run: prepare-data
+	. venv/bin/activate && python app.py
+
+test:
+	PYTHONPATH=src venv/bin/python -m unittest discover -s tests -v

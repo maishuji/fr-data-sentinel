@@ -1,0 +1,216 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import pandas as pd
+
+from france_dashboard.analysis import build_comparison_frame
+from france_dashboard.pipeline import (
+    load_insee_population_series,
+    load_recorded_safety,
+    load_residence_title_series,
+    parse_jsonstat_series,
+)
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+class JsonStatTests(unittest.TestCase):
+    def test_extracts_annual_values_and_keeps_status_flags(self):
+        document = {
+            "id": ["freq", "geo", "time"],
+            "size": [1, 1, 3],
+            "dimension": {
+                "freq": {"category": {"index": {"A": 0}}},
+                "geo": {"category": {"index": {"FR": 0}}},
+                "time": {"category": {"index": {"2021": 2, "2019": 0, "2020": 1}}},
+            },
+            "value": {"0": 90.0, "2": 102.5},
+            "status": {"2": "p"},
+        }
+        self.assertEqual(parse_jsonstat_series(document), [("2019", 90.0, ""), ("2021", 102.5, "p")])
+
+
+class ResidenceTitleTests(unittest.TestCase):
+    def test_reads_tab_and_semicolon_tables_and_marks_provisional_year(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            raw_root = Path(temporary) / "raw"
+            first_id = "interior_first_titles_2023"
+            stock_id = "interior_valid_titles_2023"
+            (raw_root / first_id).mkdir(parents=True)
+            (raw_root / stock_id).mkdir(parents=True)
+            first_path = raw_root / first_id / "first.csv"
+            stock_path = raw_root / stock_id / "stock.csv"
+            first_path.write_bytes((PROJECT_ROOT / "tests/fixtures/admission_motif_minimal.csv").read_bytes())
+            stock_path.write_bytes((PROJECT_ROOT / "tests/fixtures/stock_valid_titles_minimal.csv").read_bytes())
+            (raw_root / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "sources": {
+                            first_id: {"path": f"{first_id}/first.csv", "source_release": "fixture", "retrieved_at": "2026-01-01"},
+                            stock_id: {"path": f"{stock_id}/stock.csv", "source_release": "fixture", "retrieved_at": "2026-01-01"},
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            first, stock = load_residence_title_series(raw_root, Path(temporary) / "fallback")
+
+            self.assertEqual(first["value"].tolist(), [100, 200, 300, 400, 450])
+            self.assertEqual(first.iloc[-1]["status"], "provisoire")
+            self.assertEqual(stock["value"].tolist(), [953, 965, 977, 988, 999])
+            self.assertEqual(stock.iloc[-1]["period"], "2023")
+
+
+class InseePopulationTests(unittest.TestCase):
+    def test_reads_population_counts_and_shares_and_flags_2024_break(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            raw_root = Path(temporary) / "raw"
+            source_id = "insee_immigrant_population_2026"
+            source_dir = raw_root / source_id
+            source_dir.mkdir(parents=True)
+            source_path = source_dir / "population.xlsx"
+            with pd.ExcelWriter(source_path, engine="openpyxl") as writer:
+                pd.DataFrame(
+                    [
+                        ["Figure 5", None, None, None, None],
+                        [None, None, None, None, None],
+                        ["Année", "Étrangers (milliers)", "Part (%)", "Immigrés (milliers)", "Part (%)"],
+                        ["2024 (p)", 6028, 8.8, 7726, 11.3],
+                        ["2023 (p)", 5622, 8.2, 7292, 10.7],
+                        ["2022", 5331, 7.8, 7029.1, 10.327769],
+                    ]
+                ).to_excel(writer, sheet_name="Figure 5", header=False, index=False)
+            (raw_root / "manifest.json").write_text(
+                json.dumps(
+                    {"sources": {source_id: {"path": f"{source_id}/population.xlsx", "source_release": "fixture", "retrieved_at": "2026-01-01"}}}
+                ),
+                encoding="utf-8",
+            )
+
+            immigrant_count, immigrant_share, foreign_count, foreign_share = load_insee_population_series(
+                raw_root, Path(temporary) / "fallback"
+            )
+
+            self.assertAlmostEqual(immigrant_count.iloc[0]["value"], 7.726)
+            self.assertAlmostEqual(immigrant_share.iloc[0]["value"], 11.3)
+            self.assertAlmostEqual(foreign_count.iloc[0]["value"], 6.028)
+            self.assertAlmostEqual(foreign_share.iloc[0]["value"], 8.8)
+            self.assertEqual(immigrant_share.iloc[0]["status"], "provisoire")
+            self.assertEqual(immigrant_share.iloc[0]["break_id"], "insee_population_census_2024")
+            self.assertEqual(immigrant_share.iloc[-1]["break_id"], "")
+
+
+class RecordedSafetyTests(unittest.TestCase):
+    def test_uses_population_or_housing_denominator_and_aggregates_counts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            raw_root = Path(temporary) / "raw"
+            source_id = "ssmsi_regional_2025"
+            source_dir = raw_root / source_id
+            source_dir.mkdir(parents=True)
+            source_path = source_dir / "crime.csv"
+            rows = []
+            for year in (2024, 2025):
+                rows.extend(
+                    [
+                        ["11", year, "Homicides", "Victime", 10, 0.1, 100000, 2023, 50000, 2022],
+                        ["24", year, "Homicides", "Victime", 20, 0.1, 200000, 2023, 100000, 2022],
+                        ["11", year, "Cambriolages de logement", "Infraction", 50, 5.0, 100000, 2023, 10000, 2022],
+                        ["24", year, "Cambriolages de logement", "Infraction", 40, 2.0, 200000, 2023, 20000, 2022],
+                    ]
+                )
+            frame = pd.DataFrame(
+                rows,
+                columns=[
+                    "Code_region", "annee", "indicateur", "unite_de_compte", "nombre", "taux_pour_mille",
+                    "insee_pop", "insee_pop_millesime", "insee_log", "insee_log_millesime",
+                ],
+            )
+            frame.to_csv(source_path, sep=";", index=False)
+            (raw_root / "manifest.json").write_text(
+                json.dumps({"sources": {source_id: {"path": f"{source_id}/crime.csv", "retrieved_at": "2026-01-01"}}}),
+                encoding="utf-8",
+            )
+
+            result = load_recorded_safety(raw_root, Path(temporary) / "fallback")
+            france_homicide = result[(result["geography_id"] == "FR") & (result["category"] == "Homicides")].iloc[0]
+            france_burglary = result[(result["geography_id"] == "FR") & (result["category"] == "Cambriolages de logement")].iloc[0]
+
+            self.assertEqual(france_homicide["count"], 30)
+            self.assertAlmostEqual(france_homicide["value"], 0.1)
+            self.assertEqual(france_homicide["denominator"], "habitants")
+            self.assertEqual(france_burglary["count"], 90)
+            self.assertAlmostEqual(france_burglary["value"], 3.0)
+            self.assertEqual(france_burglary["denominator"], "logements")
+
+
+class DescriptiveComparisonTests(unittest.TestCase):
+    def test_uses_only_exact_common_years_and_indexes_both_series_to_100(self):
+        rows = []
+        for year, value in (("2019", 100), ("2021", 150)):
+            rows.append(
+                {
+                    "indicator_id": "first_residence_titles", "period": year, "geography_id": "FR",
+                    "value": value, "unit": "titles", "source_id": "migration", "source_release": "release",
+                    "retrieved_at": "2026-01-01", "status": "published", "notes": "flow measure",
+                    "category": "", "count": None, "count_unit": "",
+                }
+            )
+        for year, value in (("2019", 1.0), ("2020", 1.5), ("2021", 2.0)):
+            rows.append(
+                {
+                    "indicator_id": "recorded_safety", "period": year, "geography_id": "FR",
+                    "value": value, "unit": "per 1,000 residents", "source_id": "crime", "source_release": "release",
+                    "retrieved_at": "2026-01-01", "status": "published", "notes": "recorded series",
+                    "category": "Homicides", "count": value * 100,
+                    "count_unit": "Victime", "denominator": "residents",
+                }
+            )
+        data = pd.DataFrame(rows)
+
+        comparison, _, _, error = build_comparison_frame(
+            data, "first_residence_titles", "recorded_safety", "Homicides", "FR", "rate"
+        )
+
+        self.assertEqual(error, "")
+        self.assertEqual(comparison["period"].tolist(), ["2019", "2021"])
+        self.assertEqual(comparison["migration_index"].tolist(), [100, 150])
+        self.assertEqual(comparison["outcome_index"].tolist(), [100, 200])
+
+    def test_stops_migration_comparison_before_flagged_series_break(self):
+        rows = []
+        for year, value, break_id in (
+            ("2022", 10.0, ""),
+            ("2023", 10.7, ""),
+            ("2024", 11.3, "insee_population_census_2024"),
+        ):
+            rows.append(
+                {
+                    "indicator_id": "immigrant_population_share", "period": year, "geography_id": "FR",
+                    "value": value, "unit": "%", "source_id": "insee", "source_release": "release",
+                    "retrieved_at": "2026-01-01", "status": "published", "notes": "share",
+                    "break_id": break_id, "category": "",
+                }
+            )
+            rows.append(
+                {
+                    "indicator_id": "unemployment_rate", "period": year, "geography_id": "FR",
+                    "value": 8.0 - int(year[-1]) / 10, "unit": "%", "source_id": "eurostat",
+                    "source_release": "release", "retrieved_at": "2026-01-01", "status": "published",
+                    "notes": "rate", "category": "",
+                }
+            )
+
+        comparison, _, _, note = build_comparison_frame(
+            pd.DataFrame(rows), "immigrant_population_share", "unemployment_rate"
+        )
+
+        self.assertEqual(comparison["period"].tolist(), ["2022", "2023"])
+        self.assertIn("rupture en 2024", note)
+
+
+if __name__ == "__main__":
+    unittest.main()

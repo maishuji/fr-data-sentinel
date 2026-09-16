@@ -1,0 +1,23 @@
+[MASTER]
+py-version=3.11
+
+[MESSAGES CONTROL]
+# The existing dashboard uses long Dash layout declarations and deliberately
+# keeps some orchestration functions cohesive. Keep CI focused on correctness
+# while the code is incrementally refactored.
+disable=
+    C0114,
+    C0115,
+    C0116,
+    C0301,
+    C0413,
+    R0912,
+    R0913,
+    R0914,
+    R0915,
+    R0917,
+    W0612,
+    W0632
+
+[FORMAT]
+max-line-length=120

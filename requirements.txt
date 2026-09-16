@@ -2,3 +2,5 @@ dash==3.1.1
 pandas==2.3.1
 plotly==6.2.0
 pylint==3.3.7
+requests==2.32.4
+openpyxl==3.1.5

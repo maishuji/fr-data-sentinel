@@ -10,7 +10,7 @@ make data
 make run
 ```
 
-`make data` downloads the registered public releases and creates `data/processed/indicators.csv`. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
+`make data` downloads the registered public releases and creates the medallion outputs under `data/silver/` and `data/gold/`. The app reads `data/gold/indicators.csv`; `data/processed/` remains a compatibility copy during migration. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
 
 To rebuild charts from already downloaded files without fetching updates:
 
@@ -45,6 +45,6 @@ make prepare-data
 - Interior Ministry first residence-title flows and valid-title stocks from the June 2024 publication. These are administrative measures for defined groups and are not counts of all immigrants or net migration.
 - SSMSI annual regional recorded-crime indicators from 2016 through 2025. Categories use different count units; the source's per-thousand denominator can be residents or dwellings, depending on the indicator. Its reference year can vary by region.
 
-Downloaded releases, their retrieval metadata, and SHA-256 hashes are stored under `data/raw/`. Processed observations include source IDs, release details, units, denominators, and caveat notes. Source definitions and limitations are documented in the app and the indicator catalogue in `data/processed/indicator_catalog.json`.
+Downloaded releases, their retrieval metadata, and SHA-256 hashes are stored under `data/raw/` (the current bronze-equivalent). Normalized observations are written to `data/silver/`, and the app-facing gold table is written to `data/gold/` with a content-derived dataset version. Processed observations include source IDs, release details, units, denominators, and caveat notes. Source definitions and limitations are documented in the app and the indicator catalogue in `data/gold/indicator_catalog.json`.
 
 The dashboard is descriptive. Recorded crime is not all crime, “mis en cause” is not equivalent to conviction, and an aggregate relationship between migration and an outcome does not establish causation. Comparative charts stop before a flagged migration-series break, and time-series charts separate observations at reported breaks or gaps longer than the source’s expected cadence.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import re
 import unicodedata
@@ -488,9 +489,15 @@ def load_eurostat_series(raw_root: Path = Path("data/raw")) -> list[pd.DataFrame
 def prepare_data(
     raw_root: Path = Path("data/raw"),
     fallback_root: Path = Path("data"),
-    output_root: Path = Path("data/processed"),
+    output_root: Path = Path("data/gold"),
+    silver_root: Path = Path("data/silver"),
+    legacy_output_root: Path = Path("data/processed"),
 ) -> pd.DataFrame:
-    """Build the normalized chart-ready table, skipping unavailable source tracks."""
+    """Build and publish the silver and gold tables, skipping unavailable tracks.
+
+    ``data/processed`` remains a compatibility copy for local users during the
+    medallion migration. New consumers must read the gold output.
+    """
     tables: list[pd.DataFrame] = []
     tables.extend(load_residence_title_series(raw_root, fallback_root))
     tables.extend(load_insee_population_series(raw_root, fallback_root))
@@ -509,9 +516,27 @@ def prepare_data(
             normalized[column] = ""
     normalized = normalized[COMMON_COLUMNS]
     normalized["period"] = normalized["period"].astype(str)
-    output_root.mkdir(parents=True, exist_ok=True)
-    normalized.to_csv(output_root / "indicators.csv", index=False, encoding="utf-8")
+    serialized = normalized.to_csv(index=False).encode("utf-8")
+    dataset_version = hashlib.sha256(serialized).hexdigest()[:16]
+    build_metadata = {
+        "dataset_version": dataset_version,
+        "rows": len(normalized),
+        "indicators": int(normalized["indicator_id"].nunique()),
+        "schema": "common-observation-v1",
+    }
+    for layer_root, filename in ((silver_root, "observations.csv"), (output_root, "indicators.csv")):
+        layer_root.mkdir(parents=True, exist_ok=True)
+        normalized.to_csv(layer_root / filename, index=False, encoding="utf-8")
+        (layer_root / "manifest.json").write_text(
+            json.dumps(build_metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
     (output_root / "indicator_catalog.json").write_text(
+        json.dumps(INDICATORS, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    # Keep the old path available until all local and deployed consumers migrate.
+    legacy_output_root.mkdir(parents=True, exist_ok=True)
+    normalized.to_csv(legacy_output_root / "indicators.csv", index=False, encoding="utf-8")
+    (legacy_output_root / "indicator_catalog.json").write_text(
         json.dumps(INDICATORS, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     return normalized

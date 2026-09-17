@@ -1,6 +1,7 @@
 """French-language Dash app for exploring documented indicators on France."""
 
 from pathlib import Path
+import json
 import sys
 
 import pandas as pd
@@ -44,6 +45,24 @@ def load_indicators() -> pd.DataFrame:
 
 
 DATA = load_indicators()
+
+
+def load_dataset_metadata() -> dict[str, str]:
+    """Load the published gold manifest without making it a runtime dependency."""
+    manifest_path = GOLD_DATA_PATH.parent / "manifest.json"
+    if not manifest_path.exists():
+        return {"dataset_version": "indisponible", "built_at": "indisponible"}
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"dataset_version": "indisponible", "built_at": "indisponible"}
+    return {
+        "dataset_version": str(manifest.get("dataset_version", "indisponible")),
+        "built_at": str(manifest.get("built_at", "indisponible")),
+    }
+
+
+DATASET_METADATA = load_dataset_metadata()
 
 
 def _format_number(value: float, digits: int = 0) -> str:
@@ -433,6 +452,10 @@ app.layout = html.Div(
                 html.Div("FRANCE / INDICATEURS", style={"fontSize": "11px", "fontWeight": 700, "letterSpacing": "1.8px", "color": COLORS["teal"]}),
                 html.H1("La France en données", style={"margin": "6px 0 4px", "fontSize": "30px"}),
                 html.Div("Des séries vérifiables, des définitions visibles, des conclusions ouvertes.", style={"color": COLORS["muted"]}),
+                html.Div(
+                    f"Version des données : {DATASET_METADATA['dataset_version']} · Dernier rafraîchissement : {DATASET_METADATA['built_at']}",
+                    style={"color": COLORS["muted"], "fontSize": "12px", "marginTop": "8px"},
+                ),
             ],
             style={"maxWidth": "1220px", "margin": "0 auto", "padding": "24px 24px 14px"},
         ),

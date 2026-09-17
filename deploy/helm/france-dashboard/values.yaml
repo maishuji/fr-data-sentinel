@@ -28,7 +28,7 @@ persistence:
   enabled: true
   existingClaim: ""
   accessModes:
-    - ReadOnlyMany
+    - ReadWriteOnce
   size: 20Gi
   storageClass: local-path
 

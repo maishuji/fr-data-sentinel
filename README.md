@@ -31,6 +31,15 @@ make test
 CI also runs `pip-audit` against the pinned requirements and Hadolint for any
 Dockerfiles introduced by the deployment packaging.
 
+## Container and K3s deployment
+
+Build the dashboard image for the target architecture and publish it with an
+immutable tag. The Helm chart in `deploy/helm/france-dashboard` mounts the
+published gold data read-only and exposes the app through an optional ingress.
+See [deploy/k3s/README.md](deploy/k3s/README.md) for the Raspberry Pi
+prerequisites and installation command. The `/healthz` endpoint is used by
+Kubernetes readiness and liveness probes.
+
 To archive a fresh copy of every source even when a previous copy exists:
 
 ```bash

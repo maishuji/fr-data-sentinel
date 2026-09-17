@@ -28,6 +28,15 @@ RAW_DOWNLOADS = {
         "fallback": "stock_titres_valides_juin_2024.csv",
         "release": "2024-06",
     },
+    "interior_titles_2025": {
+        "url": "https://www.immigration.interieur.gouv.fr/sites/dgef/files/medias/documents/2026-06/Les%20titres%20de%20s%C3%A9jour%20au%2030%20juin%202026.xlsx",
+        "dataset_url": "https://www.immigration.interieur.gouv.fr/documentation/etudes-et-statistiques/titres-de-sejour-en-2025-protections-subsidiaires-ont-plus-que-double.html",
+        "publisher": "Ministère de l’Intérieur — DGEF/DSED",
+        "license": "Licence Ouverte / Open Licence 2.0",
+        "filename": "titres_sejour_2025.xlsx",
+        "fallback": "interior_titles_2025/titres_sejour_2025.xlsx",
+        "release": "2026-06; 2025 provisoire; couverture élargie aux ressortissants britanniques",
+    },
     "ssmsi_regional_2025": {
         "url": "https://www.data.gouv.fr/api/1/datasets/r/75753852-aca0-4c53-bfd4-a29513358d2f",
         "dataset_url": "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales",

@@ -67,6 +67,34 @@ class ResidenceTitleTests(unittest.TestCase):
             self.assertEqual(stock["value"].tolist(), [953, 965, 977, 988, 999])
             self.assertEqual(stock.iloc[-1]["period"], "2023")
 
+    def test_reads_2025_workbook_totals_as_a_separate_coverage_vintage(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            raw_root = Path(temporary) / "raw"
+            source_id = "interior_titles_2025"
+            source_dir = raw_root / source_id
+            source_dir.mkdir(parents=True)
+            workbook_path = source_dir / "titles.xlsx"
+            with pd.ExcelWriter(workbook_path, engine="openpyxl") as writer:
+                pd.DataFrame(
+                    [[None, None, "2024 (définitif)", "2025 (provisoire)"], ["Total", None, 10, 12]]
+                ).to_excel(writer, sheet_name="Primo-délivrances par motif", header=False, index=False)
+                pd.DataFrame(
+                    [[None, 2024, 2025], [None, "Total", 100], [None, "France métropolitaine", 90]]
+                ).to_excel(writer, sheet_name="Stocks", header=False, index=False)
+            (raw_root / "manifest.json").write_text(
+                json.dumps(
+                    {"sources": {source_id: {"path": f"{source_id}/titles.xlsx", "source_release": "2026-06", "retrieved_at": "2026-09-17"}}}
+                ),
+                encoding="utf-8",
+            )
+
+            first, stock = load_residence_title_series(raw_root, Path(temporary) / "fallback")[-2:]
+
+            self.assertEqual(first.iloc[0]["value"], 12)
+            self.assertEqual(stock.iloc[0]["value"], 100)
+            self.assertEqual(first.iloc[0]["break_id"], "interior_titles_2025_coverage")
+            self.assertEqual(stock.iloc[0]["status"], "provisoire")
+
 
 class InseePopulationTests(unittest.TestCase):
     def test_reads_population_counts_and_shares_and_flags_2024_break(self):

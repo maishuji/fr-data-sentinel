@@ -45,6 +45,11 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), {"status": "ok"})
 
+    def test_metrics_endpoint_exposes_service_metrics(self):
+        response = app.server.test_client().get("/metrics")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"france_dashboard_http_requests_total", response.data)
+
 
 if __name__ == "__main__":
     unittest.main()

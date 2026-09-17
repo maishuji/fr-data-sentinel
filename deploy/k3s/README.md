@@ -11,7 +11,8 @@ Before installing K3s:
    address, and backup destination.
 2. Enable memory cgroups and verify `kubectl get nodes` reports `arm64`.
 3. Keep the K3s API, Airflow, Grafana, and Prometheus services on the private
-   network. Expose only the dashboard ingress.
+   network. Expose only the dashboard ingress; `/metrics` is an internal
+   service endpoint for Prometheus and is not part of the public ingress.
 4. Build and publish an ARM64 image, then set `image.repository` and
    `image.tag` in a private values file. Do not use `latest` for a production
    release.

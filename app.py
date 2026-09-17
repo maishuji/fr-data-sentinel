@@ -3,10 +3,13 @@
 from pathlib import Path
 import json
 import os
+from time import perf_counter
 import sys
 
 import pandas as pd
 import plotly.express as px
+from flask import Response, g, request
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from dash import Dash, Input, Output, State, dcc, html
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
@@ -32,6 +35,16 @@ COLORS = {
     "white": "#ffffff",
     "line": "#d9e1e7",
 }
+REQUEST_COUNT = Counter(
+    "france_dashboard_http_requests_total",
+    "HTTP requests handled by the dashboard service.",
+    ["method", "route", "status"],
+)
+REQUEST_LATENCY = Histogram(
+    "france_dashboard_http_request_duration_seconds",
+    "HTTP request duration for the dashboard service.",
+    ["method", "route"],
+)
 
 
 def load_indicators() -> pd.DataFrame:
@@ -452,6 +465,29 @@ app.title = "La France en données"
 def healthz():
     """Return a lightweight liveness response for the container platform."""
     return {"status": "ok"}, 200
+
+
+@app.server.get("/metrics")
+def metrics():
+    """Expose low-cardinality Prometheus metrics for an internal scraper."""
+    return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST)
+
+
+@app.server.before_request
+def start_request_timer():
+    """Start timing a request without recording user-controlled URL labels."""
+    g.dashboard_request_started = perf_counter()
+
+
+@app.server.after_request
+def observe_request(response):
+    """Record request count and duration with bounded route labels."""
+    route = request.endpoint or "unknown"
+    REQUEST_COUNT.labels(request.method, route, str(response.status_code)).inc()
+    started = getattr(g, "dashboard_request_started", None)
+    if started is not None:
+        REQUEST_LATENCY.labels(request.method, route).observe(perf_counter() - started)
+    return response
 
 
 app.layout = html.Div(

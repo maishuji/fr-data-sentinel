@@ -12,6 +12,10 @@ serviceAccount:
 service:
   type: ClusterIP
   port: 8050
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/path: /metrics
+    prometheus.io/port: "8050"
 
 ingress:
   enabled: false

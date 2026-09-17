@@ -4,3 +4,4 @@ plotly==6.2.0
 pylint==3.3.7
 requests==2.33.0
 openpyxl==3.1.5
+prometheus-client==0.26.0

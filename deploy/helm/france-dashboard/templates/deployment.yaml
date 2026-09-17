@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "france-dashboard.fullname" . }}
+  labels:
+    {{- include "france-dashboard.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "france-dashboard.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "france-dashboard.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "france-dashboard.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+      containers:
+        - name: dashboard
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8050
+              protocol: TCP
+          env:
+            - name: DASH_HOST
+              value: 0.0.0.0
+            - name: DASH_PORT
+              value: "8050"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.persistence.enabled }}
+          volumeMounts:
+            - name: dashboard-data
+              mountPath: /app/data
+              readOnly: true
+          {{- end }}
+      {{- if .Values.persistence.enabled }}
+      volumes:
+        - name: dashboard-data
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-data" (include "france-dashboard.fullname" .)) .Values.persistence.existingClaim }}
+      {{- end }}

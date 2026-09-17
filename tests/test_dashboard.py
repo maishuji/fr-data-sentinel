@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from app import _series_figure, app
+from app import DATASET_METADATA, _series_figure, app
 
 
 class DashboardTests(unittest.TestCase):
@@ -34,6 +34,11 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(client.get("/").status_code, 200)
         self.assertEqual(client.get("/_dash-layout").status_code, 200)
         self.assertEqual(client.get("/_dash-dependencies").status_code, 200)
+
+    def test_layout_exposes_dataset_provenance(self):
+        layout = app.server.test_client().get("/_dash-layout").get_json()
+        layout_text = str(layout)
+        self.assertIn(DATASET_METADATA["dataset_version"], layout_text)
 
 
 if __name__ == "__main__":

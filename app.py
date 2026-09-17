@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import json
+import os
 import sys
 
 import pandas as pd
@@ -445,6 +446,14 @@ TAB_SELECTED_STYLE = {"padding": "13px 17px", "fontWeight": 700, "color": COLORS
 
 app = Dash(__name__)
 app.title = "La France en données"
+
+
+@app.server.get("/healthz")
+def healthz():
+    """Return a lightweight liveness response for the container platform."""
+    return {"status": "ok"}, 200
+
+
 app.layout = html.Div(
     [
         html.Header(
@@ -662,4 +671,8 @@ def download_comparison(_clicks, migration_indicator, outcome_indicator, categor
 
 
 if __name__ == "__main__":
-    app.run(debug=False)
+    app.run(
+        debug=False,
+        host=os.environ.get("DASH_HOST", "0.0.0.0"),
+        port=int(os.environ.get("DASH_PORT", "8050")),
+    )

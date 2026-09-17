@@ -40,6 +40,11 @@ class DashboardTests(unittest.TestCase):
         layout_text = str(layout)
         self.assertIn(DATASET_METADATA["dataset_version"], layout_text)
 
+    def test_health_endpoint_returns_ok(self):
+        response = app.server.test_client().get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "ok"})
+
 
 if __name__ == "__main__":
     unittest.main()

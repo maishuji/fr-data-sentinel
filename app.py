@@ -324,10 +324,11 @@ def _crime_page():
     crime = DATA[DATA["indicator_id"].eq("recorded_safety")] if not DATA.empty else pd.DataFrame()
     categories = sorted(crime["category"].dropna().unique()) if not crime.empty else ["Homicides", "Cambriolages de logement"]
     geography_options = [{"label": "France (somme des régions)", "value": "FR"}]
+    available_geographies = set(crime["geography_id"].astype(str)) if not crime.empty else set()
     geography_options += [
         {"label": name, "value": code}
         for code, name in sorted(REGIONS.items(), key=lambda item: item[1])
-        if code in crime["geography_id"].values
+        if code in available_geographies
     ]
     return html.Div(
         [

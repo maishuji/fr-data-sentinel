@@ -1,4 +1,5 @@
 venv/*
+.uv-cache/
 .private/
 data/
 __pycache__/

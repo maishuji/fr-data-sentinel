@@ -169,7 +169,7 @@ def _parse_annual_total(
 def load_residence_title_series(
     raw_root: Path = Path("data/raw"), fallback_root: Path = Path("data")
 ) -> list[pd.DataFrame]:
-    """Read the 2024 publication's historical first-title and valid-title totals."""
+    """Read residence-title totals while keeping publication vintages separate."""
     manifest = _read_manifest(raw_root)
     series: list[pd.DataFrame] = []
 
@@ -200,7 +200,91 @@ def load_residence_title_series(
                 "Stock au 31 décembre; série de la publication de juin 2024, hors Britanniques.",
             )
         )
+
+    source_id = "interior_titles_2025"
+    path, metadata = _source_path(source_id, raw_root, fallback_root, manifest)
+    if path:
+        series.extend(_load_2025_residence_title_totals(path, source_id, metadata))
     return series
+
+
+def _load_2025_residence_title_totals(
+    path: Path, source_id: str, metadata: dict[str, Any]
+) -> list[pd.DataFrame]:
+    """Read only 2025 totals from the June 2026 workbook.
+
+    The workbook's scope differs from the older ``hors Britanniques`` files.
+    Publishing only the new 2025 observation and marking the break prevents a
+    false continuous series while retaining the newer official release.
+    """
+    workbook = pd.ExcelFile(path)
+    observations: list[pd.DataFrame] = []
+    specifications = [
+        (
+            "Primo-délivrances par motif",
+            "first_residence_titles",
+            "first-title total",
+            lambda row: (_clean_label(str(row[0])) == "total") if row and pd.notna(row[0]) else False,
+        ),
+        (
+            "Stocks",
+            "valid_residence_titles",
+            "valid-title stock total",
+            lambda row: (_clean_label(str(row[1])) == "total") if len(row) > 1 and pd.notna(row[1]) else False,
+        ),
+    ]
+    for sheet_name, indicator_id, label, row_match in specifications:
+        table = pd.read_excel(workbook, sheet_name=sheet_name, header=None, dtype=object)
+        year_column = None
+        for _, row in table.iterrows():
+            for column, value in row.items():
+                if _clean_label(str(value)) in {"2025", "2025 (provisoire)"}:
+                    year_column = column
+                    break
+            if year_column is not None:
+                break
+        if year_column is None:
+            raise ValueError(f"Could not find the 2025 column in {sheet_name}.")
+
+        candidates = []
+        for _, row in table.iterrows():
+            values = row.tolist()
+            if not row_match(values):
+                continue
+            value = _parse_count(str(values[year_column])) if year_column < len(values) else None
+            if value is not None:
+                candidates.append(value)
+        if not candidates:
+            raise ValueError(f"Could not find the {label} in {sheet_name}.")
+
+        indicator = INDICATORS[indicator_id]
+        observations.append(
+            pd.DataFrame(
+                [
+                    {
+                        "indicator_id": indicator_id,
+                        "period": "2025",
+                        "geography_id": "FR",
+                        "geography_name": "France",
+                        "value": max(candidates),
+                        "unit": indicator["unit"],
+                        "denominator": "",
+                        "denominator_year": "",
+                        "population_group": indicator["description"],
+                        "source_id": source_id,
+                        "source_release": metadata.get("source_release", "2026-06"),
+                        "retrieved_at": metadata.get("retrieved_at", "not recorded"),
+                        "status": "provisoire",
+                        "break_id": "interior_titles_2025_coverage",
+                        "notes": (
+                            "Publication de juin 2026; données 2025 provisoires. "
+                            "Rupture de couverture: la publication inclut les ressortissants britanniques."
+                        ),
+                    }
+                ]
+            )
+        )
+    return observations
 
 
 def load_insee_population_series(

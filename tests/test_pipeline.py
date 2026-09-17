@@ -14,6 +14,7 @@ from france_dashboard.pipeline import (
     load_residence_title_series,
     parse_jsonstat_series,
 )
+from france_dashboard.quality import validate_observations
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -217,7 +218,10 @@ class DescriptiveComparisonTests(unittest.TestCase):
 class MedallionPublishTests(unittest.TestCase):
     def test_publishes_silver_gold_and_legacy_compatibility_outputs(self):
         source_frame = pd.DataFrame(
-            [{"indicator_id": "fixture", "period": "2020", "geography_id": "FR", "value": 1.0}]
+            [{
+                "indicator_id": "fixture", "period": "2020", "geography_id": "FR", "value": 1.0,
+                "source_id": "fixture_source", "source_release": "fixture", "retrieved_at": "2026-01-01",
+            }]
         )
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -240,6 +244,46 @@ class MedallionPublishTests(unittest.TestCase):
             silver_manifest = json.loads((root / "silver" / "manifest.json").read_text())
             gold_manifest = json.loads((root / "gold" / "manifest.json").read_text())
             self.assertEqual(silver_manifest["dataset_version"], gold_manifest["dataset_version"])
+
+
+class ObservationQualityTests(unittest.TestCase):
+    def test_allows_missing_measure_values_but_rejects_duplicate_keys(self):
+        frame = pd.DataFrame(
+            [
+                {
+                    "indicator_id": "fixture",
+                    "period": "2020",
+                    "geography_id": "FR",
+                    "geography_name": "France",
+                    "value": None,
+                    "unit": "count",
+                    "source_id": "source",
+                    "source_release": "release",
+                    "retrieved_at": "2026-01-01",
+                    "status": "suppressed",
+                    "break_id": "",
+                    "notes": "not published",
+                    "category": "",
+                    "count": None,
+                    "denominator_value": None,
+                }
+            ]
+        )
+        validate_observations(frame)
+        with self.assertRaisesRegex(ValueError, "duplicate key"):
+            validate_observations(pd.concat([frame, frame], ignore_index=True))
+
+    def test_rejects_negative_counts(self):
+        frame = pd.DataFrame(
+            [{
+                "indicator_id": "fixture", "period": "2020", "geography_id": "FR",
+                "geography_name": "France", "value": 1, "unit": "count", "source_id": "source",
+                "source_release": "release", "retrieved_at": "2026-01-01", "status": "published",
+                "break_id": "", "notes": "", "category": "", "count": -1, "denominator_value": 1,
+            }]
+        )
+        with self.assertRaisesRegex(ValueError, "negative count"):
+            validate_observations(frame)
 
 
 if __name__ == "__main__":

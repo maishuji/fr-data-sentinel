@@ -14,6 +14,7 @@ from typing import Any
 import pandas as pd
 
 from .catalog import INDICATORS, REGIONS
+from .quality import validate_observations
 from .sources import EUROSTAT_SERIES, RAW_DOWNLOADS
 
 COMMON_COLUMNS = [
@@ -516,10 +517,12 @@ def prepare_data(
             normalized[column] = ""
     normalized = normalized[COMMON_COLUMNS]
     normalized["period"] = normalized["period"].astype(str)
+    validate_observations(normalized)
     serialized = normalized.to_csv(index=False).encode("utf-8")
     dataset_version = hashlib.sha256(serialized).hexdigest()[:16]
     build_metadata = {
         "dataset_version": dataset_version,
+        "built_at": now_utc_iso(),
         "rows": len(normalized),
         "indicators": int(normalized["indicator_id"].nunique()),
         "schema": "common-observation-v1",

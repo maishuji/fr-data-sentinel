@@ -1,0 +1,34 @@
+name: france-data-vigilante
+
+services:
+  dashboard:
+    build:
+      context: .
+    environment:
+      DASH_HOST: 0.0.0.0
+      DASH_PORT: 8050
+    ports:
+      - "8050:8050"
+    volumes:
+      - ./data:/app/data:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8050/healthz', timeout=2)
+    restart: unless-stopped
+
+  refresh:
+    profiles: [pipeline]
+    build:
+      context: .
+    # Match the host user so generated medallion files remain editable locally.
+    user: "${FRANCE_DASHBOARD_UID:-1000}:${FRANCE_DASHBOARD_GID:-1000}"
+    command: ["sh", "-c", "python scripts/fetch_data.py && python scripts/prepare_data.py"]
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./data:/app/data

@@ -1,7 +1,8 @@
 # Dependency security policy
 
-GitHub Actions runs `pip-audit -r requirements.txt` on pull requests, pushes
-to `main`, and weekly. A known vulnerability fails the workflow by default.
+GitHub Actions exports the locked dependencies from `uv.lock` and runs
+`pip-audit` on pull requests, pushes to `main`, and weekly. A known
+vulnerability fails the workflow by default.
 
 If an upgrade cannot be made immediately, record a temporary exception in the
 pull request and in this file with:

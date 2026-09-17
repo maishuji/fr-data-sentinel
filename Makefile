@@ -1,25 +1,38 @@
-.PHONY: create-env fetch-data prepare-data data run test lint
+.PHONY: create-env fetch-data prepare-data data run test lint compose-up compose-down compose-refresh
+
+UV ?= uv
+UV_CACHE_DIR ?= $(CURDIR)/.uv-cache
+UV_RUN = $(UV) run --locked
+
+export UV_CACHE_DIR
 
 create-env:
-	@echo "Creating virtual environment..."
-	python3 -m venv venv
-	. venv/bin/activate && python -m pip install -r requirements.txt
+	$(UV) sync
 
 fetch-data:
-	. venv/bin/activate && python scripts/fetch_data.py
+	$(UV_RUN) python scripts/fetch_data.py
 
 prepare-data:
-	. venv/bin/activate && python scripts/prepare_data.py
+	$(UV_RUN) python scripts/prepare_data.py
 
 data:
 	$(MAKE) fetch-data
 	$(MAKE) prepare-data
 
 run: prepare-data
-	. venv/bin/activate && python app.py
+	$(UV_RUN) python app.py
 
 test:
-	PYTHONPATH=src venv/bin/python -m unittest discover -s tests -v
+	PYTHONPATH=src $(UV_RUN) python -m unittest discover -s tests -v
 
 lint:
-	PYLINTHOME=/tmp/pylint PYTHONPATH=src venv/bin/python -m pylint app.py scripts src tests
+	PYLINTHOME=/tmp/pylint PYTHONPATH=src $(UV_RUN) pylint app.py scripts src tests
+
+compose-up:
+	docker compose up --build dashboard
+
+compose-down:
+	docker compose down
+
+compose-refresh:
+	docker compose --profile pipeline run --rm refresh

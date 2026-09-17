@@ -4,11 +4,18 @@ A data-led dashboard for examining France's economic, population, and safety tre
 
 ## Run locally
 
+The project uses [uv](https://docs.astral.sh/uv/) for dependency resolution and
+virtual environments. Install uv once, then run:
+
 ```bash
+uv sync
 make create-env
 make data
 make run
 ```
+
+`uv.lock` is the authoritative dependency lockfile. `make create-env` is an
+alias for `uv sync`; no manual activation or pip requirements file is needed.
 
 `make data` downloads the registered public releases and creates the medallion outputs under `data/silver/` and `data/gold/`. The app reads `data/gold/indicators.csv`; `data/processed/` remains a compatibility copy during migration. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
 
@@ -28,8 +35,28 @@ make lint
 make test
 ```
 
-CI also runs `pip-audit` against the pinned requirements and Hadolint for any
+CI runs `pip-audit` against the locked uv environment and Hadolint for any
 Dockerfiles introduced by the deployment packaging.
+
+## Local Docker Compose environment
+
+Build and run the dashboard with the generated data mounted read-only:
+
+```bash
+make compose-up
+```
+
+Open <http://localhost:8050>. Stop it with `make compose-down`. To refresh the
+bronze, silver, and gold layers from the registered public sources, run the
+optional pipeline profile:
+
+```bash
+make compose-refresh
+```
+
+The refresh service writes to the local `data/` directory; the dashboard keeps
+that directory read-only. Compose is intended for local development and
+recovery. Production deployment remains the K3s Helm release.
 
 ## Container and K3s deployment
 
@@ -43,7 +70,7 @@ Kubernetes readiness and liveness probes.
 To archive a fresh copy of every source even when a previous copy exists:
 
 ```bash
-. venv/bin/activate && python scripts/fetch_data.py --refresh
+uv run --locked python scripts/fetch_data.py --refresh
 make prepare-data
 ```
 

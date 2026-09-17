@@ -38,6 +38,15 @@ COMMON_COLUMNS = [
     "count",
     "denominator_value",
 ]
+DEFAULT_BRONZE_ROOT = Path("data/bronze")
+LEGACY_BRONZE_ROOT = Path("data/raw")
+
+
+def _resolve_bronze_root(raw_root: Path) -> Path:
+    """Use the legacy archive only when a local bronze migration is incomplete."""
+    if raw_root == DEFAULT_BRONZE_ROOT and not raw_root.exists() and LEGACY_BRONZE_ROOT.exists():
+        return LEGACY_BRONZE_ROOT
+    return raw_root
 
 
 def _read_manifest(raw_root: Path) -> dict[str, Any]:
@@ -167,7 +176,7 @@ def _parse_annual_total(
 
 
 def load_residence_title_series(
-    raw_root: Path = Path("data/raw"), fallback_root: Path = Path("data")
+    raw_root: Path = Path("data/bronze"), fallback_root: Path = Path("data")
 ) -> list[pd.DataFrame]:
     """Read residence-title totals while keeping publication vintages separate."""
     manifest = _read_manifest(raw_root)
@@ -288,7 +297,7 @@ def _load_2025_residence_title_totals(
 
 
 def load_insee_population_series(
-    raw_root: Path = Path("data/raw"), fallback_root: Path = Path("data")
+    raw_root: Path = Path("data/bronze"), fallback_root: Path = Path("data")
 ) -> list[pd.DataFrame]:
     """Read the Insee annual immigrant and foreign-national population table."""
     source_id = "insee_immigrant_population_2026"
@@ -371,7 +380,7 @@ def _crime_denominator_by_indicator(frame: pd.DataFrame) -> dict[str, str]:
 
 
 def load_recorded_safety(
-    raw_root: Path = Path("data/raw"), fallback_root: Path = Path("data")
+    raw_root: Path = Path("data/bronze"), fallback_root: Path = Path("data")
 ) -> pd.DataFrame | None:
     """Load SSMSI regional data, retaining source units and published rates."""
     manifest = _read_manifest(raw_root)
@@ -524,7 +533,7 @@ def parse_jsonstat_series(document: dict[str, Any]) -> list[tuple[str, float, st
     return results
 
 
-def load_eurostat_series(raw_root: Path = Path("data/raw")) -> list[pd.DataFrame]:
+def load_eurostat_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]:
     """Load the most recent locally fetched Eurostat series for the MVP."""
     manifest = _read_manifest(raw_root)
     frames: list[pd.DataFrame] = []
@@ -572,7 +581,7 @@ def load_eurostat_series(raw_root: Path = Path("data/raw")) -> list[pd.DataFrame
 
 
 def prepare_data(
-    raw_root: Path = Path("data/raw"),
+    raw_root: Path = DEFAULT_BRONZE_ROOT,
     fallback_root: Path = Path("data"),
     output_root: Path = Path("data/gold"),
     silver_root: Path = Path("data/silver"),
@@ -583,6 +592,7 @@ def prepare_data(
     ``data/processed`` remains a compatibility copy for local users during the
     medallion migration. New consumers must read the gold output.
     """
+    raw_root = _resolve_bronze_root(raw_root)
     tables: list[pd.DataFrame] = []
     tables.extend(load_residence_title_series(raw_root, fallback_root))
     tables.extend(load_insee_population_series(raw_root, fallback_root))

@@ -63,7 +63,7 @@ def _save_manifest(raw_root: Path, manifest: dict[str, Any]) -> None:
     temporary.replace(raw_root / "manifest.json")
 
 
-def fetch_all(raw_root: Path = Path("data/raw"), refresh: bool = False) -> tuple[int, int]:
+def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tuple[int, int]:
     """Fetch registered CSV/JSON sources, recording each file in a manifest."""
     raw_root.mkdir(parents=True, exist_ok=True)
     manifest = _load_manifest(raw_root)

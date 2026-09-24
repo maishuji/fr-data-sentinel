@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pandas as pd
 
 from france_dashboard.analysis import build_comparison_frame
+from france_dashboard.catalog import INDICATORS
 from france_dashboard.pipeline import (
     prepare_data,
     load_insee_population_series,
@@ -18,6 +19,36 @@ from france_dashboard.quality import validate_observations
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+class IndicatorCatalogTests(unittest.TestCase):
+    def test_every_indicator_has_the_phase_zero_contract(self):
+        required = {
+            "scope",
+            "measure_type",
+            "calculation",
+            "denominator",
+            "geography",
+            "time_coverage",
+            "limitations",
+        }
+        self.assertEqual(len(INDICATORS), 11)
+        for indicator_id, indicator in INDICATORS.items():
+            with self.subTest(indicator_id=indicator_id):
+                self.assertTrue(required.issubset(indicator))
+                self.assertIn(indicator["scope"], {"included", "supporting"})
+                for field in required:
+                    self.assertTrue(str(indicator[field]).strip())
+
+    def test_count_series_are_supporting_views(self):
+        self.assertEqual(
+            {
+                indicator_id
+                for indicator_id, indicator in INDICATORS.items()
+                if indicator["scope"] == "supporting"
+            },
+            {"immigrant_population_count", "foreign_population_count"},
+        )
 
 
 class JsonStatTests(unittest.TestCase):

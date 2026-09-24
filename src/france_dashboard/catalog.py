@@ -85,8 +85,8 @@ INDICATORS = {
         "area": "Population et immigration",
         "unit": "titres délivrés dans l’année",
         "description": (
-            "Premiers titres délivrés aux ressortissants de pays hors UE-27, EEE et Suisse; "
-            "les Britanniques sont exclus de la série publiée."
+            "Premiers titres délivrés aux ressortissants couverts par la publication du ministère; "
+            "la série 2024 exclut les Britanniques et la publication 2025 les inclut."
         ),
         "source_id": "interior_first_titles_2023",
         "source_url": "https://www.data.gouv.fr/datasets/titres-de-sejour-publication-du-27-juin-2024",
@@ -96,7 +96,7 @@ INDICATORS = {
         "label": "Titres et documents de séjour valides",
         "area": "Population et immigration",
         "unit": "titres valides au 31 décembre",
-        "description": "Stock annuel de titres et documents de séjour valides, hors Britanniques.",
+        "description": "Stock annuel de titres et documents de séjour valides dans le champ de la publication du ministère.",
         "source_id": "interior_valid_titles_2023",
         "source_url": "https://www.data.gouv.fr/datasets/titres-de-sejour-publication-du-27-juin-2024",
         "note": "Un stock de documents administratifs; il ne mesure pas toute la population immigrée.",
@@ -117,6 +117,36 @@ INDICATORS = {
         ),
     },
 }
+
+
+_INDICATOR_CONTRACT_ROWS = [
+    ("public_debt_gdp", "included", "stock_rate", "Dette brute consolidée du secteur S13 en fin d’année / PIB nominal annuel × 100.", "PIB nominal annuel", "France entière (FR)", "2000–2025 dans le millésime actuel; annuel", "Stock de dette, distinct du déficit; les comptes nationaux peuvent être révisés."),
+    ("real_gdp_per_capita", "included", "per_capita", "PIB en volumes chaînés 2020 rapporté à la population; valeur publiée par Eurostat.", "Population résidente", "France entière (FR)", "2000–2025 dans le millésime actuel; annuel", "Moyenne par habitant; ne mesure ni le revenu disponible ni sa répartition."),
+    ("unemployment_rate", "included", "rate", "Nombre de chômeurs âgés de 15 à 74 ans / population active âgée de 15 à 74 ans × 100.", "Population active âgée de 15 à 74 ans", "France entière (FR)", "2003–2025 dans le millésime actuel; annuel", "Indicateur BIT issu de l’enquête sur les forces de travail; il ne mesure pas toute l’inactivité."),
+    ("employment_rate", "included", "rate", "Personnes employées âgées de 20 à 64 ans / population âgée de 20 à 64 ans × 100.", "Population âgée de 20 à 64 ans", "France entière (FR)", "2003–2025 dans le millésime actuel; annuel", "Enquête sur les forces de travail; les ruptures et révisions suivent la série Eurostat."),
+    ("immigrant_population_share", "included", "share", "Population immigrée / population totale résidente × 100.", "Population totale résidente de l’Insee", "France entière; champ historique variable avant 2014", "1921–2024 dans le millésime actuel; annuel", "Rupture de série signalée en 2024; 2024 est provisoire dans la publication actuelle."),
+    ("immigrant_population_count", "supporting", "count", "Estimation Insee du nombre de personnes immigrées, convertie de milliers en millions.", "Aucun; dénombrement de personnes", "France entière; champ historique variable avant 2014", "1921–2024 dans le millésime actuel; annuel", "Rupture de série signalée en 2024; 2024 est provisoire dans la publication actuelle."),
+    ("foreign_population_share", "included", "share", "Population étrangère / population totale résidente × 100.", "Population totale résidente de l’Insee", "France entière; champ historique variable avant 2014", "1921–2024 dans le millésime actuel; annuel", "Étranger et immigré sont des catégories différentes; rupture de série signalée en 2024."),
+    ("foreign_population_count", "supporting", "count", "Estimation Insee du nombre de personnes étrangères, convertie de milliers en millions.", "Aucun; dénombrement de personnes", "France entière; champ historique variable avant 2014", "1921–2024 dans le millésime actuel; annuel", "Étranger et immigré sont des catégories différentes; rupture de série signalée en 2024."),
+    ("first_residence_titles", "included", "flow", "Total annuel des premiers titres de séjour de la ligne Total de chaque publication.", "Aucun; flux administratif de titres", "France entière", "2011–2025 dans les vintages actuels; annuel", "Ne mesure ni tous les immigrants, ni les entrées, ni le solde migratoire; rupture de couverture en 2025 et 2025 provisoire."),
+    ("valid_residence_titles", "included", "stock", "Total annuel de la ligne Total des stocks valides au 31 décembre.", "Aucun; stock administratif de documents", "France entière", "2013–2025 dans les vintages actuels; annuel", "Ne mesure pas toute la population immigrée; 2024 exclut les Britanniques, 2025 les inclut et reste provisoire."),
+    ("recorded_safety", "included", "count_and_rate", "Comptes SSMSI par catégorie; taux publié ou calculé comme compte / dénominateur × 1 000.", "Habitants ou logements selon la catégorie et le millésime du dénominateur.", "Régions et France agrégée à partir des régions", "2016–2025 dans le millésime actuel; annuel", "Faits enregistrés, non exhaustifs; unités, dénominateurs et pratiques d’enregistrement varient selon les catégories."),
+]
+INDICATOR_CONTRACTS = {
+    indicator_id: {
+        "scope": scope,
+        "measure_type": measure_type,
+        "calculation": calculation,
+        "denominator": denominator,
+        "geography": geography,
+        "time_coverage": time_coverage,
+        "limitations": limitations,
+    }
+    for indicator_id, scope, measure_type, calculation, denominator, geography, time_coverage, limitations
+    in _INDICATOR_CONTRACT_ROWS
+}
+for _indicator_id, _contract in INDICATOR_CONTRACTS.items():
+    INDICATORS[_indicator_id].update(_contract)
 
 INDICATOR_ORDER_BY_AREA = {
     "Économie": ["real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp"],

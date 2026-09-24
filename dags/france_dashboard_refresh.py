@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from airflow.decorators import dag, task
@@ -25,28 +25,22 @@ def _data_root() -> Path:
 def france_dashboard_refresh():
     """Refresh the dashboard data products from registered official sources."""
 
-    @task(retries=2, retry_delay=300)
+    @task(
+        retries=2,
+        retry_delay=timedelta(minutes=5),
+        retry_exponential_backoff=True,
+        max_retry_delay=timedelta(minutes=30),
+    )
     def archive_bronze_releases() -> dict[str, int]:
-        from france_dashboard.fetch import fetch_all
+        from france_dashboard.refresh import archive_bronze_releases as execute_archive
 
-        fetched, failed = fetch_all(raw_root=_data_root() / "bronze")
-        if failed:
-            raise RuntimeError(f"{failed} source release(s) failed to download.")
-        return {"fetched": fetched, "failed": failed}
+        return execute_archive(_data_root(), refresh=True)
 
-    @task(retries=1)
+    @task(retries=1, retry_delay=timedelta(minutes=2))
     def publish_silver_and_gold(_fetch_result: dict[str, int]) -> dict[str, str | int]:
-        from france_dashboard.pipeline import prepare_data
+        from france_dashboard.refresh import publish_silver_and_gold as execute_publication
 
-        data_root = _data_root()
-        frame = prepare_data(
-            raw_root=data_root / "bronze",
-            fallback_root=data_root,
-            silver_root=data_root / "silver",
-            output_root=data_root / "gold",
-            legacy_output_root=data_root / "processed",
-        )
-        return {"rows": len(frame), "indicators": int(frame["indicator_id"].nunique())}
+        return execute_publication(_data_root())
 
     publish_silver_and_gold(archive_bronze_releases())
 

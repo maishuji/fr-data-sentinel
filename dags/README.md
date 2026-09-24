@@ -1,10 +1,37 @@
 # Airflow deployment notes
 
-`france_dashboard_refresh.py` is the production orchestration boundary. It
-archives registered source releases under `data/bronze/`, validates and writes
-`data/silver/`, then publishes `data/gold/`. The same Python functions remain
-available through `make fetch-data` and `make prepare-data` for local recovery.
+france_dashboard_refresh.py is the production orchestration boundary. It uses
+the same shared runner as the local CLI and Compose refresh profile:
 
-Set `FRANCE_DATA_ROOT` to the mounted project data volume in the Airflow
-deployment. The DAG deliberately fails when a registered source cannot be
-downloaded; it never publishes a partial gold snapshot.
+- archive_bronze_releases fetches registered releases into data/bronze/. Any
+  failed source raises an Airflow task failure, so publication does not
+  continue.
+- publish_silver_and_gold builds and validates data/silver/, then writes the
+  app-facing data/gold/ products.
+- The scheduled archive task retries twice with five-minute exponential
+  backoff, capped at 30 minutes. Publication retries once after two minutes.
+- Structured refresh events are appended to data/logs/refresh.jsonl. Airflow
+  task logs remain the operator-facing execution log and must be placed on
+  persistent storage in production.
+
+Set FRANCE_DATA_ROOT to the mounted project root in the Airflow deployment; the
+DAG reads and writes its data/ child. The DAG uses refresh=True so a scheduled
+run checks the registered official sources and archives a new release when the
+content changes. A failed refresh leaves the previous gold snapshot available
+because the publication task is downstream of the archive task.
+
+For local recovery, use:
+
+~~~bash
+make refresh-data
+~~~
+
+or run the optional Compose profile:
+
+~~~bash
+make compose-refresh
+~~~
+
+Both commands use scripts/run_refresh.py, write the same JSONL event log under
+data/logs/, and return a non-zero exit code on fetch or publication failure.
+The local Make/CLI commands remain available if Airflow is unavailable.

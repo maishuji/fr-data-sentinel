@@ -27,7 +27,7 @@ services:
       context: .
     # Match the host user so generated medallion files remain editable locally.
     user: "${FRANCE_DASHBOARD_UID:-1000}:${FRANCE_DASHBOARD_GID:-1000}"
-    command: ["sh", "-c", "python scripts/fetch_data.py && python scripts/prepare_data.py"]
+    command: ["python", "scripts/run_refresh.py", "--refresh"]
     environment:
       PYTHONUNBUFFERED: "1"
     volumes:

@@ -1,4 +1,4 @@
-.PHONY: create-env fetch-data prepare-data data run test lint compose-up compose-down compose-refresh
+.PHONY: create-env fetch-data prepare-data data refresh-data run test lint compose-up compose-down compose-refresh
 
 UV ?= uv
 UV_CACHE_DIR ?= $(CURDIR)/.uv-cache
@@ -18,6 +18,10 @@ prepare-data:
 data:
 	$(MAKE) fetch-data
 	$(MAKE) prepare-data
+
+
+refresh-data:
+	$(UV_RUN) python scripts/run_refresh.py --refresh
 
 run: prepare-data
 	$(UV_RUN) python app.py

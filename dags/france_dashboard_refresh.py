@@ -13,6 +13,10 @@ def _data_root() -> Path:
     return Path(os.environ.get("FRANCE_DATA_ROOT", "/opt/france-data-vigilante")) / "data"
 
 
+def _refresh_sources() -> bool:
+    return os.environ.get("FRANCE_REFRESH_MODE", "archive").casefold() != "reuse"
+
+
 @dag(
     dag_id="france_dashboard_refresh",
     schedule="0 6 * * 1",
@@ -34,7 +38,7 @@ def france_dashboard_refresh():
     def archive_bronze_releases() -> dict[str, int]:
         from france_dashboard.refresh import archive_bronze_releases as execute_archive
 
-        return execute_archive(_data_root(), refresh=True)
+        return execute_archive(_data_root(), refresh=_refresh_sources())
 
     @task(retries=1, retry_delay=timedelta(minutes=2))
     def publish_silver_and_gold(_fetch_result: dict[str, int]) -> dict[str, str | int]:

@@ -90,6 +90,9 @@ def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tu
             content = response.content
             if not content or content.lstrip().startswith(b"<!DOCTYPE html"):
                 raise ValueError("The source returned an empty file or an HTML error page.")
+            if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+                print(f"Unchanged: {source_id} ({old_path.name})")
+                continue
             metadata = {
                 "source_id": source_id,
                 "publisher": spec["publisher"],
@@ -125,6 +128,9 @@ def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tu
             if document.get("class") != "dataset" or not document.get("value"):
                 raise ValueError("Eurostat returned an empty or unexpected JSON-stat response.")
             content = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+                print(f"Unchanged: {source_id} ({old_path.name})")
+                continue
             filename = f"{spec['dataset']}_{timestamp}.json"
             metadata = {
                 "source_id": source_id,

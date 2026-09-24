@@ -36,6 +36,14 @@ data/gold/indicator_catalog.json by make prepare-data. Every indicator contains
 scope, measure_type, calculation, denominator, geography, time_coverage, and
 limitations in addition to its label, unit, source, and notes.
 
+## Legacy debt input
+
+The local legacy file data/debt.csv has no verified source, extraction date,
+unit method, or revision metadata. It is retired from the MVP and is not read
+by the application or any pipeline. It must not be copied into bronze, silver,
+gold, or a release. The authoritative debt measure for the baseline is the
+Eurostat public-debt-to-GDP series.
+
 ## Definitions and safeguards
 
 - Immigrant: person born abroad with foreign nationality at birth, whether or

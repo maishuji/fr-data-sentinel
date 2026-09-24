@@ -35,3 +35,7 @@ make compose-refresh
 Both commands use scripts/run_refresh.py, write the same JSONL event log under
 data/logs/, and return a non-zero exit code on fetch or publication failure.
 The local Make/CLI commands remain available if Airflow is unavailable.
+
+For an offline DAG smoke test against an already archived bronze snapshot, set
+FRANCE_REFRESH_MODE=reuse. Production and scheduled runs should leave this
+unset so the DAG checks for new official releases.

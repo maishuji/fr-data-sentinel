@@ -156,12 +156,13 @@ def international_table(data: pd.DataFrame, indicator_id: str, country_codes: li
         )
     indicator = INTERNATIONAL_INDICATORS[indicator_id]
     digits = 1 if "%" in indicator["unit"] else 0
-    header = html.Thead(html.Tr([html.Th(label, style={"textAlign": "left", "padding": "9px"}) for label in ("Pays", "Valeur", "Période", "Statut")]))
+    header = html.Thead(html.Tr([html.Th(label, style={"textAlign": "left", "padding": "9px"}) for label in ("Pays", "Entité source", "Valeur", "Période", "Statut")]))
     body = html.Tbody(
         [
             html.Tr(
                 [
                     html.Td(row["geography_name"], style={"padding": "9px"}),
+                    html.Td(row.get("source_entity", ""), style={"padding": "9px", "color": colors["muted"]}),
                     html.Td(f"{format_number(row['value'], digits)} {indicator['unit']}", style={"padding": "9px"}),
                     html.Td(str(row["period"]), style={"padding": "9px"}),
                     html.Td(str(row.get("status", "")), style={"padding": "9px", "color": colors["muted"]}),

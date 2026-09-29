@@ -278,6 +278,33 @@ def _series_figure(indicator_id: str, frame: pd.DataFrame | None = None):
     return _add_series_discontinuity_markers(figure, rows, max_gap_years)
 
 
+def _safety_nationality_figure(population_group: str, category: str):
+    rows = DATA[
+        DATA["indicator_id"].eq("recorded_safety_nationality")
+        & DATA["population_group"].eq(population_group)
+        & DATA["category"].eq(category)
+        & DATA["geography_id"].eq("FR")
+    ].copy() if not DATA.empty else DATA
+    if rows.empty:
+        return _base_figure(px.line(title="Aucune donnée de nationalité disponible"))
+    rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
+    rows = rows.sort_values(["_year", "nationality"])
+    figure = px.line(
+        rows,
+        x="_year",
+        y="value",
+        color="nationality",
+        markers=True,
+        title=f"{category} — {population_group.lower()}",
+        hover_data=[column for column in ("status", "source_release") if column in rows],
+        color_discrete_sequence=[COLORS["blue"], COLORS["teal"]],
+    )
+    figure.update_traces(line={"width": 3}, marker={"size": 7})
+    figure.update_yaxes(title="Nombre de personnes")
+    figure.update_xaxes(tickformat=".0f")
+    return _base_figure(figure)
+
+
 def _overview_page():
     if DATA.empty:
         return _empty_state("du tableau de bord")
@@ -378,6 +405,10 @@ def _migration_page():
 def _crime_page():
     crime = DATA[DATA["indicator_id"].eq("recorded_safety")] if not DATA.empty else pd.DataFrame()
     categories = sorted(crime["category"].dropna().unique()) if not crime.empty else ["Homicides", "Cambriolages de logement"]
+    nationality_crime = DATA[DATA["indicator_id"].eq("recorded_safety_nationality")] if not DATA.empty else pd.DataFrame()
+    nationality_categories = sorted(nationality_crime["category"].dropna().unique()) if not nationality_crime.empty else ["Homicides"]
+    nationality_subjects = sorted(nationality_crime["population_group"].dropna().unique()) if not nationality_crime.empty else ["Mis en cause"]
+    default_nationality_subject = "Mis en cause" if "Mis en cause" in nationality_subjects else nationality_subjects[0]
     geography_options = [{"label": "France (somme des régions)", "value": "FR"}]
     available_geographies = set(crime["geography_id"].astype(str)) if not crime.empty else set()
     geography_options += [
@@ -408,8 +439,29 @@ def _crime_page():
             ),
             _panel(dcc.Graph(id="crime-chart", config={"displaylogo": False}), marginTop="16px"),
             html.Div(id="crime-source-note", style={"marginTop": "14px"}),
+            html.H3("Caractéristiques selon la nationalité", style={"margin": "28px 0 12px"}),
+            _panel(
+                [
+                    html.P(
+                        "La source SSMSI distingue ici la nationalité française et étrangère; elle ne fournit pas de pays d’origine détaillé. "
+                        "Les personnes mises en cause ne sont pas nécessairement condamnées.",
+                        style={"color": COLORS["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
+                    ),
+                    html.Div(
+                        [
+                            html.Div([html.Label("Population"), dcc.Dropdown(id="crime-nationality-subject", options=[{"label": value, "value": value} for value in nationality_subjects], value=default_nationality_subject, clearable=False)]),
+                            html.Div([html.Label("Indicateur"), dcc.Dropdown(id="crime-nationality-category", options=[{"label": value, "value": value} for value in nationality_categories], value=nationality_categories[0], clearable=False)]),
+                        ],
+                        style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(240px, 1fr))", "gap": "14px"},
+                    ),
+                ]
+            ),
+            _panel(dcc.Graph(id="crime-nationality-chart", config={"displaylogo": False}), marginTop="16px"),
+            html.Div(id="crime-nationality-source-note", style={"marginTop": "14px"}),
             html.Button("Télécharger les données CSV", id="crime-download-button", n_clicks=0, style=BUTTON_STYLE),
             dcc.Download(id="crime-download"),
+            html.Button("Télécharger la ventilation par nationalité", id="crime-nationality-download-button", n_clicks=0, style=BUTTON_STYLE),
+            dcc.Download(id="crime-nationality-download"),
         ]
     )
 
@@ -624,6 +676,27 @@ def update_crime_chart(category, geography, metric):
     return _base_figure(figure), _panel(note)
 
 
+@app.callback(
+    Output("crime-nationality-chart", "figure"),
+    Output("crime-nationality-source-note", "children"),
+    Input("crime-nationality-subject", "value"),
+    Input("crime-nationality-category", "value"),
+)
+def update_crime_nationality_chart(population_group, category):
+    figure = _safety_nationality_figure(population_group, category)
+    note = _panel(
+        [
+            _source_note("recorded_safety_nationality"),
+            html.P(
+                "Les valeurs sont des décomptes nationaux publiés par le SSMSI, pas des taux de criminalité par nationalité. "
+                "Les cellules protégées par le secret statistique apparaissent comme indisponibles.",
+                style={"marginBottom": 0, "fontSize": "13px", "color": COLORS["muted"]},
+            ),
+        ]
+    )
+    return figure, note
+
+
 def _download_indicator(indicator_id: str) -> pd.DataFrame:
     if DATA.empty:
         return pd.DataFrame(columns=COMMON_DOWNLOAD_COLUMNS)
@@ -660,6 +733,24 @@ def download_crime(_clicks, category, geography, metric):
         if column in frame
     ]
     return dcc.send_data_frame(frame[keep].to_csv, f"ssmsi_{category.lower().replace(' ', '_')}_{geography}.csv", index=False)
+
+
+@app.callback(
+    Output("crime-nationality-download", "data"),
+    Input("crime-nationality-download-button", "n_clicks"),
+    State("crime-nationality-subject", "value"),
+    State("crime-nationality-category", "value"),
+    prevent_initial_call=True,
+)
+def download_crime_nationality(_clicks, population_group, category):
+    frame = DATA[
+        DATA["indicator_id"].eq("recorded_safety_nationality")
+        & DATA["population_group"].eq(population_group)
+        & DATA["category"].eq(category)
+    ].copy() if not DATA.empty else pd.DataFrame()
+    keep = [column for column in COMMON_DOWNLOAD_COLUMNS if column in frame]
+    filename = f"ssmsi_nationalite_{category.lower().replace(' ', '_')}_{population_group.lower().replace(' ', '_')}.csv"
+    return dcc.send_data_frame(frame[keep].to_csv, filename, index=False)
 
 
 def _build_comparison(migration_indicator, outcome_indicator, category, geography, metric):

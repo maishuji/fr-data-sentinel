@@ -101,6 +101,21 @@ INDICATORS = {
         "source_url": "https://www.data.gouv.fr/datasets/titres-de-sejour-publication-du-27-juin-2024",
         "note": "Un stock de documents administratifs; il ne mesure pas toute la population immigrée.",
     },
+    "recorded_safety_nationality": {
+        "label": "Délinquance enregistrée par nationalité",
+        "area": "Sécurité",
+        "unit": "personnes enregistrées",
+        "description": (
+            "Victimes enregistrées et personnes mises en cause pour des infractions élucidées, "
+            "ventilées entre nationalité française et étrangère."
+        ),
+        "source_id": "ssmsi_victims_characteristics_2026",
+        "source_url": "https://www.data.gouv.fr/datasets/principales-caracteristiques-des-victimes-enregistrees-et-des-mis-en-cause-pour-des-infractions-elucidees-par-la-police-et-la-gendarmerie-nationales",
+        "note": (
+            "La publication publique distingue la nationalité française et étrangère, pas le pays d’origine. "
+            "Une personne mise en cause n’est pas nécessairement condamnée; les petits effectifs sont masqués."
+        ),
+    },
     "recorded_safety": {
         "label": "Délinquance enregistrée",
         "area": "Sécurité",
@@ -131,6 +146,7 @@ _INDICATOR_CONTRACT_ROWS = [
     ("first_residence_titles", "included", "flow", "Total annuel des premiers titres de séjour de la ligne Total de chaque publication.", "Aucun; flux administratif de titres", "France entière", "2011–2025 dans les vintages actuels; annuel", "Ne mesure ni tous les immigrants, ni les entrées, ni le solde migratoire; rupture de couverture en 2025 et 2025 provisoire."),
     ("valid_residence_titles", "included", "stock", "Total annuel de la ligne Total des stocks valides au 31 décembre.", "Aucun; stock administratif de documents", "France entière", "2013–2025 dans les vintages actuels; annuel", "Ne mesure pas toute la population immigrée; 2024 exclut les Britanniques, 2025 les inclut et reste provisoire."),
     ("recorded_safety", "included", "count_and_rate", "Comptes SSMSI par catégorie; taux publié ou calculé comme compte / dénominateur × 1 000.", "Habitants ou logements selon la catégorie et le millésime du dénominateur.", "Régions et France agrégée à partir des régions", "2016–2025 dans le millésime actuel; annuel", "Faits enregistrés, non exhaustifs; unités, dénominateurs et pratiques d’enregistrement varient selon les catégories."),
+    ("recorded_safety_nationality", "supporting", "count", "Nombre publié de victimes enregistrées ou de personnes mises en cause, ventilé par nationalité française ou étrangère.", "Aucun; décompte de personnes, sans taux de risque par nationalité.", "France entière (FR); pas de ventilation régionale dans cette publication", "2016–2025 dans le millésime actuel; annuel", "La nationalité n’est pas le pays de naissance; une personne mise en cause n’est pas une personne condamnée; petits effectifs masqués par le secret statistique."),
 ]
 INDICATOR_CONTRACTS = {
     indicator_id: {

@@ -27,6 +27,7 @@ COMMON_COLUMNS = [
     "denominator",
     "denominator_year",
     "population_group",
+    "nationality",
     "source_id",
     "source_release",
     "retrieved_at",
@@ -473,6 +474,95 @@ def load_recorded_safety(
     return pd.DataFrame(observations)
 
 
+def _normalize_nationality(value: Any) -> str | None:
+    """Normalize the public SSMSI French/foreign nationality groups."""
+    token = unicodedata.normalize("NFKD", str(value)).encode("ascii", "ignore").decode("ascii").casefold()
+    if token.startswith("franc"):
+        return "Française"
+    if token.startswith("etrang"):
+        return "Étrangère"
+    return None if token == "ensemble" else str(value).strip() or None
+
+
+def _load_ssmsi_characteristics_file(
+    path: Path,
+    source_id: str,
+    metadata: dict[str, Any],
+    population_group: str,
+) -> pd.DataFrame:
+    """Read official SSMSI totals by crime indicator and nationality group."""
+    frame = pd.read_excel(path, sheet_name=0)
+    required = {"indicateur", "annee", "sexe", "age", "majorite", "nationalite", "nombre", "diffusion"}
+    missing = required - set(frame.columns)
+    if missing:
+        raise ValueError(f"SSMSI characteristics source is missing expected columns: {', '.join(sorted(missing))}")
+    aggregate = frame[
+        frame["sexe"].astype(str).str.strip().eq("Ensemble")
+        & frame["age"].astype(str).str.strip().eq("Ensemble")
+        & frame["majorite"].astype(str).str.strip().eq("Ensemble")
+        & frame["nationalite"].map(_normalize_nationality).notna()
+    ].copy()
+    if aggregate.empty:
+        raise ValueError(f"Could not find aggregate nationality rows in {path.name}.")
+
+    observations: list[dict[str, Any]] = []
+    for _, row in aggregate.iterrows():
+        year = pd.to_numeric(row["annee"], errors="coerce")
+        if pd.isna(year):
+            continue
+        raw_value = None if pd.isna(row["nombre"]) else _parse_count(str(row["nombre"]))
+        diffusion = str(row["diffusion"]).strip()
+        status = "published" if diffusion.casefold() == "diffusion" else "secret statistique"
+        observations.append(
+            {
+                "indicator_id": "recorded_safety_nationality",
+                "period": str(int(year)),
+                "geography_id": "FR",
+                "geography_name": "France",
+                "value": raw_value,
+                "unit": "personnes enregistrées",
+                "denominator": "",
+                "denominator_year": "",
+                "population_group": population_group,
+                "nationality": _normalize_nationality(row["nationalite"]),
+                "source_id": source_id,
+                "source_release": metadata.get("source_release", "release not recorded"),
+                "retrieved_at": metadata.get("retrieved_at", "not recorded"),
+                "status": status,
+                "break_id": "",
+                "notes": (
+                    "La publication SSMSI distingue la nationalité française et étrangère; "
+                    "les cellules sous le seuil de diffusion sont masquées. "
+                    "Une personne mise en cause n'est pas nécessairement condamnée."
+                ),
+                "category": str(row["indicateur"]).strip(),
+                "count_unit": "personnes",
+                "count": raw_value,
+                "denominator_value": None,
+            }
+        )
+    return pd.DataFrame(observations)
+
+
+def load_safety_nationality_series(
+    raw_root: Path = Path("data/bronze"), fallback_root: Path = Path("data")
+) -> list[pd.DataFrame]:
+    """Load SSMSI national safety characteristics by subject and nationality."""
+    manifest = _read_manifest(raw_root)
+    sources = (
+        ("ssmsi_victims_characteristics_2026", "Victimes enregistrées"),
+        ("ssmsi_suspects_characteristics_2026", "Mis en cause"),
+    )
+    frames: list[pd.DataFrame] = []
+    for source_id, population_group in sources:
+        path, metadata = _source_path(source_id, raw_root, fallback_root, manifest)
+        if path is not None:
+            parsed = _load_ssmsi_characteristics_file(path, source_id, metadata, population_group)
+            if not parsed.empty:
+                frames.append(parsed)
+    return frames
+
+
 def parse_jsonstat_series(document: dict[str, Any]) -> list[tuple[str, float, str]]:
     """Extract one Eurostat annual series from a filtered JSON-stat response."""
     dimension_ids = document.get("id", [])
@@ -599,6 +689,7 @@ def prepare_data(
     safety = load_recorded_safety(raw_root, fallback_root)
     if safety is not None and not safety.empty:
         tables.append(safety)
+    tables.extend(load_safety_nationality_series(raw_root, fallback_root))
     tables.extend(load_eurostat_series(raw_root))
 
     if not tables:

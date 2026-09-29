@@ -63,6 +63,13 @@ class DashboardTests(unittest.TestCase):
         layout_text = str(layout)
         self.assertIn(DATASET_METADATA["dataset_version"], layout_text)
 
+    def test_layout_exposes_international_comparison_view(self):
+        layout = app.server.test_client().get("/_dash-layout").get_json()
+        layout_text = str(layout)
+        self.assertIn("Comparaisons internationales", layout_text)
+        self.assertIn("Taiwan (ROC)", layout_text)
+        self.assertIn("international-chart", layout_text)
+
     def test_health_endpoint_returns_ok(self):
         response = app.server.test_client().get("/healthz")
         self.assertEqual(response.status_code, 200)

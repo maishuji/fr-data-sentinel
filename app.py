@@ -15,12 +15,15 @@ from dash import Dash, Input, Output, State, dcc, html
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from france_dashboard.catalog import INDICATORS, REGIONS  # noqa: E402
+from france_dashboard.international import INTERNATIONAL_INDICATORS  # noqa: E402
+from france_dashboard.international_page import international_layout, international_source_note, international_table  # noqa: E402
+from france_dashboard.international_view import build_international_figure, country_options, default_country_codes, international_rows, period_options  # noqa: E402
 from france_dashboard.analysis import build_comparison_frame  # noqa: E402
 
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
 COMMON_DOWNLOAD_COLUMNS = [
-    "indicator_id", "period", "geography_id", "geography_name", "value", "unit",
+    "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "value", "unit",
     "denominator", "denominator_year", "denominator_value", "population_group",
     "category", "count_unit", "count", "source_id", "source_release",
     "retrieved_at", "status", "break_id", "notes",
@@ -466,6 +469,10 @@ def _crime_page():
     )
 
 
+def _international_page():
+    return international_layout(DATA, _panel, BUTTON_STYLE, COLORS)
+
+
 def _comparison_page():
     geography_options = [{"label": "France (somme des régions)", "value": "FR"}]
     if not DATA.empty:
@@ -623,6 +630,7 @@ app.layout = html.Div(
                     dcc.Tab(label="Population et immigration", value="migration", children=[_migration_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Sécurité", value="crime", children=[_crime_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Comparaisons", value="comparison", children=[_comparison_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="International", value="international", children=[_international_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                 ],
             ),
             style={"maxWidth": "1220px", "margin": "0 auto", "padding": "0 24px 40px"},
@@ -751,6 +759,57 @@ def download_crime_nationality(_clicks, population_group, category):
     keep = [column for column in COMMON_DOWNLOAD_COLUMNS if column in frame]
     filename = f"ssmsi_nationalite_{category.lower().replace(' ', '_')}_{population_group.lower().replace(' ', '_')}.csv"
     return dcc.send_data_frame(frame[keep].to_csv, filename, index=False)
+
+
+@app.callback(
+    Output("international-countries", "options"),
+    Output("international-countries", "value"),
+    Input("international-region", "value"),
+)
+def update_international_country_options(region):
+    available = set()
+    if not DATA.empty and "comparison_group" in DATA:
+        available = set(DATA.loc[DATA["comparison_group"].eq("international"), "geography_id"].astype(str))
+    options = [option for option in country_options(region or "all") if option["value"] in available]
+    return options, default_country_codes(DATA, region or "all")
+
+@app.callback(
+    Output("international-period", "options"),
+    Output("international-period", "value"),
+    Input("international-indicator", "value"),
+)
+def update_international_period_options(indicator_id):
+    options = period_options(DATA, indicator_id)
+    return options, options[0]["value"] if options else None
+
+@app.callback(
+    Output("international-chart", "figure"),
+    Output("international-table", "children"),
+    Output("international-source-note", "children"),
+    Input("international-indicator", "value"),
+    Input("international-countries", "value"),
+    Input("international-period", "value"),
+)
+def update_international_view(indicator_id, country_codes, period):
+    indicator_id = indicator_id or next(iter(INTERNATIONAL_INDICATORS))
+    country_codes = country_codes or default_country_codes(DATA, "all")
+    figure = _base_figure(build_international_figure(DATA, indicator_id, country_codes))
+    table = international_table(DATA, indicator_id, country_codes, period, _format_number, COLORS)
+    note = _panel(international_source_note(DATA, indicator_id, country_codes, COLORS))
+    return figure, table, note
+
+@app.callback(
+    Output("international-download", "data"),
+    Input("international-download-button", "n_clicks"),
+    State("international-indicator", "value"),
+    State("international-countries", "value"),
+    prevent_initial_call=True,
+)
+def download_international(_clicks, indicator_id, country_codes):
+    rows = international_rows(DATA, indicator_id, country_codes)
+    keep = [column for column in COMMON_DOWNLOAD_COLUMNS if column in rows]
+    filename = f"international_{indicator_id}.csv"
+    return dcc.send_data_frame(rows[keep].to_csv, filename, index=False)
 
 
 def _build_comparison(migration_indicator, outcome_indicator, category, geography, metric):

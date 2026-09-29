@@ -70,3 +70,27 @@ Eurostat public-debt-to-GDP series.
 Every observation retains its source ID, release, retrieval time, status,
 break ID, and notes. Source revisions create a new archived release instead of
 silently overwriting history.
+
+
+## International comparison view
+
+The international view is separate from the France-only regional series. It compares only rows with a documented definition, unit, denominator, geography meaning, and annual or assessment-cycle reference period. It keeps the source release, retrieval time, status, original source entity, and coverage notes with every observation.
+
+### Country identity and source scope
+
+- The stable internal country codes are mapped in `src/france_dashboard/countries.py`. The dashboard displays `Taiwan (ROC)`, `South Korea`, and `China (PRC)` while retaining the source label in the export and comparison table.
+- OECD `Chinese Taipei` is displayed as `Taiwan (ROC)`. OECD `B-S-J-Z (China)` is displayed as `China (PRC) — B-S-J-Z (selected jurisdictions)`; it must not be read as a national mainland-China score.
+- Missing coverage remains missing. A country is not filled from a different source family just to make a chart look complete.
+
+### Indicator families
+
+| Family | Indicators | Method and limitation | Official source |
+| --- | --- | --- | --- |
+| Macroeconomy | GDP per capita (PPP), GDP growth, inflation, general-government gross debt/GDP | IMF WEO definitions and release vintages are retained. Years beyond the latest actual annual data are marked as estimates or projections. | [IMF WEO](https://data.imf.org/Datasets/WEO) |
+| Labour | Unemployment rate; employment-to-population ratio | ILOSTAT 19th ICLS, total sex, age 15+. These are limited-comparability contextual indicators; source status and national source notes remain visible. | [ILOSTAT data](https://ilostat.ilo.org/data/?cat_mode=database) |
+| Education systems | Primary, lower-secondary, and upper-secondary completion rates | UIS annual indicators are shown only where the requested country has an observation; qualifiers are preserved. | [UNESCO UIS data](https://www.uis.unesco.org/en/data) |
+| PISA outcomes | Science, reading, mathematics scores; baseline proficiency share | OECD PISA 2025 is an assessment-cycle view, not an annual time series. Baseline proficiency is derived as 100 minus the published share below Level 2 across science, reading, and mathematics. No interpolation is performed. | [OECD PISA database](https://www.oecd.org/en/data/datasets/pisa-2025-database.html) |
+
+The machine-readable international contracts are maintained in `src/france_dashboard/international.py`; ingestion and quality checks are in the corresponding pipeline modules. The CSV export includes `geography_name`, `source_entity`, `comparability`, and `reference_type` so downstream use can preserve the same scope decisions.
+
+International crime, residence-permit, and immigration-origin comparisons remain excluded. The current French administrative sources do not become cross-country comparable merely by adding country selectors; such a feature requires a separate harmonized source and methodology review.

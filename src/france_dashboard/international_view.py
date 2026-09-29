@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.express as px
 
-from .countries import COUNTRIES, COUNTRY_GROUPS
+from .countries import COUNTRIES, COUNTRY_GROUPS, display_source_entity
 from .international import INTERNATIONAL_INDICATORS
 
 
@@ -73,6 +73,11 @@ def build_international_figure(
     indicator = INTERNATIONAL_INDICATORS[indicator_id]
     if rows.empty:
         return px.line(title=f"Aucune donnée disponible — {indicator['label']}")
+    if "source_entity" in rows:
+        rows["source_entity"] = [
+            display_source_entity(country_code, source_label)
+            for country_code, source_label in zip(rows["geography_id"], rows["source_entity"])
+        ]
     hover_columns = [
         column
         for column in ("source_entity", "status", "source_release", "comparability")
@@ -85,7 +90,7 @@ def build_international_figure(
         color="geography_name",
         markers=True,
         title=indicator["label"],
-        labels={"geography_name": "Country"},
+        labels={"geography_name": "Country", "source_entity": "Entité source"},
         hover_data=hover_columns,
     )
     figure.update_yaxes(title=indicator["unit"])

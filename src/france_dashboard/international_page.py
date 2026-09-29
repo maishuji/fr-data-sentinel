@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 from dash import dcc, html
 
-from .countries import COUNTRY_GROUPS
+from .countries import COUNTRY_GROUPS, display_source_entity
 from .international import INTERNATIONAL_INDICATORS, INTERNATIONAL_SOURCES
 from .international_view import (
     country_options,
@@ -162,7 +162,7 @@ def international_table(data: pd.DataFrame, indicator_id: str, country_codes: li
             html.Tr(
                 [
                     html.Td(row["geography_name"], style={"padding": "9px"}),
-                    html.Td(row.get("source_entity", ""), style={"padding": "9px", "color": colors["muted"]}),
+                    html.Td(display_source_entity(row["geography_id"], row.get("source_entity", "")), style={"padding": "9px", "color": colors["muted"]}),
                     html.Td(f"{format_number(row['value'], digits)} {indicator['unit']}", style={"padding": "9px"}),
                     html.Td(str(row["period"]), style={"padding": "9px"}),
                     html.Td(str(row.get("status", "")), style={"padding": "9px", "color": colors["muted"]}),

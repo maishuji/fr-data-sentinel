@@ -191,6 +191,60 @@ def _latest_card(indicator_id: str, frame: pd.DataFrame | None = None, category:
     return _panel(children, padding="18px", minWidth="190px", flex="1 1 190px")
 
 
+def _add_series_discontinuity_markers(figure, rows: pd.DataFrame, max_gap_years: int):
+    """Make source breaks and missing-year gaps visible on time-series charts."""
+    gap = rows["_year"].diff().gt(max_gap_years) | rows["_year"].diff().lt(1)
+    source_break = rows["break_id"].fillna("").astype(str).ne("")
+    discontinuities = []
+    for index in rows.index[gap | source_break]:
+        year = rows.at[index, "_year"]
+        if pd.isna(year):
+            continue
+        labels = []
+        if gap.at[index]:
+            labels.append("année manquante")
+        if source_break.at[index]:
+            break_id = rows.at[index, "break_id"]
+            labels.append(
+                "changement de définition"
+                if "définition" in str(break_id).casefold()
+                else "rupture de série"
+            )
+        discontinuities.append((float(year), " · ".join(labels)))
+
+    if not discontinuities:
+        return figure
+
+    minimum_year = rows["_year"].min()
+    maximum_year = rows["_year"].max()
+    edge_threshold = max(2, (maximum_year - minimum_year) * 0.12)
+    figure.update_layout(margin={"t": 82})
+    for marker_index, (year, label) in enumerate(discontinuities):
+        figure.add_vline(
+            x=year,
+            line_dash="dash",
+            line_color=COLORS["gold"],
+            line_width=1.5,
+            opacity=0.9,
+        )
+        figure.add_annotation(
+            x=year,
+            y=1.01 + (marker_index % 2) * 0.06,
+            xref="x",
+            yref="paper",
+            text=f"{int(year)} · {label}",
+            showarrow=False,
+            xanchor="right" if year >= maximum_year - edge_threshold else "left",
+            yanchor="bottom",
+            font={"size": 10, "color": "#8a5a00"},
+            bgcolor="rgba(255, 255, 255, 0.9)",
+            bordercolor=COLORS["gold"],
+            borderwidth=1,
+            borderpad=3,
+        )
+    return figure
+
+
 def _series_figure(indicator_id: str, frame: pd.DataFrame | None = None):
     source = DATA if frame is None else frame
     rows = source[source["indicator_id"].eq(indicator_id)].copy() if not source.empty else source
@@ -220,7 +274,8 @@ def _series_figure(indicator_id: str, frame: pd.DataFrame | None = None):
     figure.update_traces(line={"color": COLORS["blue"], "width": 3}, marker={"size": 7})
     figure.update_yaxes(title=indicator["unit"])
     figure.update_xaxes(tickformat=".0f")
-    return _base_figure(figure)
+    figure = _base_figure(figure)
+    return _add_series_discontinuity_markers(figure, rows, max_gap_years)
 
 
 def _overview_page():

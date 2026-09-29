@@ -27,6 +27,29 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(list(figure.data[0].x), [2022, 2023])
         self.assertEqual(list(figure.data[1].x), [2024])
         self.assertEqual(figure.layout.xaxis.tickformat, ".0f")
+        self.assertEqual(len(figure.layout.shapes), 1)
+        self.assertEqual(figure.layout.shapes[0].x0, 2024)
+        self.assertIn("rupture de série", figure.layout.annotations[0].text)
+
+    def test_series_chart_explains_missing_year_and_source_break(self):
+        frame = pd.DataFrame(
+            [
+                {"indicator_id": "first_residence_titles", "period": "2023", "geography_id": "FR", "value": 326954, "break_id": ""},
+                {
+                    "indicator_id": "first_residence_titles",
+                    "period": "2025",
+                    "geography_id": "FR",
+                    "value": 377462,
+                    "break_id": "interior_titles_2025_coverage",
+                },
+            ]
+        )
+
+        figure = _series_figure("first_residence_titles", frame)
+
+        self.assertEqual(len(figure.layout.shapes), 1)
+        self.assertIn("année manquante", figure.layout.annotations[0].text)
+        self.assertIn("rupture de série", figure.layout.annotations[0].text)
 
     def test_dash_layout_and_dependencies_are_served(self):
         client = app.server.test_client()

@@ -16,7 +16,8 @@ import pandas as pd
 from .catalog import INDICATORS, REGIONS
 from .education_pipeline import load_pisa_series, load_uis_series
 from .international_pipeline import load_international_series
-from .quality import validate_observations
+from .labour_pipeline import load_ilostat_series
+from .quality import validate_international_observations, validate_observations
 from .sources import EUROSTAT_SERIES, RAW_DOWNLOADS
 
 COMMON_COLUMNS = [
@@ -698,6 +699,7 @@ def prepare_data(
     tables.extend(load_safety_nationality_series(raw_root, fallback_root))
     tables.extend(load_eurostat_series(raw_root))
     tables.extend(load_international_series(raw_root))
+    tables.extend(load_ilostat_series(raw_root))
     tables.extend(load_uis_series(raw_root))
     tables.extend(load_pisa_series(raw_root))
 
@@ -712,6 +714,7 @@ def prepare_data(
     normalized = normalized[COMMON_COLUMNS]
     normalized["period"] = normalized["period"].astype(str)
     validate_observations(normalized)
+    validate_international_observations(normalized)
     serialized = normalized.to_csv(index=False).encode("utf-8")
     dataset_version = hashlib.sha256(serialized).hexdigest()[:16]
     build_metadata = {

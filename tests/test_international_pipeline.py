@@ -29,11 +29,11 @@ class InternationalPipelineTests(unittest.TestCase):
                     {
                         "COUNTRY.ID": "TWN",
                         "COUNTRY": "Taiwan Province of China",
-                        "INDICATOR.ID": "LUR",
+                        "INDICATOR.ID": "PPPPC",
                         "LATEST_ACTUAL_ANNUAL_DATA": "2025",
-                        "2024": 3.8,
-                        "2025": 3.7,
-                        "2026": 3.6,
+                        "2024": 38000,
+                        "2025": 37000,
+                        "2026": 36000,
                     },
                     {
                         "COUNTRY.ID": "CHN",

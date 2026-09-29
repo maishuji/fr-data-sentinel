@@ -16,7 +16,6 @@ WEO_INDICATORS = {
     "NGDP_RPCH": "international_gdp_growth",
     "PCPIPCH": "international_inflation",
     "GGXWDG_NGDP": "international_public_debt_gdp",
-    "LUR": "international_unemployment_rate",
 }
 
 

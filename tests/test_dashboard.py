@@ -83,6 +83,14 @@ class DashboardTests(unittest.TestCase):
         custom_data = str([trace.customdata for trace in figure.data])
         self.assertIn("Taiwan, Republic of China", custom_data)
 
+    def test_pisa_chart_uses_cycle_ranking_bars(self):
+        figure = build_international_figure(DATA, "pisa_mathematics_score", ["FR", "TW", "JP"])
+
+        self.assertEqual(figure.data[0].type, "bar")
+        self.assertEqual(figure.data[0].orientation, "h")
+        self.assertEqual(figure.layout.xaxis.title.text, "PISA score points")
+        self.assertEqual(figure.layout.yaxis.title.text, "Country")
+
     def test_health_endpoint_returns_ok(self):
         response = app.server.test_client().get("/healthz")
         self.assertEqual(response.status_code, 200)

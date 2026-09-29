@@ -83,6 +83,24 @@ def build_international_figure(
         for column in ("source_entity", "status", "source_release", "comparability")
         if column in rows
     ]
+    labels = {"geography_name": "Country", "source_entity": "Entité source"}
+    if indicator["frequency"] == "assessment_cycle":
+        ranking_rows = rows.sort_values("value", ascending=True)
+        figure = px.bar(
+            ranking_rows,
+            x="value",
+            y="geography_name",
+            orientation="h",
+            text="value",
+            title=indicator["label"],
+            labels={**labels, "value": indicator["unit"]},
+            hover_data=hover_columns,
+        )
+        figure.update_traces(texttemplate="%{text:.0f}", textposition="outside", cliponaxis=False)
+        figure.update_xaxes(title=indicator["unit"], rangemode="tozero")
+        figure.update_yaxes(title="Country", automargin=True)
+        return figure
+
     figure = px.line(
         rows,
         x="_year",
@@ -90,11 +108,11 @@ def build_international_figure(
         color="geography_name",
         markers=True,
         title=indicator["label"],
-        labels={"geography_name": "Country", "source_entity": "Entité source"},
+        labels=labels,
         hover_data=hover_columns,
     )
     figure.update_yaxes(title=indicator["unit"])
-    figure.update_xaxes(title="Année" if indicator["frequency"] == "annual" else "Cycle d’évaluation", tickformat=".0f")
+    figure.update_xaxes(title="Année", tickformat=".0f")
     return figure
 
 

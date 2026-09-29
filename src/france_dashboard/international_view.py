@@ -85,6 +85,7 @@ def build_international_figure(
         color="geography_name",
         markers=True,
         title=indicator["label"],
+        labels={"geography_name": "Country"},
         hover_data=hover_columns,
     )
     figure.update_yaxes(title=indicator["unit"])

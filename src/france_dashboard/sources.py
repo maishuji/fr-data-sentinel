@@ -10,6 +10,24 @@ INTERNATIONAL_DOWNLOADS = {
         "fallback": "imf_weo/WEOApr2026all.xlsx",
         "release": "2026-04",
     },
+    "unesco_uis_sdg": {
+        "url": "https://download.uis.unesco.org/bdds/202602/SDG.zip",
+        "dataset_url": "https://databrowser.uis.unesco.org/resources/bulk",
+        "publisher": "UNESCO Institute for Statistics",
+        "license": "UIS terms of use; see the dataset page",
+        "filename": "SDG.zip",
+        "fallback": "unesco_uis_sdg/SDG.zip",
+        "release": "2026-02",
+    },
+    "oecd_pisa_2025": {
+        "url": "https://www.oecd.org/content/dam/oecd/en/publications/reports/2026/09/pisa-2025-results-volume-i_5265bfb1/73451bc5-en.pdf",
+        "dataset_url": "https://www.oecd.org/en/data/datasets/pisa-2025-database.html",
+        "publisher": "Organisation for Economic Co-operation and Development",
+        "license": "OECD terms of use; see the dataset page",
+        "filename": "pisa_2025_results_volume_i.pdf",
+        "fallback": "oecd_pisa_2025/pisa_2025_results_volume_i.pdf",
+        "release": "2026-09",
+    },
 }
 
 

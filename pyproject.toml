@@ -9,6 +9,7 @@ dependencies = [
     "pandas==2.3.1",
     "plotly==6.2.0",
     "prometheus-client==0.26.0",
+    "pypdf==6.19.0",
     "requests==2.33.0",
 ]
 

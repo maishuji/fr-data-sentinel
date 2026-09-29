@@ -161,7 +161,7 @@ def load_uis_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]:
     return [pd.DataFrame(records)] if records else []
 
 
-def _pisa_row_values(text: str, source_label: str) -> list[float] | None:
+def _pisa_row_values(text: str, source_label: str) -> tuple[list[float], float | None] | None:
     """Extract the first three mean scores from a PISA table row."""
     for line in text.splitlines():
         stripped = " ".join(line.split())
@@ -174,7 +174,12 @@ def _pisa_row_values(text: str, source_label: str) -> list[float] | None:
             if token == "m":
                 return None
             values.append(float(token))
-        return values if len(values) == 3 else None
+        if len(values) != 3:
+            return None
+        baseline_share = None
+        if len(tokens) >= 9 and tokens[8] != "m":
+            baseline_share = 100.0 - float(tokens[8])
+        return values, baseline_share
     return None
 
 
@@ -196,9 +201,10 @@ def load_pisa_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]
 
     records: list[dict] = []
     for source_label, country_code in PISA_COUNTRIES.items():
-        values = _pisa_row_values(table_text, source_label)
-        if values is None:
+        parsed = _pisa_row_values(table_text, source_label)
+        if parsed is None:
             continue
+        values, baseline_share = parsed
         for value, subject in zip(values, ("science", "reading", "mathematics")):
             indicator_id = PISA_INDICATORS[subject]
             indicator = INTERNATIONAL_INDICATORS[indicator_id]
@@ -226,4 +232,30 @@ def load_pisa_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]
                 }
             )
 
+        if baseline_share is not None:
+            indicator_id = "pisa_baseline_proficiency_share"
+            indicator = INTERNATIONAL_INDICATORS[indicator_id]
+            records.append(
+                {
+                    "indicator_id": indicator_id,
+                    "period": "2025",
+                    "geography_id": country_code,
+                    "geography_name": display_country_name(country_code, source_label),
+                    "value": baseline_share,
+                    "unit": indicator["unit"],
+                    "denominator": indicator["denominator"],
+                    "denominator_year": "2025",
+                    "population_group": indicator["definition"],
+                    "source_id": "oecd_pisa",
+                    "source_release": metadata.get("source_release", "2026-09"),
+                    "retrieved_at": metadata.get("retrieved_at", "not recorded"),
+                    "status": "published assessment result",
+                    "break_id": "",
+                    "notes": indicator["coverage_note"],
+                    "comparison_group": "international",
+                    "source_entity": source_label,
+                    "comparability": indicator["comparability"],
+                    "reference_type": "assessment_cycle",
+                }
+            )
     return [pd.DataFrame(records)] if records else []

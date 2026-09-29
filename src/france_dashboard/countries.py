@@ -147,7 +147,7 @@ def display_source_entity(country_code: str, source_label: str | None = None) ->
     code = str(country_code).upper()
     source = str(source_label or "").strip()
     if code == "TW":
-        return "Taiwan, Republic Of China"
+        return "Taiwan, Republic of China"
     if source:
         return source
     return display_country_name(code)

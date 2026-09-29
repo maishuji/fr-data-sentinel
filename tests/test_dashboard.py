@@ -81,7 +81,7 @@ class DashboardTests(unittest.TestCase):
 
         self.assertEqual(figure.layout.legend.title.text, "Country")
         custom_data = str([trace.customdata for trace in figure.data])
-        self.assertIn("Taiwan, Republic Of China", custom_data)
+        self.assertIn("Taiwan, Republic of China", custom_data)
 
     def test_health_endpoint_returns_ok(self):
         response = app.server.test_client().get("/healthz")

@@ -23,7 +23,7 @@ INDICATORS = {
         "note": "Mesure d’activité moyenne par habitant; elle ne décrit pas sa répartition.",
     },
     "unemployment_rate": {
-        "label": "Taux de chômage (15–74 ans)",
+        "label": "Taux de chômage des 15-74 ans (% de la population active)",
         "area": "Économie",
         "unit": "% de la population active",
         "description": "Chômeurs de 15 à 74 ans rapportés à la population active de ce groupe.",

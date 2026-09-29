@@ -20,7 +20,7 @@ REQUIRED_COLUMNS = {
     "break_id",
     "notes",
 }
-KEY_COLUMNS = ["indicator_id", "period", "geography_id", "category"]
+KEY_COLUMNS = ["indicator_id", "period", "geography_id", "category", "population_group", "nationality"]
 
 
 def validate_observations(frame: pd.DataFrame) -> None:
@@ -38,8 +38,9 @@ def validate_observations(frame: pd.DataFrame) -> None:
         if frame[column].fillna("").astype(str).str.strip().eq("").any():
             raise ValueError(f"Observation table contains an empty {column}.")
 
-    if frame.duplicated(KEY_COLUMNS).any():
-        duplicate = frame.loc[frame.duplicated(KEY_COLUMNS, keep=False), KEY_COLUMNS].iloc[0].to_dict()
+    duplicate_key_columns = [column for column in KEY_COLUMNS if column in frame.columns]
+    if frame.duplicated(duplicate_key_columns).any():
+        duplicate = frame.loc[frame.duplicated(duplicate_key_columns, keep=False), duplicate_key_columns].iloc[0].to_dict()
         raise ValueError(f"Observation table contains a duplicate key: {duplicate}")
 
     for column in ("value", "count", "denominator_value"):

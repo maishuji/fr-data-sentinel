@@ -13,7 +13,7 @@ and recorded offenses are not all crime.
 | --- | --- | --- |
 | Economy and public finances | Real GDP per capita; employment; unemployment; public debt/GDP | None |
 | Population and migration | Immigrant share; foreign-national share; first residence titles; valid-title stock | Immigrant and foreign-national counts |
-| Safety | SSMSI recorded-offense categories with counts and compatible rates | None |
+| Safety | SSMSI recorded-offense categories with counts and compatible rates | Victims and persons “mis en cause” by French/foreign nationality |
 
 The count series remain available because they answer a different question from
 shares. They are supporting views, not additional headline judgements.
@@ -59,6 +59,10 @@ Eurostat public-debt-to-GDP series.
 - Recorded safety: police and gendarmerie records, not all incidents,
   victimization, convictions, or individual causation. Units and denominators
   vary by category.
+- The SSMSI nationality characteristics release is a national supporting view
+  that distinguishes French and foreign nationality for victims and persons
+  “mis en cause”; it does not provide detailed countries of origin or regional
+  cross-tabs, and suppressed small cells remain unavailable.
 - The Insee population series has a flagged break around 2024 and the current
   2024 value is provisional. The dashboard does not connect incompatible
   segments across the break.

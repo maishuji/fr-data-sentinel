@@ -13,6 +13,7 @@ from france_dashboard.pipeline import (
     load_insee_population_series,
     load_recorded_safety,
     load_residence_title_series,
+    load_safety_nationality_series,
     parse_jsonstat_series,
 )
 from france_dashboard.quality import validate_observations
@@ -32,7 +33,7 @@ class IndicatorCatalogTests(unittest.TestCase):
             "time_coverage",
             "limitations",
         }
-        self.assertEqual(len(INDICATORS), 11)
+        self.assertEqual(len(INDICATORS), 12)
         for indicator_id, indicator in INDICATORS.items():
             with self.subTest(indicator_id=indicator_id):
                 self.assertTrue(required.issubset(indicator))
@@ -47,7 +48,7 @@ class IndicatorCatalogTests(unittest.TestCase):
                 for indicator_id, indicator in INDICATORS.items()
                 if indicator["scope"] == "supporting"
             },
-            {"immigrant_population_count", "foreign_population_count"},
+            {"immigrant_population_count", "foreign_population_count", "recorded_safety_nationality"},
         )
 
 
@@ -207,6 +208,63 @@ class RecordedSafetyTests(unittest.TestCase):
             self.assertEqual(france_burglary["count"], 90)
             self.assertAlmostEqual(france_burglary["value"], 3.0)
             self.assertEqual(france_burglary["denominator"], "logements")
+
+
+class SafetyNationalityTests(unittest.TestCase):
+    def test_reads_official_aggregate_rows_without_double_counting(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            raw_root = Path(temporary) / "raw"
+            victims_id = "ssmsi_victims_characteristics_2026"
+            suspects_id = "ssmsi_suspects_characteristics_2026"
+            victims_dir = raw_root / victims_id
+            suspects_dir = raw_root / suspects_id
+            victims_dir.mkdir(parents=True)
+            suspects_dir.mkdir(parents=True)
+            columns = ["indicateur", "annee", "sexe", "age", "majorite", "nationalite", "nombre", "diffusion"]
+            pd.DataFrame(
+                [
+                    ["Homicides", 2024, "Ensemble", "Ensemble", "Ensemble", "Français", 10, "Diffusion"],
+                    ["Homicides", 2024, "Ensemble", "Ensemble", "Ensemble", "Etrangers", "secr.", "Secret primaire"],
+                    ["Homicides", 2024, "F", "0 à 4 ans", "Mineur", "Français", 99, "Diffusion"],
+                ],
+                columns=columns,
+            ).to_excel(victims_dir / "victims.xlsx", index=False)
+            pd.DataFrame(
+                [
+                    ["Homicides", 2024, "Ensemble", "Ensemble", "Ensemble", "Française", 20, "Diffusion"],
+                    ["Homicides", 2024, "Ensemble", "Ensemble", "Ensemble", "Etrangère", 4, "Diffusion"],
+                ],
+                columns=columns,
+            ).to_excel(suspects_dir / "suspects.xlsx", index=False)
+            (raw_root / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "sources": {
+                            victims_id: {"path": f"{victims_id}/victims.xlsx", "source_release": "fixture", "retrieved_at": "2026-01-01"},
+                            suspects_id: {"path": f"{suspects_id}/suspects.xlsx", "source_release": "fixture", "retrieved_at": "2026-01-01"},
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            victims, suspects = load_safety_nationality_series(raw_root, Path(temporary) / "fallback")
+
+            self.assertEqual(len(victims), 2)
+            self.assertEqual(len(suspects), 2)
+            victims_frame = pd.concat([victims, suspects], ignore_index=True)
+            french_victim = victims_frame[
+                (victims_frame["population_group"] == "Victimes enregistrées")
+                & (victims_frame["nationality"] == "Française")
+            ].iloc[0]
+            secret_victim = victims_frame[
+                (victims_frame["population_group"] == "Victimes enregistrées")
+                & (victims_frame["nationality"] == "Étrangère")
+            ].iloc[0]
+            self.assertEqual(french_victim["value"], 10)
+            self.assertTrue(pd.isna(secret_victim["value"]))
+            self.assertEqual(secret_victim["status"], "secret statistique")
+            self.assertEqual(victims_frame["population_group"].nunique(), 2)
 
 
 class DescriptiveComparisonTests(unittest.TestCase):

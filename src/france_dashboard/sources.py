@@ -1,5 +1,18 @@
 """Authoritative source registry and Eurostat API query definitions."""
 
+INTERNATIONAL_DOWNLOADS = {
+    "imf_weo": {
+        "url": "https://data.imf.org/-/media/iData/External-Storage/Documents/2F78EE59F79143A7921E5E203D3AAA80/en/WEOApr2026all.xlsx",
+        "dataset_url": "https://data.imf.org/Datasets/WEO",
+        "publisher": "International Monetary Fund",
+        "license": "IMF terms of use; see the dataset page",
+        "filename": "WEOApr2026all.xlsx",
+        "fallback": "imf_weo/WEOApr2026all.xlsx",
+        "release": "2026-04",
+    },
+}
+
+
 RAW_DOWNLOADS = {
     "insee_immigrant_population_2026": {
         "url": "https://www.insee.fr/fr/statistiques/fichier/3633212/Essentiel_Immigres-Etrangers_donnees.xlsx",

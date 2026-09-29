@@ -14,6 +14,7 @@ from typing import Any
 import pandas as pd
 
 from .catalog import INDICATORS, REGIONS
+from .international_pipeline import load_international_series
 from .quality import validate_observations
 from .sources import EUROSTAT_SERIES, RAW_DOWNLOADS
 
@@ -22,6 +23,10 @@ COMMON_COLUMNS = [
     "period",
     "geography_id",
     "geography_name",
+    "comparison_group",
+    "source_entity",
+    "comparability",
+    "reference_type",
     "value",
     "unit",
     "denominator",
@@ -691,6 +696,7 @@ def prepare_data(
         tables.append(safety)
     tables.extend(load_safety_nationality_series(raw_root, fallback_root))
     tables.extend(load_eurostat_series(raw_root))
+    tables.extend(load_international_series(raw_root))
 
     if not tables:
         raise FileNotFoundError(

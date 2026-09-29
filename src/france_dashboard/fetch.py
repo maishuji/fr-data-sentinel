@@ -10,7 +10,7 @@ from typing import Any
 
 import requests
 
-from .sources import EUROSTAT_API, EUROSTAT_SERIES, RAW_DOWNLOADS
+from .sources import EUROSTAT_API, EUROSTAT_SERIES, INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS
 
 USER_AGENT = "fr-data-vigilante/0.1 (open-data research dashboard)"
 
@@ -86,6 +86,46 @@ def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tu
             filename = f"{stem}_{stamp}{suffix}"
         try:
             response = session.get(spec["url"], timeout=60)
+            response.raise_for_status()
+            content = response.content
+            if not content or content.lstrip().startswith(b"<!DOCTYPE html"):
+                raise ValueError("The source returned an empty file or an HTML error page.")
+            if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+                print(f"Unchanged: {source_id} ({old_path.name})")
+                continue
+            metadata = {
+                "source_id": source_id,
+                "publisher": spec["publisher"],
+                "source_url": spec["url"],
+                "dataset_url": spec["dataset_url"],
+                "license": spec["license"],
+                "source_release": spec["release"],
+                "http_status": response.status_code,
+                "content_type": response.headers.get("content-type", ""),
+                "final_url": response.url,
+            }
+            record = _write_release(raw_root, source_id, filename, content, metadata)
+            manifest["sources"][source_id] = record
+            _save_manifest(raw_root, manifest)
+            fetched += 1
+            print(f"Fetched: {source_id} -> {record['path']}")
+        except (requests.RequestException, ValueError) as error:
+            failed += 1
+            print(f"Failed: {source_id}: {error}")
+
+    for source_id, spec in INTERNATIONAL_DOWNLOADS.items():
+        existing = manifest["sources"].get(source_id, {})
+        old_path = raw_root / existing.get("path", "") if existing.get("path") else None
+        if old_path and old_path.is_file() and not refresh:
+            print(f"Already present: {source_id} ({old_path.name})")
+            continue
+        stamp = _version_stamp() if refresh else "source-release"
+        filename = spec["filename"]
+        if refresh:
+            stem, suffix = Path(filename).stem, Path(filename).suffix
+            filename = f"{stem}_{stamp}{suffix}"
+        try:
+            response = session.get(spec["url"], timeout=120)
             response.raise_for_status()
             content = response.content
             if not content or content.lstrip().startswith(b"<!DOCTYPE html"):

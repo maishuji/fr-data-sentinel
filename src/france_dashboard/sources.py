@@ -28,6 +28,24 @@ INTERNATIONAL_DOWNLOADS = {
         "fallback": "oecd_pisa_2025/pisa_2025_results_volume_i.pdf",
         "release": "2026-09",
     },
+    "ilostat_unemployment": {
+        "url": "https://sdmx.ilo.org/rest/data/ILO,DF_UNE_5EAP_SEX_AGE_RT/FRA+DEU+ITA+ESP+GBR+BEL+NLD+SWE+CHE+POL+TWN+JPN+KOR+CHN.....?format=csvfile",
+        "dataset_url": "https://ilostat.ilo.org/data/?cat_mode=database",
+        "publisher": "International Labour Organization",
+        "license": "ILO terms of use; see the dataset page",
+        "filename": "ilostat_unemployment.csv",
+        "fallback": "ilostat_unemployment.csv",
+        "release": "2026-09; 19th ICLS",
+    },
+    "ilostat_employment": {
+        "url": "https://sdmx.ilo.org/rest/data/ILO,DF_EMP_5WAP_SEX_AGE_RT/FRA+DEU+ITA+ESP+GBR+BEL+NLD+SWE+CHE+POL+TWN+JPN+KOR+CHN.....?format=csvfile",
+        "dataset_url": "https://ilostat.ilo.org/data/?cat_mode=database",
+        "publisher": "International Labour Organization",
+        "license": "ILO terms of use; see the dataset page",
+        "filename": "ilostat_employment.csv",
+        "fallback": "ilostat_employment.csv",
+        "release": "2026-09; 19th ICLS",
+    },
 }
 
 

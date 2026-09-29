@@ -2,7 +2,8 @@ import unittest
 
 import pandas as pd
 
-from app import DATASET_METADATA, _series_figure, app
+from app import DATASET_METADATA, DATA, _series_figure, app
+from france_dashboard.international_view import build_international_figure
 
 
 class DashboardTests(unittest.TestCase):
@@ -74,6 +75,11 @@ class DashboardTests(unittest.TestCase):
         for label in ("Germany", "South Korea", "China (PRC)"):
             self.assertIn(label, layout_text)
         self.assertIn("repeat(auto-fit", layout_text)
+
+    def test_international_chart_uses_country_as_legend_label(self):
+        figure = build_international_figure(DATA, "international_gdp_per_capita_ppp", ["FR", "TW"])
+
+        self.assertEqual(figure.layout.legend.title.text, "Country")
 
     def test_health_endpoint_returns_ok(self):
         response = app.server.test_client().get("/healthz")

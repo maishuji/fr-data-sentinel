@@ -24,7 +24,7 @@ class CountryRegistryTests(unittest.TestCase):
         self.assertEqual(COUNTRIES["TW"]["display_name"], "Taiwan (ROC)")
         self.assertEqual(COUNTRIES["CN"]["display_name"], "China (PRC)")
         self.assertEqual(COUNTRIES["KR"]["display_name"], "South Korea")
-        self.assertEqual(display_source_entity("TW", "Taiwan Province of China"), "Taiwan, Republic Of China")
+        self.assertEqual(display_source_entity("TW", "Taiwan Province of China"), "Taiwan, Republic of China")
 
     def test_source_aliases_resolve_to_stable_codes(self):
         self.assertEqual(country_code_from_source_label("Chinese Taipei"), "TW")

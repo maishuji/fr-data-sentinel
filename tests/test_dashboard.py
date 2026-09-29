@@ -80,6 +80,8 @@ class DashboardTests(unittest.TestCase):
         figure = build_international_figure(DATA, "international_gdp_per_capita_ppp", ["FR", "TW"])
 
         self.assertEqual(figure.layout.legend.title.text, "Country")
+        custom_data = str([trace.customdata for trace in figure.data])
+        self.assertIn("Taiwan, Republic Of China", custom_data)
 
     def test_health_endpoint_returns_ok(self):
         response = app.server.test_client().get("/healthz")

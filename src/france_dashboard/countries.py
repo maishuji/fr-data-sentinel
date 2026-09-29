@@ -140,3 +140,14 @@ def display_country_name(country_code: str, source_label: str | None = None) -> 
     if code == "CN" and source_label and "B-S-J-Z" in source_label:
         return "China (PRC) — B-S-J-Z (selected jurisdictions)"
     return COUNTRIES[code]["display_name"]
+
+
+def display_source_entity(country_code: str, source_label: str | None = None) -> str:
+    """Return a neutral visible source-entity label without changing raw lineage."""
+    code = str(country_code).upper()
+    source = str(source_label or "").strip()
+    if code == "TW":
+        return "Taiwan, Republic Of China"
+    if source:
+        return source
+    return display_country_name(code)

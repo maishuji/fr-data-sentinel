@@ -139,6 +139,17 @@ INTERNATIONAL_INDICATORS = {
         "denominator": "relevant upper-secondary-school-age cohort",
         "coverage_note": "No value is shown when UIS has no country observation; preserve the source qualifier.",
     },
+    "pisa_baseline_proficiency_share": {
+        "label": "PISA baseline proficiency share",
+        "area": "Education",
+        "unit": "%",
+        "source_id": "oecd_pisa",
+        "frequency": "assessment_cycle",
+        "comparability": "comparable",
+        "definition": "Share of students reaching at least Level 2 in science, reading and mathematics, derived from the OECD table share below Level 2.",
+        "denominator": "sampled 15-year-old students",
+        "coverage_note": "Derived as 100 minus the OECD share below Level 2 across science, reading and mathematics; display the assessment cycle and country/economy scope.",
+    },
     "pisa_mathematics_score": {
         "label": "PISA mathematics score",
         "area": "Education",

@@ -58,6 +58,7 @@ class InternationalContractTests(unittest.TestCase):
             if indicator["source_id"] == "oecd_pisa"
         }
         self.assertEqual(set(pisa_indicators), {
+            "pisa_baseline_proficiency_share",
             "pisa_mathematics_score",
             "pisa_reading_score",
             "pisa_science_score",

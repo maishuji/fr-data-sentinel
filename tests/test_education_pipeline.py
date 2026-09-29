@@ -27,9 +27,9 @@ class _FakeReader:
                 "Table I.1. Snapshot of performance in science, reading, mathematics "
                 "and computational problem-solving\n"
                 "B-S-J-Z (China) 597 527 612 560 m m m\n"
-                "Chinese Taipei 540 508 546 551 2 -7 -1\n"
-                "Korea 526 501 522 538 -2 -15 -5\n"
-                "France 483 456 458 497 -4 -18 -16"
+                "Chinese Taipei 540 508 546 551 2 -7 -1 35.0 9.1\n"
+                "Korea 526 501 522 538 -2 -15 -5 28.1 9.4\n"
+                "France 483 456 458 497 -4 -18 -16 9.8 21.3"
             )
         ]
 
@@ -120,6 +120,8 @@ class EducationPipelineTests(unittest.TestCase):
             self.assertEqual(taiwan_math["geography_name"], "Taiwan (ROC)")
             self.assertEqual(taiwan_math["value"], 546.0)
             self.assertEqual(taiwan_math["reference_type"], "assessment_cycle")
+            taiwan_baseline = result[(result["geography_id"].eq("TW")) & result["indicator_id"].eq("pisa_baseline_proficiency_share")].iloc[0]
+            self.assertEqual(taiwan_baseline["value"], 90.9)
             self.assertEqual(
                 china_science["geography_name"],
                 "China (PRC) — B-S-J-Z (selected jurisdictions)",

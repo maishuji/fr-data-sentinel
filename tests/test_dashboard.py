@@ -69,6 +69,11 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Comparaisons internationales", layout_text)
         self.assertIn("Taiwan (ROC)", layout_text)
         self.assertIn("international-chart", layout_text)
+        for control in ("international-region", "international-countries", "international-indicator", "international-period"):
+            self.assertIn(control, layout_text)
+        for label in ("Germany", "South Korea", "China (PRC)"):
+            self.assertIn(label, layout_text)
+        self.assertIn("repeat(auto-fit", layout_text)
 
     def test_health_endpoint_returns_ok(self):
         response = app.server.test_client().get("/healthz")

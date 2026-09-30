@@ -7,10 +7,12 @@ import plotly.express as px
 from dash import dcc, html
 
 from .availability import (
+    AVAILABILITY_AREAS,
     AVAILABILITY_DIMENSIONS,
     AVAILABILITY_REVIEWED_AT,
     AVAILABILITY_SOURCES,
     AVAILABILITY_STATUSES,
+    availability_area_options,
     availability_country_options,
     availability_dimension_options,
     availability_rows,
@@ -61,10 +63,21 @@ def availability_layout(panel, button_style: dict, colors: dict):
                             ),
                             html.Div(
                                 [
+                                    html.Label("Famille de KPI"),
+                                    dcc.Dropdown(
+                                        id="availability-area",
+                                        options=availability_area_options(),
+                                        value="crime_and_linkage",
+                                        clearable=False,
+                                    ),
+                                ]
+                            ),
+                            html.Div(
+                                [
                                     html.Label("Focus détaillé"),
                                     dcc.Dropdown(
                                         id="availability-focus",
-                                        options=availability_dimension_options(),
+                                        options=availability_dimension_options("crime_and_linkage"),
                                         value="crime_migration_background",
                                         clearable=False,
                                     ),
@@ -120,9 +133,10 @@ def availability_layout(panel, button_style: dict, colors: dict):
     )
 
 
-def build_availability_figure(country_codes, colors: dict):
+def build_availability_figure(country_codes, colors: dict, area_id: str | None = None):
     """Build a stacked count chart without implying a quality score."""
-    counts = availability_status_counts(country_codes)
+    counts = availability_status_counts(country_codes, area_id=area_id)
+    area_label = AVAILABILITY_AREAS.get(area_id, {}).get("label") if area_id else None
     if counts.empty:
         figure = px.bar(title="Aucun pays sélectionné")
     else:
@@ -138,7 +152,7 @@ def build_availability_figure(country_codes, colors: dict):
             y="count",
             color="status_label",
             category_orders={"status_label": [AVAILABILITY_STATUSES[status]["label"] for status in status_order]},
-            title="Surface statistique publique par pays — nombre de dimensions",
+            title=f"Surface statistique publique par pays — {area_label or 'toutes les familles'}",
             labels={"country_name": "Pays", "count": "Nombre de dimensions", "status_label": "Statut"},
             color_discrete_map={
                 AVAILABILITY_STATUSES[status]["label"]: AVAILABILITY_STATUSES[status]["color"]
@@ -202,11 +216,12 @@ def render_availability_summary(country_codes, focus: str, colors: dict):
     )
 
 
-def render_availability_matrix(country_codes, colors: dict):
-    rows = availability_rows(country_codes)
+def render_availability_matrix(country_codes, colors: dict, area_id: str | None = None):
+    rows = availability_rows(country_codes, area_id=area_id)
     if rows.empty:
         return html.Div("Aucun pays sélectionné.", style={"color": colors["muted"]})
     pivot = rows.pivot(index="country_code", columns="dimension_id", values="status")
+    dimension_ids = [dimension_id for dimension_id in AVAILABILITY_DIMENSIONS if dimension_id in pivot.columns]
     country_names = {row["country_code"]: row["country_name"] for _, row in rows.drop_duplicates("country_code").iterrows()}
     header = html.Thead(
         html.Tr(
@@ -214,10 +229,10 @@ def render_availability_matrix(country_codes, colors: dict):
                 html.Th("Pays", style={"textAlign": "left", "padding": "10px", "minWidth": "130px"}),
                 *[
                     html.Th(
-                        definition["short_label"],
+                        AVAILABILITY_DIMENSIONS[dimension_id]["short_label"],
                         style={"textAlign": "left", "padding": "10px", "minWidth": "135px"},
                     )
-                    for dimension_id, definition in AVAILABILITY_DIMENSIONS.items()
+                    for dimension_id in dimension_ids
                 ],
             ]
         )
@@ -229,7 +244,7 @@ def render_availability_matrix(country_codes, colors: dict):
                     html.Td(country_names[country_code], style={"padding": "10px", "fontWeight": 700}),
                     *[
                         html.Td(_status_badge(pivot.loc[country_code, dimension_id]), style={"padding": "10px", "verticalAlign": "top"})
-                        for dimension_id, definition in AVAILABILITY_DIMENSIONS.items()
+                        for dimension_id in dimension_ids
                     ],
                 ],
                 style={"borderTop": f"1px solid {colors['line']}"},
@@ -239,7 +254,10 @@ def render_availability_matrix(country_codes, colors: dict):
     )
     return html.Div(
         [
-            html.H3("Matrice de disponibilité", style={"marginTop": 0}),
+            html.H3(
+                f"Matrice de disponibilité — {AVAILABILITY_AREAS[area_id]['label']}" if area_id else "Matrice de disponibilité",
+                style={"marginTop": 0},
+            ),
             html.P(
                 "Les couleurs indiquent la nature de la sortie publique, pas un niveau de criminalité ni une note de performance.",
                 style={"color": colors["muted"], "fontSize": "13px"},

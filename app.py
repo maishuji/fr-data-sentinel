@@ -19,6 +19,8 @@ from france_dashboard.international import INTERNATIONAL_INDICATORS  # noqa: E40
 from france_dashboard.international_page import international_layout, international_source_note, international_table  # noqa: E402
 from france_dashboard.international_view import build_international_figure, country_options, default_country_codes, international_rows, period_options  # noqa: E402
 from france_dashboard.analysis import build_comparison_frame  # noqa: E402
+from france_dashboard.availability import availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
+from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
 
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
@@ -473,6 +475,10 @@ def _international_page():
     return international_layout(DATA, _panel, BUTTON_STYLE, COLORS)
 
 
+def _availability_page():
+    return availability_layout(_panel, BUTTON_STYLE, COLORS)
+
+
 def _comparison_page():
     geography_options = [{"label": "France (somme des régions)", "value": "FR"}]
     if not DATA.empty:
@@ -631,6 +637,7 @@ app.layout = html.Div(
                     dcc.Tab(label="Sécurité", value="crime", children=[_crime_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Comparaisons", value="comparison", children=[_comparison_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="International", value="international", children=[_international_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Disponibilité des données", value="availability", children=[_availability_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                 ],
             ),
             style={"maxWidth": "1220px", "margin": "0 auto", "padding": "0 24px 40px"},
@@ -797,6 +804,45 @@ def update_international_view(indicator_id, country_codes, period):
     table = international_table(DATA, indicator_id, country_codes, period, _format_number, COLORS)
     note = _panel(international_source_note(DATA, indicator_id, country_codes, COLORS))
     return figure, table, note
+
+@app.callback(
+    Output("availability-countries", "options"),
+    Output("availability-countries", "value"),
+    Input("availability-region", "value"),
+)
+def update_availability_country_options(region):
+    region = region or "all"
+    return availability_country_options(region), default_availability_country_codes(region)
+
+
+@app.callback(
+    Output("availability-summary", "children"),
+    Output("availability-chart", "figure"),
+    Output("availability-matrix", "children"),
+    Output("availability-details", "children"),
+    Input("availability-countries", "value"),
+    Input("availability-focus", "value"),
+)
+def update_availability_view(country_codes, focus):
+    country_codes = country_codes or default_availability_country_codes("all")
+    focus = focus or availability_dimension_options()[0]["value"]
+    summary = render_availability_summary(country_codes, focus, COLORS)
+    figure = _base_figure(build_availability_figure(country_codes, COLORS))
+    matrix = render_availability_matrix(country_codes, COLORS)
+    details = render_availability_details(country_codes, focus, COLORS)
+    return summary, figure, matrix, details
+
+
+@app.callback(
+    Output("availability-download", "data"),
+    Input("availability-download-button", "n_clicks"),
+    State("availability-countries", "value"),
+    prevent_initial_call=True,
+)
+def download_availability(_clicks, country_codes):
+    rows = availability_rows(country_codes or default_availability_country_codes("all"))
+    return dcc.send_data_frame(rows.to_csv, "data_availability_review.csv", index=False)
+
 
 @app.callback(
     Output("international-download", "data"),

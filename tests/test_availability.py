@@ -5,7 +5,9 @@ from france_dashboard.availability import (
     AVAILABILITY_PROFILES,
     AVAILABILITY_SOURCES,
     AVAILABILITY_STATUSES,
+    availability_area_options,
     availability_country_options,
+    availability_dimension_options,
     availability_rows,
     availability_status_counts,
 )
@@ -44,6 +46,29 @@ class AvailabilityContractTests(unittest.TestCase):
         counts = availability_status_counts(["FR"])
         self.assertEqual(int(counts["count"].sum()), len(AVAILABILITY_DIMENSIONS))
         self.assertNotIn("score", counts.columns)
+
+    def test_kpi_families_are_filterable(self):
+        area_ids = [option["value"] for option in availability_area_options()]
+        self.assertEqual(len(area_ids), 5)
+        finance_rows = availability_rows(["FR"], area_id="public_finance")
+        self.assertEqual(
+            set(finance_rows["dimension_id"]),
+            {"government_expenditure", "government_compensation", "government_intermediate_consumption"},
+        )
+        labour_ids = {option["value"] for option in availability_dimension_options("migration_and_labour")}
+        self.assertIn("second_generation_unemployment", labour_ids)
+        self.assertNotIn("government_expenditure", labour_ids)
+
+    def test_civil_servant_definition_gap_is_explicit(self):
+        rows = availability_rows(["FR", "SE", "DK"], "civil_servant_share")
+        statuses = dict(zip(rows["country_code"], rows["status"]))
+        self.assertEqual(statuses["FR"], "public")
+        self.assertEqual(statuses["SE"], "not_comparable")
+        self.assertEqual(statuses["DK"], "not_comparable")
+
+    def test_status_counts_can_be_scoped_to_a_kpi_family(self):
+        counts = availability_status_counts(["FR"], area_id="public_finance")
+        self.assertEqual(int(counts["count"].sum()), 3)
 
 
 if __name__ == "__main__":

@@ -816,19 +816,35 @@ def update_availability_country_options(region):
 
 
 @app.callback(
+    Output("availability-focus", "options"),
+    Output("availability-focus", "value"),
+    Input("availability-area", "value"),
+)
+def update_availability_focus_options(area_id):
+    area_id = area_id or "crime_and_linkage"
+    options = availability_dimension_options(area_id)
+    default = "crime_migration_background" if area_id == "crime_and_linkage" else options[0]["value"]
+    return options, default
+
+
+@app.callback(
     Output("availability-summary", "children"),
     Output("availability-chart", "figure"),
     Output("availability-matrix", "children"),
     Output("availability-details", "children"),
     Input("availability-countries", "value"),
     Input("availability-focus", "value"),
+    Input("availability-area", "value"),
 )
-def update_availability_view(country_codes, focus):
+def update_availability_view(country_codes, focus, area_id):
     country_codes = country_codes or default_availability_country_codes("all")
-    focus = focus or availability_dimension_options()[0]["value"]
+    area_id = area_id or "crime_and_linkage"
+    focus_options = availability_dimension_options(area_id)
+    valid_focus = {option["value"] for option in focus_options}
+    focus = focus if focus in valid_focus else focus_options[0]["value"]
     summary = render_availability_summary(country_codes, focus, COLORS)
-    figure = _base_figure(build_availability_figure(country_codes, COLORS))
-    matrix = render_availability_matrix(country_codes, COLORS)
+    figure = _base_figure(build_availability_figure(country_codes, COLORS, area_id))
+    matrix = render_availability_matrix(country_codes, COLORS, area_id)
     details = render_availability_details(country_codes, focus, COLORS)
     return summary, figure, matrix, details
 
@@ -837,10 +853,11 @@ def update_availability_view(country_codes, focus):
     Output("availability-download", "data"),
     Input("availability-download-button", "n_clicks"),
     State("availability-countries", "value"),
+    State("availability-area", "value"),
     prevent_initial_call=True,
 )
-def download_availability(_clicks, country_codes):
-    rows = availability_rows(country_codes or default_availability_country_codes("all"))
+def download_availability(_clicks, country_codes, area_id):
+    rows = availability_rows(country_codes or default_availability_country_codes("all"), area_id=area_id or "crime_and_linkage")
     return dcc.send_data_frame(rows.to_csv, "data_availability_review.csv", index=False)
 
 

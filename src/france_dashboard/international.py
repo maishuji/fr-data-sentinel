@@ -186,6 +186,43 @@ INTERNATIONAL_INDICATORS = {
 }
 
 
+INTERNATIONAL_SOURCES.update({
+    "world_bank_wdi": {
+        "publisher": "World Bank", "dataset_name": "World Development Indicators",
+        "dataset_url": "https://data.worldbank.org/",
+        "scope_note": "Published rates; observation/estimate origin not distinguished per point.",
+    },
+    "eurostat_demography": {
+        "publisher": "Eurostat", "dataset_name": "demo_gind",
+        "dataset_url": "https://ec.europa.eu/eurostat/databrowser/view/demo_gind/default/table",
+        "scope_note": "National event and residence definitions differ; France includes Mayotte from 2014.",
+    },
+    "taiwan_moi": {
+        "publisher": "Taiwan (ROC) Ministry of the Interior",
+        "dataset_name": "Number and Rates of Birth, Death, Marriage and Divorce",
+        "dataset_url": "https://www.moi.gov.tw/cp.aspx?n=5590",
+        "scope_note": "Registered population/events; exact rate denominator remains to be confirmed.",
+    },
+})
+for _name, _label, _definition in (
+    ("birth_rate", "Crude birth rate", "Published live births per 1,000 inhabitants; not fertility."),
+    ("death_rate", "Crude death rate", "Published all-cause deaths per 1,000 inhabitants; not age-standardised."),
+    ("natural_change_rate", "Natural change rate", "Birth rate minus death rate within compatible WDI vintages; published national rate for TW."),
+    ("births", "Live births", "Annual registered live births."),
+    ("deaths", "Deaths", "Annual all-cause deaths."),
+    ("natural_change", "Natural change", "Annual births minus deaths; excludes migration and statistical adjustments."),
+):
+    _rate = _name.endswith("rate")
+    INTERNATIONAL_INDICATORS[f"international_{_name}"] = {
+        "label": _label, "area": "Demography",
+        "unit": "per 1,000 inhabitants" if _rate else "persons",
+        "source_id": "world_bank_wdi" if _rate else "eurostat_demography",
+        "frequency": "annual", "comparability": "limited", "definition": _definition,
+        "denominator": "mid-year population (WDI); national published denominator (TW)" if _rate else "not applicable",
+        "coverage_note": "MVP: WDI rates for FR DE NL SE DK GB JP KR; Eurostat volumes for FR DE NL SE DK GB; TW national registrations. JP/KR volumes unavailable. No source splicing or inferred volumes; national fields and registration delays differ.",
+    }
+
+
 REQUIRED_INTERNATIONAL_INDICATOR_FIELDS = {
     "label",
     "area",

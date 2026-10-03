@@ -47,6 +47,11 @@ COUNTRIES = {
         "group": "Europe",
         "source_aliases": ("Sweden", "SE", "SWE"),
     },
+    "DK": {
+        "display_name": "Denmark",
+        "group": "Europe",
+        "source_aliases": ("DK", "DNK", "Denmark"),
+    },
     "CH": {
         "display_name": "Switzerland",
         "group": "Europe",
@@ -62,6 +67,7 @@ COUNTRIES = {
         "group": "Asia",
         "source_aliases": (
             "Taiwan",
+            "Taiwan (ROC)",
             "Taiwan, Province of China",
             "Taiwan Province of China",
             "Chinese Taipei",
@@ -147,7 +153,7 @@ def display_source_entity(country_code: str, source_label: str | None = None) ->
     code = str(country_code).upper()
     source = str(source_label or "").strip()
     if code == "TW":
-        return "Taiwan, Republic of China"
+        return "Taiwan (ROC)"
     if source:
         return source
     return display_country_name(code)

@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from france_dashboard.catalog import INDICATORS, REGIONS  # noqa: E402
 from france_dashboard.international import INTERNATIONAL_INDICATORS  # noqa: E402
-from france_dashboard.international_page import international_layout, international_source_note, international_table  # noqa: E402
-from france_dashboard.international_view import build_international_figure, country_options, default_country_codes, international_rows, period_options  # noqa: E402
+from france_dashboard.international_page import international_layout, international_source_note, international_table, section_indicator_options  # noqa: E402
+from france_dashboard.international_view import build_international_figure, country_options, default_country_codes, international_rows, latest_period, DEMOGRAPHY_COUNTRIES, period_options  # noqa: E402
 from france_dashboard.analysis import build_comparison_frame  # noqa: E402
 from france_dashboard.availability import availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
@@ -772,22 +772,31 @@ def download_crime_nationality(_clicks, population_group, category):
     Output("international-countries", "options"),
     Output("international-countries", "value"),
     Input("international-region", "value"),
+    Input("international-section", "value"),
 )
-def update_international_country_options(region):
+def update_international_country_options(region, section="existing"):
     available = set()
     if not DATA.empty and "comparison_group" in DATA:
         available = set(DATA.loc[DATA["comparison_group"].eq("international"), "geography_id"].astype(str))
+    if section == "demography":
+        options = [option for option in country_options(region or "all") if option["value"] in DEMOGRAPHY_COUNTRIES]
+        return options, [option["value"] for option in options]
     options = [option for option in country_options(region or "all") if option["value"] in available]
     return options, default_country_codes(DATA, region or "all")
+
+app.callback(Output("international-indicator", "options"), Output("international-indicator", "value"),
+             Input("international-section", "value"))(section_indicator_options)
 
 @app.callback(
     Output("international-period", "options"),
     Output("international-period", "value"),
     Input("international-indicator", "value"),
+    Input("international-countries", "value"),
+    Input("international-years", "value"),
 )
-def update_international_period_options(indicator_id):
-    options = period_options(DATA, indicator_id)
-    return options, options[0]["value"] if options else None
+def update_international_period_options(indicator_id, country_codes=None, year_range=None):
+    options = period_options(DATA, indicator_id, country_codes, year_range)
+    return options, latest_period(DATA, indicator_id, country_codes, year_range)
 
 @app.callback(
     Output("international-chart", "figure"),
@@ -796,13 +805,18 @@ def update_international_period_options(indicator_id):
     Input("international-indicator", "value"),
     Input("international-countries", "value"),
     Input("international-period", "value"),
+    Input("international-years", "value"),
 )
-def update_international_view(indicator_id, country_codes, period):
+def update_international_view(indicator_id, country_codes, period, year_range=None):
     indicator_id = indicator_id or next(iter(INTERNATIONAL_INDICATORS))
-    country_codes = country_codes or default_country_codes(DATA, "all")
-    figure = _base_figure(build_international_figure(DATA, indicator_id, country_codes))
-    table = international_table(DATA, indicator_id, country_codes, period, _format_number, COLORS)
-    note = _panel(international_source_note(DATA, indicator_id, country_codes, COLORS))
+    country_codes = default_country_codes(DATA, "all") if country_codes is None else country_codes
+    figure = _base_figure(build_international_figure(DATA, indicator_id, country_codes, year_range))
+    period = period or latest_period(DATA, indicator_id, country_codes, year_range)
+    selected_data = DATA
+    if year_range:
+        selected_data = DATA[pd.to_numeric(DATA["period"], errors="coerce").between(*year_range)]
+    table = international_table(selected_data, indicator_id, country_codes, period, _format_number, COLORS)
+    note = _panel(international_source_note(selected_data, indicator_id, country_codes, COLORS))
     return figure, table, note
 
 @app.callback(
@@ -866,10 +880,13 @@ def download_availability(_clicks, country_codes, area_id):
     Input("international-download-button", "n_clicks"),
     State("international-indicator", "value"),
     State("international-countries", "value"),
+    State("international-years", "value"),
     prevent_initial_call=True,
 )
-def download_international(_clicks, indicator_id, country_codes):
+def download_international(_clicks, indicator_id, country_codes, year_range=None):
     rows = international_rows(DATA, indicator_id, country_codes)
+    if year_range and not rows.empty:
+        rows = rows[rows["_year"].between(*year_range)]
     keep = [column for column in COMMON_DOWNLOAD_COLUMNS if column in rows]
     filename = f"international_{indicator_id}.csv"
     return dcc.send_data_frame(rows[keep].to_csv, filename, index=False)

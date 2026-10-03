@@ -8,6 +8,8 @@ import plotly.express as px
 from .countries import COUNTRIES, COUNTRY_GROUPS, display_source_entity
 from .international import INTERNATIONAL_INDICATORS
 
+DEMOGRAPHY_COUNTRIES = ("FR", "DE", "NL", "SE", "DK", "GB", "JP", "KR", "TW")
+
 
 def international_rows(
     data: pd.DataFrame,
@@ -21,10 +23,16 @@ def international_rows(
         data["indicator_id"].eq(indicator_id)
         & data["comparison_group"].eq("international")
     ].copy()
-    if country_codes:
+    if country_codes is not None:
         rows = rows[rows["geography_id"].isin(country_codes)].copy()
     if rows.empty:
         return rows
+    rows.loc[rows["geography_id"].eq("TW"), "geography_name"] = "Taiwan (ROC)"
+    if "source_entity" in rows:
+        rows["source_entity"] = [
+            display_source_entity(code, label) if code != "TW" else "Taiwan (ROC)"
+            for code, label in zip(rows["geography_id"], rows["source_entity"])
+        ]
     rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
     return rows.dropna(subset=["_year"]).sort_values(["_year", "geography_name"])
 
@@ -48,39 +56,48 @@ def default_country_codes(data: pd.DataFrame, region: str = "all") -> list[str]:
     return selected or options
 
 
-def period_options(data: pd.DataFrame, indicator_id: str) -> list[dict[str, str]]:
+def period_options(data: pd.DataFrame, indicator_id: str, country_codes=None, year_range=None) -> list[dict[str, str]]:
     """Return sorted period options for an international indicator."""
-    rows = international_rows(data, indicator_id)
+    rows = international_rows(data, indicator_id, country_codes)
+    if year_range and not rows.empty:
+        rows = rows[rows["_year"].between(*year_range)]
     if rows.empty:
         return []
     periods = sorted(rows["period"].dropna().astype(str).unique(), reverse=True)
     return [{"label": period, "value": period} for period in periods]
 
 
-def latest_period(data: pd.DataFrame, indicator_id: str) -> str | None:
-    """Return the latest period available for an indicator."""
-    options = period_options(data, indicator_id)
-    return options[0]["value"] if options else None
+def latest_period(data: pd.DataFrame, indicator_id: str, country_codes=None, year_range=None) -> str | None:
+    """Return the latest non-null period shared by every selected country."""
+    rows = international_rows(data, indicator_id, country_codes)
+    if rows.empty:
+        return None
+    if year_range:
+        rows = rows[rows["_year"].between(*year_range)]
+    codes = list(country_codes) if country_codes is not None else list(rows["geography_id"].unique())
+    if not codes:
+        return None
+    years = [set(rows.loc[rows["geography_id"].eq(code) & rows["value"].notna(), "period"].astype(str)) for code in codes]
+    common = set.intersection(*years)
+    return max(common, key=float) if common else None
 
 
 def build_international_figure(
     data: pd.DataFrame,
     indicator_id: str,
     country_codes: list[str] | tuple[str, ...] | None = None,
+    year_range=None,
 ):
     """Build the international trend figure without applying dashboard styling."""
     rows = international_rows(data, indicator_id, country_codes)
     indicator = INTERNATIONAL_INDICATORS[indicator_id]
+    if year_range and not rows.empty:
+        rows = rows[rows["_year"].between(*year_range)]
     if rows.empty:
         return px.line(title=f"Aucune donnée disponible — {indicator['label']}")
-    if "source_entity" in rows:
-        rows["source_entity"] = [
-            display_source_entity(country_code, source_label)
-            for country_code, source_label in zip(rows["geography_id"], rows["source_entity"])
-        ]
     hover_columns = [
         column
-        for column in ("source_entity", "status", "source_release", "comparability")
+        for column in ("source_entity", "source_id", "status", "source_release", "comparability", "break_id")
         if column in rows
     ]
     labels = {"geography_name": "Country", "source_entity": "Entité source"}
@@ -101,16 +118,33 @@ def build_international_figure(
         figure.update_yaxes(title="Country", automargin=True)
         return figure
 
+    segments = []
+    for _, country in rows.groupby("geography_id", sort=False):
+        gap = country["_year"].diff().gt(1)
+        breaks = country.get("break_id", pd.Series("", index=country.index)).fillna("").ne("")
+        country = country.copy()
+        country["_segment"] = (gap | breaks).cumsum().astype(str)
+        segments.append(country)
+    rows = pd.concat(segments)
     figure = px.line(
         rows,
         x="_year",
         y="value",
         color="geography_name",
+        line_group="_segment",
         markers=True,
         title=indicator["label"],
         labels=labels,
-        hover_data=hover_columns,
+        hover_data={**{column: True for column in hover_columns},
+                    "value": ":.3f" if indicator["area"] == "Demography" and indicator_id.endswith("rate") else True},
     )
+    figure.update_traces(connectgaps=False)
+    if indicator["area"] == "Demography":
+        figure.update_yaxes(tickformat=".3f" if indicator_id.endswith("rate") else ",.0f")
+        figure.add_annotation(text="Lacunes et ruptures : lignes interrompues. Taux bruts non standardisés par âge.",
+                              x=0, y=1.12, xref="paper", yref="paper", showarrow=False)
+        if "natural_change" in indicator_id:
+            figure.add_hline(y=0, line_dash="dot")
     figure.update_yaxes(title=indicator["unit"])
     figure.update_xaxes(title="Année", tickformat=".0f")
     return figure
@@ -126,8 +160,8 @@ def latest_comparison_rows(
     rows = international_rows(data, indicator_id, country_codes)
     if rows.empty:
         return rows
-    if period:
-        rows = rows[rows["period"].eq(str(period))].copy()
-    else:
-        rows = rows.sort_values("_year").groupby("geography_id", as_index=False).tail(1)
-    return rows.sort_values("value", ascending=False)
+    period = period or latest_period(data, indicator_id, country_codes)
+    if period is None:
+        return rows.iloc[0:0]
+    rows = rows[rows["period"].astype(str).eq(str(period))].copy()
+    return rows.dropna(subset=["value"]).sort_values("value", ascending=False)

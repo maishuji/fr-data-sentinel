@@ -78,7 +78,7 @@ The international view is separate from the France-only regional series. It comp
 
 ### Country identity and source scope
 
-- The stable internal country codes are mapped in `src/france_dashboard/countries.py`. The dashboard displays `Taiwan (ROC)`, `South Korea`, and `China (PRC)` while retaining the source label in the export and comparison table.
+- The stable internal country codes are mapped in `src/france_dashboard/countries.py`. The dashboard displays `Taiwan (ROC)`, `South Korea`, and `China (PRC)` with TW source entities also normalized to exactly `Taiwan (ROC)` in tables and exports.
 - OECD `Chinese Taipei` is displayed as `Taiwan (ROC)`. OECD `B-S-J-Z (China)` is displayed as `China (PRC) — B-S-J-Z (selected jurisdictions)`; it must not be read as a national mainland-China score.
 - Missing coverage remains missing. A country is not filled from a different source family just to make a chart look complete.
 
@@ -94,3 +94,35 @@ The international view is separate from the France-only regional series. It comp
 The machine-readable international contracts are maintained in `src/france_dashboard/international.py`; ingestion and quality checks are in the corresponding pipeline modules. The CSV export includes `geography_name`, `source_entity`, `comparability`, and `reference_type` so downstream use can preserve the same scope decisions.
 
 International crime, residence-permit, and immigration-origin comparisons remain excluded. The current French administrative sources do not become cross-country comparable merely by adding country selectors; such a feature requires a separate harmonized source and methodology review.
+
+### Births, deaths and natural change
+
+| Indicator ID | Unit | Source profile |
+| --- | --- | --- |
+| `international_birth_rate` | per 1,000 inhabitants | WDI eight countries + MOI TW |
+| `international_death_rate` | per 1,000 inhabitants | WDI eight countries + MOI TW |
+| `international_natural_change_rate` | per 1,000 inhabitants | WDI birth minus death rate, compatible vintage; MOI published rate |
+| `international_births` | persons | Eurostat six countries + MOI TW |
+| `international_deaths` | persons | Eurostat six countries + MOI TW |
+| `international_natural_change` | persons | Published births minus deaths, Eurostat/MOI |
+
+Scope: FR DE NL SE DK GB JP KR TW, annual since 2000. JP/KR volumes are
+unavailable, not inferred from rates or silently omitted. The audited snapshot
+covers WDI 2000–2024 and Eurostat/MOI 2000–2025; these are not hardcoded common
+years. The UI recomputes the latest common non-null year for the indicator,
+selected countries and range. No intersection means an explicit empty table;
+an explicitly selected year may show a partial comparison with missing-country
+notices. Curves split at annual gaps and reported breaks; zero is a valid value.
+
+WDI uses estimated mid-year population and does not distinguish primary
+observations from estimates per point. MOI describes registered events/population,
+with possible registration delays and an unconfirmed exact rate denominator.
+Eurostat national residence fields differ; France includes Mayotte from 2014.
+The UI displays actual row source IDs and their official links, not just the
+indicator's default source. Rates retain three decimal places for display.
+Natural change excludes migration/adjustments; birth rates are not fertility;
+crude death rates are not age-standardized health comparisons.
+
+All displayed/exported TW country names, including `source_entity`, are exactly
+`Taiwan (ROC)`. Original labels remain only in raw provenance. See
+[the source audit](demography-sources.md) for coverage and outstanding checks.

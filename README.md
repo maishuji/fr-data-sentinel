@@ -84,3 +84,20 @@ make prepare-data
 Downloaded releases, their retrieval metadata, and SHA-256 hashes are stored under `data/bronze/`. Normalized observations are written to `data/silver/`, and the app-facing gold table is written to `data/gold/` with a content-derived dataset version. Processed observations include source IDs, release details, units, denominators, and caveat notes. Source definitions and limitations are documented in the app, the public [indicator catalogue](docs/indicator-catalog.md), and the generated `data/gold/indicator_catalog.json`.
 
 The dashboard is descriptive. Recorded crime is not all crime, “mis en cause” is not equivalent to conviction, and an aggregate relationship between migration and an outcome does not establish causation. Comparative charts stop before a flagged migration-series break, and time-series charts separate observations at reported breaks or gaps longer than the source’s expected cadence.
+
+## International demography
+
+In the International tab, select **Démographie — taux et volumes**. Birth rates
+per 1,000 inhabitants are the default; all six birth/death/natural-change
+indicators remain selectable, including volumes. The nine-country scope is
+FR, DE, NL, SE, DK, GB, JP, KR and Taiwan (ROC). Curves and CSV export share
+the selected year range. The table defaults to the latest non-null year shared
+by every selected country; selecting another year shows missing countries
+explicitly, never substitutes their latest observation.
+
+Rates combine eight WDI series with Taiwan (ROC) MOI registrations. Volumes
+combine six Eurostat series with MOI; Japanese and South Korean volumes are
+unavailable. Source IDs, releases and statuses remain visible; lines stop at
+gaps and reported breaks. This is not a fully harmonized comparison. See the
+[indicator catalogue](docs/indicator-catalog.md) and
+[source audit](docs/demography-sources.md) for methodological limits.

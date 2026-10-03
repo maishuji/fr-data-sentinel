@@ -81,7 +81,8 @@ class DashboardTests(unittest.TestCase):
 
         self.assertEqual(figure.layout.legend.title.text, "Country")
         custom_data = str([trace.customdata for trace in figure.data])
-        self.assertIn("Taiwan, Republic of China", custom_data)
+        self.assertIn("Taiwan (ROC)", custom_data)
+        self.assertNotIn("Taiwan, Republic of China", custom_data)
 
     def test_pisa_chart_uses_cycle_ranking_bars(self):
         figure = build_international_figure(DATA, "pisa_mathematics_score", ["FR", "TW", "JP"])

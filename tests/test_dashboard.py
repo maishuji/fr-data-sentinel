@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from app import DATASET_METADATA, DATA, _series_figure, app
+from app import DATASET_METADATA, _series_figure, app
 from france_dashboard.international_view import build_international_figure
 
 
@@ -77,15 +77,36 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("repeat(auto-fit", layout_text)
 
     def test_international_chart_uses_country_as_legend_label(self):
-        figure = build_international_figure(DATA, "international_gdp_per_capita_ppp", ["FR", "TW"])
+        frame = pd.DataFrame(
+            [
+                {"indicator_id": "international_gdp_per_capita_ppp", "period": "2024",
+                 "geography_id": "FR", "geography_name": "France", "value": 60000,
+                 "comparison_group": "international", "source_entity": "France"},
+                {"indicator_id": "international_gdp_per_capita_ppp", "period": "2024",
+                 "geography_id": "TW", "geography_name": "Taiwan (ROC)", "value": 75000,
+                 "comparison_group": "international", "source_entity": "Taiwan, Province of China"},
+            ]
+        )
+        figure = build_international_figure(frame, "international_gdp_per_capita_ppp", ["FR", "TW"])
 
         self.assertEqual(figure.layout.legend.title.text, "Country")
         custom_data = str([trace.customdata for trace in figure.data])
         self.assertIn("Taiwan (ROC)", custom_data)
         self.assertNotIn("Taiwan, Republic of China", custom_data)
+        self.assertNotIn("Province of China", custom_data)
 
     def test_pisa_chart_uses_cycle_ranking_bars(self):
-        figure = build_international_figure(DATA, "pisa_mathematics_score", ["FR", "TW", "JP"])
+        frame = pd.DataFrame(
+            [
+                {"indicator_id": "pisa_mathematics_score", "period": "2022",
+                 "geography_id": code, "geography_name": name, "value": value,
+                 "comparison_group": "international", "source_entity": name}
+                for code, name, value in (
+                    ("FR", "France", 474), ("TW", "Taiwan (ROC)", 547), ("JP", "Japan", 536)
+                )
+            ]
+        )
+        figure = build_international_figure(frame, "pisa_mathematics_score", ["FR", "TW", "JP"])
 
         self.assertEqual(figure.data[0].type, "bar")
         self.assertEqual(figure.data[0].orientation, "h")

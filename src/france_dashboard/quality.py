@@ -100,5 +100,8 @@ def validate_international_observations(frame: pd.DataFrame) -> None:
         value = pd.to_numeric(pd.Series([row["value"]]), errors="coerce").iloc[0]
         if pd.isna(value):
             continue
-        if indicator_id not in {"international_gdp_growth", "international_inflation"} and value < 0:
+        if indicator_id not in {
+                    "international_gdp_growth", "international_inflation",
+                    "international_natural_change", "international_natural_change_rate",
+                } and value < 0:
             raise ValueError(f"International observation contains a negative value for {indicator_id}.")

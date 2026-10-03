@@ -143,3 +143,46 @@ EUROSTAT_SERIES = {
 }
 
 EUROSTAT_API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
+
+DEMOGRAPHY_WDI_COUNTRIES = {
+    "FR": "FRA", "DE": "DEU", "NL": "NLD", "SE": "SWE",
+    "DK": "DNK", "GB": "GBR", "JP": "JPN", "KR": "KOR",
+}
+DEMOGRAPHY_WDI_CODES = {"birth_rate": "SP.DYN.CBRT.IN", "death_rate": "SP.DYN.CDRT.IN"}
+DEMOGRAPHY_EUROSTAT_SERIES = {
+    f"eurostat_demography_{country.lower()}_{name}": {
+        "dataset": "demo_gind",
+        "filters": {"freq": "A", "geo": "UK" if country == "GB" else country, "indic_de": code},
+        "indicator_id": f"international_{name}",
+        "country": country,
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/demo_gind/default/table?lang=fr",
+    }
+    for country in ("FR", "DE", "NL", "SE", "DK", "GB")
+    for name, code in {"births": "LBIRTH", "deaths": "DEATH", "natural_change": "NATGROW"}.items()
+}
+for _country, _iso in DEMOGRAPHY_WDI_COUNTRIES.items():
+    for _name, _code in DEMOGRAPHY_WDI_CODES.items():
+        INTERNATIONAL_DOWNLOADS[f"wdi_{_country.lower()}_{_name}"] = {
+            "url": f"https://api.worldbank.org/v2/country/{_iso}/indicator/{_code}?format=json&date=2000:2100&per_page=1000&source=2",
+            "dataset_url": "https://data.worldbank.org/indicator/" + _code,
+            "publisher": "World Bank", "license": "World Bank dataset terms of use",
+            "filename": f"{_iso}_{_code}.json", "release": "live WDI; vintage in response",
+            "wdi_country": _iso, "wdi_indicator": _code,
+        }
+for _name, _code in DEMOGRAPHY_WDI_CODES.items():
+    INTERNATIONAL_DOWNLOADS[f"wdi_metadata_{_name}"] = {
+        "url": f"https://api.worldbank.org/v2/indicator/{_code}?format=json",
+        "dataset_url": "https://data.worldbank.org/indicator/" + _code,
+        "publisher": "World Bank", "license": "World Bank dataset terms of use",
+        "filename": f"{_code}_metadata.json", "release": "live indicator metadata",
+    }
+for _kind, _url, _filename in (
+    ("archive", "https://ws.moi.gov.tw/001/Upload/400/relfile/0/4413/65a0a7cc-cb81-4555-99fb-8f6c876dd0d3/m1-02.ods", "m1-02.ods"),
+    ("current", "https://statis.moi.gov.tw/micst/report/321020.xlsx", "321020.xlsx"),
+):
+    INTERNATIONAL_DOWNLOADS[f"taiwan_moi_vital_{_kind}"] = {
+        "url": _url, "dataset_url": "https://www.moi.gov.tw/cp.aspx?n=5590",
+        "publisher": "Taiwan (ROC) Ministry of the Interior",
+        "license": "MOI reuse conditions; verify before production redistribution",
+        "filename": _filename, "release": "national registrations; complete annual rows only",
+    }

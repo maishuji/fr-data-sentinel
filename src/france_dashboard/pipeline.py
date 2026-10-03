@@ -15,6 +15,7 @@ import pandas as pd
 
 from .catalog import INDICATORS, REGIONS
 from .education_pipeline import load_pisa_series, load_uis_series
+from .demography_pipeline import load_demography_series, parse_jsonstat_series
 from .international_pipeline import load_international_series
 from .labour_pipeline import load_ilostat_series
 from .quality import validate_international_observations, validate_observations
@@ -570,66 +571,6 @@ def load_safety_nationality_series(
     return frames
 
 
-def parse_jsonstat_series(document: dict[str, Any]) -> list[tuple[str, float, str]]:
-    """Extract one Eurostat annual series from a filtered JSON-stat response."""
-    dimension_ids = document.get("id", [])
-    sizes = document.get("size", [])
-    dimensions = document.get("dimension", {})
-    if "time" not in dimension_ids:
-        raise ValueError("Eurostat response does not have a time dimension.")
-
-    category_indexes: dict[str, dict[str, int]] = {}
-    for dimension_id in dimension_ids:
-        indexes = dimensions.get(dimension_id, {}).get("category", {}).get("index", {})
-        if isinstance(indexes, list):
-            indexes = {code: position for position, code in enumerate(indexes)}
-        category_indexes[dimension_id] = indexes
-        if dimension_id != "time" and len(indexes) != 1:
-            raise ValueError(
-                f"Eurostat query must filter {dimension_id} to one value; got {len(indexes)}."
-            )
-
-    time_index = category_indexes["time"]
-    sorted_times = sorted(time_index.items(), key=lambda item: item[1])
-    values = document.get("value", [])
-    statuses = document.get("status", {})
-    results: list[tuple[str, float, str]] = []
-
-    for time_code, time_position in sorted_times:
-        coordinates = [
-            time_position if dimension_id == "time" else next(iter(category_indexes[dimension_id].values()))
-            for dimension_id in dimension_ids
-        ]
-        flat_position = 0
-        for index, coordinate in enumerate(coordinates):
-            stride = 1
-            for dimension_size in sizes[index + 1 :]:
-                stride *= dimension_size
-            flat_position += coordinate * stride
-
-        if isinstance(values, dict):
-            value = values.get(str(flat_position))
-        elif flat_position < len(values):
-            value = values[flat_position]
-        else:
-            value = None
-        if value is None:
-            continue
-        try:
-            numeric_value = float(value)
-        except (TypeError, ValueError):
-            continue
-
-        if isinstance(statuses, dict):
-            status = str(statuses.get(str(flat_position), ""))
-        elif flat_position < len(statuses):
-            status = str(statuses[flat_position] or "")
-        else:
-            status = ""
-        results.append((time_code, numeric_value, status))
-    return results
-
-
 def load_eurostat_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]:
     """Load the most recent locally fetched Eurostat series for the MVP."""
     manifest = _read_manifest(raw_root)
@@ -699,6 +640,7 @@ def prepare_data(
     tables.extend(load_safety_nationality_series(raw_root, fallback_root))
     tables.extend(load_eurostat_series(raw_root))
     tables.extend(load_international_series(raw_root))
+    tables.extend(load_demography_series(raw_root))
     tables.extend(load_ilostat_series(raw_root))
     tables.extend(load_uis_series(raw_root))
     tables.extend(load_pisa_series(raw_root))

@@ -15,6 +15,7 @@ from .sources import (
     INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS,
 )
 from .demography_pipeline import parse_wdi
+from .addiction_pipeline import addiction_release_description, validate_addiction_content
 
 USER_AGENT = "fr-data-vigilante/0.1 (open-data research dashboard)"
 
@@ -41,11 +42,16 @@ def _write_release(
     source_dir = raw_root / source_id
     source_dir.mkdir(parents=True, exist_ok=True)
     path = source_dir / filename
+    if path.exists() and path.read_bytes() != content:
+        # Distinct refreshes can share a second; never overwrite archived bytes.
+        path = path.with_name(f"{path.stem}_{_sha256(content)}{path.suffix}")
+        if path.exists() and path.read_bytes() != content:
+            raise ValueError("Archived source filename collision.")
     path.write_bytes(content)
     release_metadata = {
         **metadata,
         "path": str(path.relative_to(raw_root)),
-        "retrieved_at": _timestamp(),
+        "retrieved_at": metadata.get("retrieved_at") or _timestamp(),
         "sha256": _sha256(content),
         "size_bytes": len(content),
     }
@@ -110,8 +116,15 @@ def _wdi_content(session, content, spec):
     return json.dumps(document, ensure_ascii=False).encode("utf-8"), vintage
 
 
-def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tuple[int, int]:
-    """Fetch registered CSV/JSON sources, recording each file in a manifest."""
+def fetch_all(
+    raw_root: Path = Path("data/bronze"), refresh: bool = False,
+    source_ids: list[str] | None = None,
+) -> tuple[int, int]:
+    """Archive all sources or an explicit subset; reject unknown IDs before I/O."""
+    selected = set(source_ids) if source_ids is not None else None
+    registered = set(RAW_DOWNLOADS) | set(INTERNATIONAL_DOWNLOADS) | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES)
+    if selected is not None and selected - registered:
+        raise ValueError("Unknown source IDs: " + ", ".join(sorted(selected - registered)))
     raw_root.mkdir(parents=True, exist_ok=True)
     manifest = _load_manifest(raw_root)
     manifest.setdefault("sources", {})
@@ -121,6 +134,8 @@ def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tu
     fetched = 0
 
     for source_id, spec in RAW_DOWNLOADS.items():
+        if selected is not None and source_id not in selected:
+            continue
         existing = manifest["sources"].get(source_id, {})
         old_path = raw_root / existing.get("path", "") if existing.get("path") else None
         if old_path and old_path.is_file() and not refresh:
@@ -161,6 +176,8 @@ def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tu
             print(f"Failed: {source_id}: {error}")
 
     for source_id, spec in INTERNATIONAL_DOWNLOADS.items():
+        if selected is not None and source_id not in selected:
+            continue
         existing = manifest["sources"].get(source_id, {})
         old_path = raw_root / existing.get("path", "") if existing.get("path") else None
         if old_path and old_path.is_file() and not refresh:
@@ -177,6 +194,20 @@ def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tu
             if not content or content.lstrip().startswith(b"<!DOCTYPE html"):
                 raise ValueError("The source returned an empty file or an HTML error page.")
             vintage = None
+            addiction_metadata = {}
+            if "addiction_parser" in spec:
+                extracted_at = _timestamp()
+                api_updates = validate_addiction_content(content, source_id)
+                addiction_metadata = {
+                    "retrieved_at": extracted_at,
+                    "source_release": addiction_release_description(source_id, extracted_at, api_updates),
+                    "license_url": spec.get("license_url", ""),
+                }
+                if spec["addiction_parser"] == "who_gho":
+                    addiction_metadata.update({"api_updated_at": api_updates, "filters": spec["filters"],
+                                              "api_date_semantics": "update timestamp, not a publication date"})
+                if "original_source_url" in spec:
+                    addiction_metadata["original_source_url"] = spec["original_source_url"]
             if "wdi_country" in spec:
                 content, vintage = _wdi_content(session, content, spec)
             if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
@@ -193,6 +224,7 @@ def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tu
                 "content_type": response.headers.get("content-type", ""),
                 "final_url": response.url,
             }
+            metadata.update(addiction_metadata)
             if vintage is not None:
                 metadata.update({"source_release": vintage.get("lastupdated", "not provided"),
                                  "wdi_metadata": vintage})
@@ -210,6 +242,8 @@ def fetch_all(raw_root: Path = Path("data/bronze"), refresh: bool = False) -> tu
             print(f"Failed: {source_id}: {error}")
 
     for source_id, spec in {**EUROSTAT_SERIES, **DEMOGRAPHY_EUROSTAT_SERIES}.items():
+        if selected is not None and source_id not in selected:
+            continue
         existing = manifest["sources"].get(source_id, {})
         old_path = raw_root / existing.get("path", "") if existing.get("path") else None
         if old_path and old_path.is_file() and not refresh:

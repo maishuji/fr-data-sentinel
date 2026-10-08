@@ -29,6 +29,36 @@ class FakeSession:
         return FakeResponse(self.content)
 
 
+class FetchSelectionTests(unittest.TestCase):
+    def test_selected_sources_do_not_fetch_unrelated_releases(self):
+        spec = {
+            "url": "https://example.test/release.csv", "dataset_url": "https://example.test",
+            "publisher": "Fixture publisher", "license": "Fixture license",
+            "filename": "release.csv", "release": "fixture",
+        }
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch("france_dashboard.fetch.RAW_DOWNLOADS", {"wanted": spec, "unrelated": spec}),
+            patch("france_dashboard.fetch.INTERNATIONAL_DOWNLOADS", {}),
+            patch("france_dashboard.fetch.EUROSTAT_SERIES", {}),
+            patch("france_dashboard.fetch.DEMOGRAPHY_EUROSTAT_SERIES", {}),
+            patch("france_dashboard.fetch.requests.Session", return_value=FakeSession(b"a,b\n1,2\n")),
+        ):
+            raw_root = Path(temporary) / "bronze"
+            self.assertEqual(fetch_all(raw_root, source_ids=["wanted"]), (1, 0))
+            manifest = json.loads((raw_root / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(manifest["sources"]), {"wanted"})
+            self.assertFalse((raw_root / "unrelated").exists())
+
+    def test_unknown_source_fails_before_network_or_directory_changes(self):
+        with tempfile.TemporaryDirectory() as temporary, patch("france_dashboard.fetch.requests.Session") as session:
+            raw_root = Path(temporary) / "bronze"
+            with self.assertRaisesRegex(ValueError, "Unknown source"):
+                fetch_all(raw_root, source_ids=["not_a_registered_source"])
+            session.assert_not_called()
+            self.assertFalse(raw_root.exists())
+
+
 class FetchIdempotencyTests(unittest.TestCase):
     def test_refresh_does_not_archive_an_unchanged_release_twice(self):
         source_id = "fixture_source"

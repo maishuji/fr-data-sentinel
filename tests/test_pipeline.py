@@ -33,7 +33,7 @@ class IndicatorCatalogTests(unittest.TestCase):
             "time_coverage",
             "limitations",
         }
-        self.assertEqual(len(INDICATORS), 12)
+        self.assertEqual(len(INDICATORS), 15)
         for indicator_id, indicator in INDICATORS.items():
             with self.subTest(indicator_id=indicator_id):
                 self.assertTrue(required.issubset(indicator))
@@ -41,14 +41,15 @@ class IndicatorCatalogTests(unittest.TestCase):
                 for field in required:
                     self.assertTrue(str(indicator[field]).strip())
 
-    def test_count_series_are_supporting_views(self):
+    def test_counts_and_national_context_are_supporting_views(self):
         self.assertEqual(
             {
                 indicator_id
                 for indicator_id, indicator in INDICATORS.items()
                 if indicator["scope"] == "supporting"
             },
-            {"immigrant_population_count", "foreign_population_count", "recorded_safety_nationality"},
+            {"immigrant_population_count", "foreign_population_count", "recorded_safety_nationality",
+                         "addiction_taiwan_current_cigarette_smoking_share"},
         )
 
 

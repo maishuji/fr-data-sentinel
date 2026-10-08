@@ -1,5 +1,8 @@
 """Authoritative source registry and Eurostat API query definitions."""
 
+from urllib.parse import urlencode
+
+
 INTERNATIONAL_DOWNLOADS = {
     "imf_weo": {
         "url": "https://data.imf.org/-/media/iData/External-Storage/Documents/2F78EE59F79143A7921E5E203D3AAA80/en/WEOApr2026all.xlsx",
@@ -46,6 +49,44 @@ INTERNATIONAL_DOWNLOADS = {
         "fallback": "ilostat_employment.csv",
         "release": "2026-09; 19th ICLS",
     },
+}
+
+
+ADDICTION_ISO3_COUNTRIES = {
+    "FRA": "FR", "DEU": "DE", "ITA": "IT", "ESP": "ES", "GBR": "GB",
+    "BEL": "BE", "NLD": "NL", "SWE": "SE", "DNK": "DK", "CHE": "CH",
+    "POL": "PL", "TWN": "TW", "JPN": "JP", "KOR": "KR", "CHN": "CN",
+}
+WHO_GHO_API = "https://ghoapi.azureedge.net/api/"
+WHO_GHO_TERMS = "https://www.who.int/about/policies/publishing/data-policy/terms-and-conditions"
+for _source, _indicator, _dimension, _dimension_type in (
+    ("who_gho_smoking", "M_Est_smk_curr_std", "SEX_BTSX", "SEX"),
+    ("who_gho_recorded_alcohol", "SA_0000001400", "ALCOHOLTYPE_SA_TOTAL", "ALCOHOLTYPE"),
+):
+    _GHO_FILTER = (
+        f"TimeDim ge 2000 and Dim1 eq '{_dimension}' and Dim1Type eq '{_dimension_type}' and ("
+        + " or ".join(f"SpatialDim eq '{iso}'" for iso in ADDICTION_ISO3_COUNTRIES)
+        + ")"
+    )
+    INTERNATIONAL_DOWNLOADS[_source] = {
+        "url": WHO_GHO_API + _indicator + "?" + urlencode({
+            "$filter": _GHO_FILTER, "$top": 1000, "$count": "true", "$format": "json",
+        }),
+        "dataset_url": WHO_GHO_API + "Indicator('" + _indicator + "')",
+        "publisher": "World Health Organization",
+        "license": "WHO legacy GHO dataset terms: public-health use and attribution; restricted reuse, see terms",
+        "license_url": WHO_GHO_TERMS,
+        "filename": _indicator + ".json", "release": "live GHO snapshot; extraction and API update timestamps, not a publication date",
+        "addiction_parser": "who_gho", "gho_indicator": _indicator,
+        "filters": _GHO_FILTER, "gho_dimension": _dimension, "gho_dimension_type": _dimension_type,
+    }
+INTERNATIONAL_DOWNLOADS["taiwan_hpa_smoking"] = {
+    "url": "https://data.gov.tw/qc_download/dq_download_csv.php?nid=14462&md5_url=df0c81128fe792a3aae39bad57e6a36e",
+    "original_source_url": "https://www.hpa.gov.tw/Pages/ashx/GetFile.ashx?lang=c&type=1&sid=199da8f3eb7640828c59c0dd4196da2f",
+    "dataset_url": "https://data.gov.tw/dataset/14462", "publisher": "Taiwan (ROC) Health Promotion Administration",
+    "license": "Open Government Data License 1.0", "license_url": "https://data.gov.tw/license",
+    "filename": "taiwan_hpa_smoking.csv", "release": "national survey 2013–2018; extraction timestamp, publication date not provided",
+    "addiction_parser": "taiwan_hpa_smoking",
 }
 
 

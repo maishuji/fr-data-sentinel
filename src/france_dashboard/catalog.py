@@ -1,5 +1,7 @@
 """Indicator and source metadata shown with dashboard charts."""
 
+from .international import ADDICTION_INDICATORS, INTERNATIONAL_SOURCES
+
 INDICATORS = {
     "public_debt_gdp": {
         "label": "Dette publique / PIB",
@@ -163,6 +165,19 @@ INDICATOR_CONTRACTS = {
 }
 for _indicator_id, _contract in INDICATOR_CONTRACTS.items():
     INDICATORS[_indicator_id].update(_contract)
+
+for _indicator_id, _contract in ADDICTION_INDICATORS.items():
+    INDICATORS[_indicator_id] = {
+        **_contract,
+        "description": _contract["definition"],
+        "note": _contract["coverage_note"],
+        "source_url": INTERNATIONAL_SOURCES[_contract["source_id"]]["dataset_url"],
+        "scope": "supporting" if _contract["comparability"] == "not_comparable" else "included",
+        "calculation": "Published source value; no interpolation or source substitution.",
+        "geography": "Taiwan (ROC) national context only" if _contract["source_id"] == "taiwan_hpa_smoking" else "WHO country observations; Taiwan (ROC) unavailable",
+        "time_coverage": "2013–2018 national survey snapshot" if _contract["source_id"] == "taiwan_hpa_smoking" else "Published reference years since 2000; projection-labelled estimates excluded",
+        "limitations": _contract["coverage_note"],
+    }
 
 INDICATOR_ORDER_BY_AREA = {
     "Économie": ["real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp"],

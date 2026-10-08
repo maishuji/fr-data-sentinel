@@ -74,7 +74,7 @@ silently overwriting history.
 
 ## International comparison view
 
-The international view is separate from the France-only regional series. It compares only rows with a documented definition, unit, denominator, geography meaning, and annual or assessment-cycle reference period. It keeps the source release, retrieval time, status, original source entity, and coverage notes with every observation.
+The international view is separate from the France-only regional series. It compares only rows with a documented definition, unit, denominator, geography meaning, and annual, irregular-estimate, or assessment-cycle reference period. It keeps the source release, retrieval time, status, original source entity, and coverage notes with every observation.
 
 ### Country identity and source scope
 
@@ -126,3 +126,35 @@ crude death rates are not age-standardized health comparisons.
 All displayed/exported TW country names, including `source_entity`, are exactly
 `Taiwan (ROC)`. Original labels remain only in raw provenance. See
 [the source audit](demography-sources.md) for coverage and outstanding checks.
+
+### Addiction-related use indicators
+
+| Indicator ID | Population / unit | Scope and method |
+| --- | --- | --- |
+| `addiction_current_smoking_share` | Both sexes, ages 15+, % | WHO-standard age-adjusted modelled current smoked-tobacco prevalence, daily and non-daily; irregular estimates with source uncertainty bounds; projections excluded |
+| `addiction_recorded_alcohol_per_adult` | Ages 15+, litres of pure alcohol per person per year | WHO recorded consumption, all beverage types; may include imputation; not unrecorded or total estimated consumption |
+| `addiction_taiwan_current_cigarette_smoking_share` | Ages 18+, % | Taiwan (ROC) HPA national cigarette-smoking context, adjusted to the 2000 Taiwan population; 2013–2018; `supporting` and `not_comparable` with WHO |
+
+The WHO extracts cover FR, DE, IT, ES, GB, BE, NL, SE, DK, CH, PL, JP, KR and CN.
+TW remains selectable with explicit missing WHO values, never replaced by CN or
+an incompatible national survey. First-entry country defaults prioritize
+France, Japan, South Korea and Taiwan (ROC); subsequent user choices are kept.
+All 15 registered countries have an explicit indicator-coverage matrix.
+
+These measures describe use, not dependence or an addiction score. Daily-only
+smoking, all-tobacco use, disorder prevalence, drug-use prevalence, mortality
+and gambling are not interchangeable definitions or included extensions.
+
+The table uses the latest non-null year common to every selected country within
+the year range. With no shared year, an explicit period can show partial data
+and missing-country rows; latest observations are never substituted. WHO
+smoking uses unconnected points and uncertainty bars. Annual alcohol and HPA
+curves split at gaps and source-identity changes. The national HPA indicator is
+isolated, not overlaid with WHO smoking.
+
+Schema `common-observation-v2` adds `value_lower`, `value_upper` and
+`measure_type` without removing existing columns. The generated catalogue
+includes the addiction contracts, and CSV exports preserve definitions, source
+notes, API update/extraction timestamps and uncertainty. API `Date` is not a
+verified publication date. See the [addiction source audit](addiction-sources.md)
+for snapshot coverage, sample checks, source access and reuse restrictions.

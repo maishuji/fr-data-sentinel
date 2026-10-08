@@ -13,6 +13,7 @@ from typing import Any
 
 import pandas as pd
 
+from .addiction_pipeline import load_addiction_series
 from .catalog import INDICATORS, REGIONS
 from .education_pipeline import load_pisa_series, load_uis_series
 from .demography_pipeline import load_demography_series, parse_jsonstat_series
@@ -46,6 +47,9 @@ COMMON_COLUMNS = [
     "count_unit",
     "count",
     "denominator_value",
+    "value_lower",
+    "value_upper",
+    "measure_type",
 ]
 DEFAULT_BRONZE_ROOT = Path("data/bronze")
 LEGACY_BRONZE_ROOT = Path("data/raw")
@@ -641,6 +645,7 @@ def prepare_data(
     tables.extend(load_eurostat_series(raw_root))
     tables.extend(load_international_series(raw_root))
     tables.extend(load_demography_series(raw_root))
+    tables.extend(load_addiction_series(raw_root))
     tables.extend(load_ilostat_series(raw_root))
     tables.extend(load_uis_series(raw_root))
     tables.extend(load_pisa_series(raw_root))
@@ -664,7 +669,9 @@ def prepare_data(
         "built_at": now_utc_iso(),
         "rows": len(normalized),
         "indicators": int(normalized["indicator_id"].nunique()),
-        "schema": "common-observation-v1",
+        "schema": "common-observation-v2",
+        "compatible_schemas": ["common-observation-v1"],
+        "added_columns": ["value_lower", "value_upper", "measure_type"],
     }
     for layer_root, filename in ((silver_root, "observations.csv"), (output_root, "indicators.csv")):
         layer_root.mkdir(parents=True, exist_ok=True)

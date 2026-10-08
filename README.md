@@ -101,3 +101,27 @@ unavailable. Source IDs, releases and statuses remain visible; lines stop at
 gaps and reported breaks. This is not a fully harmonized comparison. See the
 [indicator catalogue](docs/indicator-catalog.md) and
 [source audit](docs/demography-sources.md) for methodological limits.
+
+## Addiction-related indicators
+
+In the International tab, select **Addictions — usages et conséquences**.
+The first release covers WHO current-smoking estimates (15+, age-standardized)
+and recorded alcohol consumption (litres of pure alcohol per person aged 15+)
+for 14 countries, including France, Japan and South Korea. Taiwan (ROC) remains
+selectable with explicit WHO coverage gaps and a separate HPA cigarette-smoking
+indicator for adults 18+ (2013–2018), not a harmonized WHO substitute.
+
+Smoking uses irregular published points with uncertainty bounds; projections
+are excluded. The table uses a common year across selected countries, or an
+explicit period with missing-country rows. Consumption is not dependence;
+drug-use, mortality and gambling indicators remain future audited extensions.
+
+To fetch only these three sources before preparing the dashboard:
+
+```bash
+uv run --locked python scripts/fetch_data.py --source who_gho_smoking --source who_gho_recorded_alcohol --source taiwan_hpa_smoking
+make prepare-data
+```
+
+The [addiction source audit and usage guide](docs/addiction-sources.md) documents
+country coverage, definitions, licences and Taiwan's national-context limits.

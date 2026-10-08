@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from france_dashboard.catalog import INDICATORS, REGIONS  # noqa: E402
 from france_dashboard.international import INTERNATIONAL_INDICATORS  # noqa: E402
 from france_dashboard.international_page import international_layout, international_source_note, international_table, section_indicator_options  # noqa: E402
-from france_dashboard.international_view import build_international_figure, country_options, default_country_codes, international_rows, latest_period, DEMOGRAPHY_COUNTRIES, period_options  # noqa: E402
+from france_dashboard.international_view import build_international_figure, default_country_codes, international_rows, latest_period, country_selection_for_section, country_selection_with_state, period_options  # noqa: E402
 from france_dashboard.analysis import build_comparison_frame  # noqa: E402
 from france_dashboard.availability import availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
@@ -25,7 +25,7 @@ from france_dashboard.availability_page import availability_layout, build_availa
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
 COMMON_DOWNLOAD_COLUMNS = [
-    "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "value", "unit",
+    "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "measure_type", "value", "value_lower", "value_upper", "unit",
     "denominator", "denominator_year", "denominator_value", "population_group",
     "category", "count_unit", "count", "source_id", "source_release",
     "retrieved_at", "status", "break_id", "notes",
@@ -57,7 +57,7 @@ def load_indicators() -> pd.DataFrame:
     if not data_path.exists():
         return pd.DataFrame()
     frame = pd.read_csv(data_path, dtype={"period": str, "geography_id": str}, keep_default_na=False)
-    for column in ("value", "count", "denominator_value"):
+    for column in ("value", "value_lower", "value_upper", "count", "denominator_value"):
         if column in frame:
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
     return frame
@@ -768,21 +768,21 @@ def download_crime_nationality(_clicks, population_group, category):
     return dcc.send_data_frame(frame[keep].to_csv, filename, index=False)
 
 
+def update_international_country_options(region, section="existing", selected_codes=None):
+    return country_selection_for_section(DATA, region, section, selected_codes)
+
+
 @app.callback(
     Output("international-countries", "options"),
     Output("international-countries", "value"),
+    Output("international-country-selection", "data"),
     Input("international-region", "value"),
     Input("international-section", "value"),
+    State("international-countries", "value"),
+    State("international-country-selection", "data"),
 )
-def update_international_country_options(region, section="existing"):
-    available = set()
-    if not DATA.empty and "comparison_group" in DATA:
-        available = set(DATA.loc[DATA["comparison_group"].eq("international"), "geography_id"].astype(str))
-    if section == "demography":
-        options = [option for option in country_options(region or "all") if option["value"] in DEMOGRAPHY_COUNTRIES]
-        return options, [option["value"] for option in options]
-    options = [option for option in country_options(region or "all") if option["value"] in available]
-    return options, default_country_codes(DATA, region or "all")
+def update_international_country_selection(region, section, selected_codes, selection_state):
+    return country_selection_with_state(DATA, region, section, selected_codes, selection_state)
 
 app.callback(Output("international-indicator", "options"), Output("international-indicator", "value"),
              Input("international-section", "value"))(section_indicator_options)
@@ -813,7 +813,7 @@ def update_international_view(indicator_id, country_codes, period, year_range=No
     figure = _base_figure(build_international_figure(DATA, indicator_id, country_codes, year_range))
     period = period or latest_period(DATA, indicator_id, country_codes, year_range)
     selected_data = DATA
-    if year_range:
+    if year_range and "period" in DATA:
         selected_data = DATA[pd.to_numeric(DATA["period"], errors="coerce").between(*year_range)]
     table = international_table(selected_data, indicator_id, country_codes, period, _format_number, COLORS)
     note = _panel(international_source_note(selected_data, indicator_id, country_codes, COLORS))

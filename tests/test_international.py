@@ -48,7 +48,7 @@ class InternationalContractTests(unittest.TestCase):
             with self.subTest(indicator_id=indicator_id):
                 self.assertTrue(REQUIRED_INTERNATIONAL_INDICATOR_FIELDS.issubset(indicator))
                 self.assertIn(indicator["source_id"], INTERNATIONAL_SOURCES)
-                self.assertIn(indicator["frequency"], {"annual", "assessment_cycle"})
+                self.assertIn(indicator["frequency"], {"annual", "assessment_cycle", "irregular"})
                 self.assertIn(indicator["comparability"], {"comparable", "limited", "not_comparable"})
                 for field in REQUIRED_INTERNATIONAL_INDICATOR_FIELDS:
                     self.assertTrue(str(indicator[field]).strip())

@@ -223,6 +223,59 @@ for _name, _label, _definition in (
     }
 
 
+ADDICTION_INDICATORS = {
+    "addiction_current_smoking_share": {
+        "label": "Tabagisme actuel (15+, standardisé par âge)",
+        "area": "Addictions", "unit": "%", "source_id": "who_gho_smoking",
+        "frequency": "irregular", "comparability": "limited",
+        "population_group": "population aged 15+", "reference_type": "modelled estimate",
+        "measure_type": "percentage", "denominator": "population aged 15+",
+        "definition": "WHO modelled age-standardised prevalence of current smoked tobacco use, daily and non-daily, among people aged 15 and over, both sexes.",
+        "coverage_note": "WHO standard population age adjustment; not all tobacco use and not daily-only smoking. Survey inputs and model uncertainty differ; projection comments are excluded. WHO has no TW observations in the selected extract; never substitute CN for TW.",
+    },
+    "addiction_recorded_alcohol_per_adult": {
+        "label": "Consommation enregistrée d’alcool par adulte (15+)",
+        "area": "Addictions", "unit": "litres of pure alcohol per person aged 15+",
+        "source_id": "who_gho_recorded_alcohol", "frequency": "annual", "comparability": "limited",
+        "population_group": "population aged 15+", "reference_type": "recorded consumption",
+        "measure_type": "consumption", "denominator": "population aged 15+",
+        "definition": "Annual recorded alcohol consumption, all beverage types, in litres of pure alcohol per person aged 15 and over.",
+        "coverage_note": "Recorded consumption may include imputation; excludes unrecorded consumption and is neither total recorded-plus-unrecorded consumption nor a three-year average. WHO has no TW observations in the selected extract; never substitute CN for TW.",
+    },
+    "addiction_taiwan_current_cigarette_smoking_share": {
+        "label": "Taiwan (ROC) — tabagisme actuel (18+, contexte national)",
+        "area": "Addictions", "unit": "%", "source_id": "taiwan_hpa_smoking",
+        "frequency": "annual", "comparability": "not_comparable",
+        "population_group": "population aged 18+", "reference_type": "national survey",
+        "measure_type": "percentage", "denominator": "population aged 18+",
+        "definition": "Taiwan HPA national survey prevalence of current cigarette smoking among adults aged 18 and over, adjusted to the HPA 2000 standard population.",
+        "coverage_note": "TW national context only: cigarette-specific, age 18+, HPA 2000 population adjustment; not comparable with WHO smoked tobacco, age 15+, WHO-standard modelled estimates. Effective sample size is survey sample metadata, not a population denominator or smoker count. Official CSV covers 2013–2018.",
+    },
+}
+INTERNATIONAL_INDICATORS.update(ADDICTION_INDICATORS)
+INTERNATIONAL_SOURCES.update({
+    "who_gho_smoking": {
+        "publisher": "World Health Organization", "dataset_name": "GHO M_Est_smk_curr_std",
+        "dataset_url": "https://ghoapi.azureedge.net/api/Indicator('M_Est_smk_curr_std')",
+        "license_url": "https://www.who.int/about/policies/publishing/data-policy/terms-and-conditions",
+        "scope_note": "Modelled current smoked tobacco prevalence, 15+, both sexes, WHO age-standardised; preserve uncertainty and exclude projections. API Date is an update timestamp, not a publication date.",
+    },
+    "who_gho_recorded_alcohol": {
+        "publisher": "World Health Organization", "dataset_name": "GHO SA_0000001400",
+        "dataset_url": "https://ghoapi.azureedge.net/api/Indicator('SA_0000001400')",
+        "license_url": "https://www.who.int/about/policies/publishing/data-policy/terms-and-conditions",
+        "scope_note": "Annual recorded alcohol, all beverage types, per person aged 15+; may include imputation. Not total or unrecorded alcohol, and not a three-year average. API Date is an update timestamp, not a publication date.",
+    },
+    "taiwan_hpa_smoking": {
+        "publisher": "Taiwan (ROC) Health Promotion Administration",
+        "dataset_name": "National adult cigarette smoking prevalence (HPA 2000 population adjusted)",
+        "dataset_url": "https://data.gov.tw/dataset/14462",
+        "original_source_url": "https://www.hpa.gov.tw/Pages/ashx/GetFile.ashx?lang=c&type=1&sid=199da8f3eb7640828c59c0dd4196da2f",
+        "scope_note": "National survey, adults 18+, HPA 2000 population adjusted; TW context only. Download the verified HTTPS data.gov.tw CSV proxy; retain the original HPA file URL in provenance.",
+    },
+})
+
+
 REQUIRED_INTERNATIONAL_INDICATOR_FIELDS = {
     "label",
     "area",

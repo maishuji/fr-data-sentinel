@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
+import re
 
 import pandas as pd
 
 from .countries import COUNTRIES, display_country_name
-from .international import INTERNATIONAL_INDICATORS
+from .international import ADDICTION_INDICATORS, INTERNATIONAL_INDICATORS
 
 REQUIRED_COLUMNS = {
     "indicator_id",
@@ -97,6 +98,8 @@ def validate_international_observations(frame: pd.DataFrame) -> None:
         expected_name = display_country_name(str(row["geography_id"]), str(row["source_entity"]))
         if str(row["geography_name"]) != expected_name:
             raise ValueError(f"International observation has an inconsistent country label for {indicator_id}.")
+        if indicator_id in ADDICTION_INDICATORS:
+            _validate_addiction_observation(row, ADDICTION_INDICATORS[indicator_id])
         value = pd.to_numeric(pd.Series([row["value"]]), errors="coerce").iloc[0]
         if pd.isna(value):
             continue
@@ -105,3 +108,40 @@ def validate_international_observations(frame: pd.DataFrame) -> None:
                     "international_natural_change", "international_natural_change_rate",
                 } and value < 0:
             raise ValueError(f"International observation contains a negative value for {indicator_id}.")
+
+
+def _addiction_number(value, percentage):
+    if value is None or (not isinstance(value, str) and pd.isna(value)) or value == "":
+        return None
+    if isinstance(value, bool):
+        raise ValueError("Addiction observations cannot contain boolean measures.")
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError("Addiction observations contain an invalid numeric measure.") from error
+    if not math.isfinite(numeric) or numeric < 0 or (percentage and numeric > 100):
+        raise ValueError("Addiction observations contain an out-of-range measure.")
+    return numeric
+
+
+def _validate_addiction_observation(row, indicator):
+    """Reject incompatible health populations, sources and uncertainty bounds."""
+    for field in ("denominator", "population_group", "reference_type", "source_id", "comparability", "measure_type"):
+        if row.get(field) != indicator[field]:
+            raise ValueError(f"Addiction observation has an incompatible {field}.")
+    taiwan_context = indicator["source_id"] == "taiwan_hpa_smoking"
+    if (row["geography_id"] == "TW") != taiwan_context:
+        raise ValueError("Addiction observation has an incompatible country/source profile.")
+    if re.fullmatch(r"20\d{2}", str(row["period"])) is None:
+        raise ValueError("Addiction observation must have a reference year since 2000.")
+    if re.search(r"project|forecast", str(row.get("status", "")), flags=re.IGNORECASE):
+        raise ValueError("Addiction projections cannot enter the historical view.")
+    percentage = indicator["measure_type"] == "percentage"
+    value, lower, upper = (
+        _addiction_number(row.get(field), percentage)
+        for field in ("value", "value_lower", "value_upper")
+    )
+    if lower is not None and upper is not None and lower > upper:
+        raise ValueError("Addiction uncertainty bounds must be ordered.")
+    if value is not None and ((lower is not None and lower > value) or (upper is not None and value > upper)):
+        raise ValueError("Addiction uncertainty bounds must enclose the estimate.")

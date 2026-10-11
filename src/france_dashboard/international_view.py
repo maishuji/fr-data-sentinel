@@ -168,7 +168,7 @@ def build_international_figure(
         for column in ("source_entity", "source_id", "status", "source_release", "comparability", "break_id")
         if column in rows
     ]
-    labels = {"geography_name": "Country", "source_entity": "Entité source"}
+    labels = {"geography_name": "Pays", "source_entity": "Entité source"}
     if is_addiction_indicator(indicator_id) and indicator["frequency"] == "irregular":
         uncertainty = {}
         if "value_upper" in rows:
@@ -186,7 +186,7 @@ def build_international_figure(
                 if indicator_id == TAIWAN_SMOKING_INDICATOR
                 else "WHO 15+ : estimations modélisées standardisées par âge, points irréguliers sans interpolation.")
         figure.add_annotation(text=note, x=0, y=1.12, xref="paper", yref="paper", showarrow=False)
-        figure.update_yaxes(title=indicator["unit"])
+        figure.update_yaxes(title=indicator.get("display_unit", indicator["unit"]))
         figure.update_xaxes(title="Année", tickformat=".0f")
         return figure
     if indicator["frequency"] == "assessment_cycle":
@@ -198,12 +198,12 @@ def build_international_figure(
             orientation="h",
             text="value",
             title=indicator["label"],
-            labels={**labels, "value": indicator["unit"]},
+            labels={**labels, "value": indicator.get("display_unit", indicator["unit"])},
             hover_data=hover_columns,
         )
         figure.update_traces(texttemplate="%{text:.0f}", textposition="outside", cliponaxis=False)
-        figure.update_xaxes(title=indicator["unit"], rangemode="tozero")
-        figure.update_yaxes(title="Country", automargin=True)
+        figure.update_xaxes(title=indicator.get("display_unit", indicator["unit"]), rangemode="tozero")
+        figure.update_yaxes(title="Pays", automargin=True)
         return figure
 
     segments = []
@@ -240,7 +240,7 @@ def build_international_figure(
                 else "Consommation enregistrée, 15+ ; lacunes et ruptures : lignes interrompues.")
         figure.add_annotation(text=note,
                               x=0, y=1.12, xref="paper", yref="paper", showarrow=False)
-    figure.update_yaxes(title=indicator["unit"])
+    figure.update_yaxes(title=indicator.get("display_unit", indicator["unit"]))
     figure.update_xaxes(title="Année", tickformat=".0f")
     return figure
 

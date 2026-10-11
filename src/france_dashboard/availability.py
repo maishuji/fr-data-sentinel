@@ -14,6 +14,7 @@ from .countries import COUNTRIES, COUNTRY_GROUPS
 
 
 AVAILABILITY_REVIEWED_AT = "30 septembre 2026"
+ASIAN_AVAILABILITY_REVIEWED_AT = "11 octobre 2026"
 
 AVAILABILITY_STATUSES = {
     "public": {
@@ -30,7 +31,7 @@ AVAILABILITY_STATUSES = {
     },
     "proxy_only": {
         "label": "Proxy seulement",
-        "description": "La nationalité ou une autre variable proche est disponible, pas la génération.",
+        "description": "Une variable ou une population proche est publiée, sans mesurer directement la dimension visée.",
         "color": "#8a5a00",
         "background": "#fff4dc",
     },
@@ -45,6 +46,12 @@ AVAILABILITY_STATUSES = {
         "description": "Aucun output officiel public identifié dans la revue actuelle.",
         "color": "#9a3f3f",
         "background": "#fbecec",
+    },
+    "not_reviewed": {
+        "label": "Non examiné",
+        "description": "Revue absente ou insuffisante pour conclure sur cette dimension ; ne signifie pas indisponible.",
+        "color": "#66717d",
+        "background": "#eef1f3",
     },
     "not_comparable": {
         "label": "Pas comparable",
@@ -299,6 +306,126 @@ AVAILABILITY_SOURCES = {
         "url": "https://www.insee.fr/fr/statistiques/8252208",
         "note": "Le répertoire français mesure les sociétés contrôlées majoritairement par l’État et leurs effectifs.",
     },
+    "tw_soe_budget": {
+        "label": "DGBAS — budget des entreprises publiques, exercice 110",
+        "url": "https://www.dgbas.gov.tw/News_Content.aspx?n=3626&s=103839",
+        "note": "Budget prévisionnel central 2021 ; recettes et dépenses, pas un inventaire exhaustif ni des résultats réalisés.",
+    },
+    "tw_soe_definition": {
+        "label": "DGBAS — définition des entreprises publiques",
+        "url": "https://www.dgbas.gov.tw/News_Content.aspx?n=3595&s=102935",
+        "note": "Entreprises relevant du gouvernement central, notamment avec plus de 50 % du capital central pour les sociétés mixtes de droit commun.",
+    },
+    "tw_census_nationality": {
+        "label": "DGBAS — recensement 2020, tableaux 58 et 60",
+        "url": "https://www.stat.gov.tw/News_Content.aspx?Create=1&n=2755&state=1327FD6AD8DCDA52&s=230300&ccms_cs=1&sms=11065",
+        "note": "Résidents habituels par nationalité ; la table 60 distingue en emploi et sans travail, pas le chômage des nés à l’étranger.",
+    },
+    "tw_new_residents_survey": {
+        "label": "NIA — enquête 2023 sur les nouveaux résidents (PDF)",
+        "url": "https://www.immigration.gov.tw/media/107730/112%E5%B9%B4%E6%96%B0%E4%BD%8F%E6%B0%91%E7%94%9F%E6%B4%BB%E9%9C%80%E6%B1%82%E8%AA%BF%E6%9F%A5%E5%A0%B1%E5%91%8A.pdf",
+        "note": "Conjoints étrangers/continentaux ou de Hong Kong et Macao et leurs enfants renseignés ; pas la population entière née à l’étranger ou sa descendance.",
+    },
+    "tw_npa_suspects": {
+        "label": "Police nationale — tableaux statistiques, suspects étrangers par nationalité (table 10)",
+        "url": "https://www.npa.gov.tw/ch/app/data/view?module=wg056&id=2217&serno=fbf5a752-9c50-4eb1-a3ac-8d4f7112c70a",
+        "note": "Personnes suspectées de nationalité étrangère ; ni condamnations ni taux rapporté à une population compatible.",
+    },
+    "tw_public_finance": {
+        "label": "Ministère des Finances — annuaire 2025, tableau 1-6",
+        "url": "https://www.mof.gov.tw/Eng/singlehtml/260?cntId=ccc118dfc0c14b93ab479c94471c1dfb",
+        "note": "Dépenses nettes des gouvernements centraux et locaux / PIB, mais pas de toute l’administration publique.",
+    },
+    "tw_public_finance_glossary": {
+        "label": "Ministère des Finances — glossaire du champ des dépenses (PDF)",
+        "url": "https://service.mof.gov.tw/public/Data/statistic/Year_Fin_e/114電子書/enhtm/名詞解釋.pdf",
+        "note": "La série de l’annuaire n’intègre pas les fonds de sécurité sociale, pourtant inclus dans les administrations publiques.",
+    },
+    "tw_business_census": {
+        "label": "DGBAS — recensement industrie et services 2021, tableau 3",
+        "url": "https://www.stat.gov.tw/News_Content.aspx?Create=1&n=2740&state=1327FD6AD8DCDA52&s=233298&ccms_cs=1&sms=11059",
+        "note": "Unités d’entreprise et personnes occupées par secteur et type d’organisation publique/privée ; pas toutes les administrations.",
+    },
+    "tw_business_census_scope": {
+        "label": "DGBAS — champ du recensement de l’industrie et des services",
+        "url": "https://www.stat.gov.tw/News.aspx?n=2738&sms=11057",
+        "note": "Activités énumérées sur le territoire Taiwan–Kinmen–Matsu, avec exclusions sectorielles ; établissements et unités d’entreprise distingués.",
+    },
+    "jp_foreign_residents": {
+        "label": "Agence japonaise d’immigration — résidents étrangers fin 2024",
+        "url": "https://www.moj.go.jp/isa/publications/press/13_00052.html",
+        "note": "Nationalité et statut de résidence, pas pays de naissance.",
+    },
+    "jp_npa_visiting_foreigners": {
+        "label": "National Police Agency — rapport 2025 sur la criminalité organisée (PDF)",
+        "url": "https://www.npa.go.jp/publications/statistics/kikakubunseki/r7jyousei_shuusei.pdf",
+        "note": "Interpellations par nationalité parmi les visiting foreigners ; résidents permanents exclus.",
+    },
+    "jp_npa_remuneration": {
+        "label": "National Personnel Authority — rémunérations nationales (PDF)",
+        "url": "https://www.jinji.go.jp/content/000004774.pdf",
+        "note": "Exemples pour les personnels nationaux, pas l’ensemble des administrations.",
+    },
+    "jp_national_accounts": {
+        "label": "Cabinet Office — National Accounts for 2024",
+        "url": "https://www.esri.cao.go.jp/en/sna/data/kakuhou/files/2024/2024annual_report_e.html",
+        "note": "Index des comptes 2024 ; les tableaux emploi, GFS, PIB et sociétés sont distincts et leurs périodes doivent être alignées.",
+    },
+    "jp_sna_employment": {
+        "label": "Cabinet Office — comptes 2024, tableau 3 : emplois par secteur institutionnel (XLSX)",
+        "url": "https://www.esri.cao.go.jp/en/sna/data/kakuhou/files/2024/tables/2024s3_en.xlsx",
+        "note": "Année civile 2024, feuille C.Y(1)Employed ; administrations générales et emploi total, pas une ventilation public/privé des sociétés marchandes.",
+    },
+    "jp_sna_gfs": {
+        "label": "Cabinet Office — comptes 2024, tableau 6-2 : finances publiques GFS (XLSX)",
+        "url": "https://www.esri.cao.go.jp/en/sna/data/kakuhou/files/2024/tables/2024s6_2_en.xlsx",
+        "note": "Année fiscale 2024, feuille Current & Capital ; dépenses et salaires GFS, use of goods and services non confirmé comme consommation intermédiaire SNA.",
+    },
+    "jp_sna_gdp_fy": {
+        "label": "Cabinet Office — PIB nominal par année fiscale 2024 (XLSX)",
+        "url": "https://www.esri.cao.go.jp/en/sna/data/kakuhou/files/2024/tables/2024ffm1n_en.xlsx",
+        "note": "PIB nominal fiscal de même période que les comptes GFS ; le PIB de l’année civile 2024 n’est pas un dénominateur interchangeable.",
+    },
+    "jp_npa_staff": {
+        "label": "National Personnel Authority — effectifs et catégories des agents nationaux (PDF)",
+        "url": "https://www.jinji.go.jp/content/000004768.pdf",
+        "note": "Regular Service et Special Service parmi les agents nationaux FY2026 ; pas une part des titulaires de toutes les administrations.",
+    },
+    "jp_npa_wage_comparison": {
+        "label": "National Personnel Authority — comparaison salariale public/privé 2024 (PDF)",
+        "url": "https://www.jinji.go.jp/content/000006281.pdf",
+        "note": "Différentiel de rémunération dans un champ d’enquête sélectionné ; pas l’écart ajusté national selon âge, diplôme, métier, temps de travail et lieu.",
+    },
+    "kr_migration_background": {
+        "label": "MODS — Population with a Migration Background in 2024",
+        "url": "https://mods.go.kr/board.es?mid=a20101000000&bid=11739&act=view&list_no=443044",
+        "note": "Catégorie nationale de deuxième génération ; critères parentaux et dénominateur distincts du catalogue.",
+    },
+    "kr_immigrant_labour": {
+        "label": "MODS — 2025 Survey on Immigrants’ Living Conditions and Labour Force",
+        "url": "https://mods.go.kr/board.es?mid=a20105030000&bid=11733&act=view&list_no=443413",
+        "note": "Résidents étrangers et naturalisés récents, pas l’ensemble des personnes nées à l’étranger.",
+    },
+    "kr_alio_employees": {
+        "label": "ALIO — effectifs des organismes publics",
+        "url": "https://alio.go.kr/statistics/employeeStatues.do",
+        "note": "Effectifs des organismes publics désignés, avec une catégorie entreprises publiques ; hors administrations non désignées.",
+    },
+    "kr_alio_definition": {
+        "label": "ALIO — définition des organismes publics désignés",
+        "url": "https://alio.go.kr/guide/publicAgencyStatus.do",
+        "note": "Périmètre institutionnel désigné chaque année, pas un recensement de toutes les sociétés contrôlées.",
+    },
+    "cn_general_government": {
+        "label": "Ministère chinois des Finances — General Government Operations",
+        "url": "https://www.mof.gov.cn/en/data/202309/t20230915_3907533.htm",
+        "note": "Dépenses publiques consolidées 2018–2022, sans ratio au PIB ni détail salaires ou consommation intermédiaire.",
+    },
+    "cn_census_foreign_nationals": {
+        "label": "NBS — 7e recensement, communiqué n° 8",
+        "url": "https://www.stats.gov.cn/sj/tjgb/rkpcgb/qgrkpcgb/202302/t20230206_1902008.html",
+        "note": "Ressortissants étrangers et résidents de Hong Kong, Macao et Taiwan sur le continent ; pas personnes nées à l’étranger.",
+    },
 }
 
 
@@ -387,8 +514,142 @@ AVAILABILITY_PROFILES = {
     },
 }
 
+ASIAN_PROFILE_FINDINGS = {
+    "TW": {
+        "first_generation": _entry(
+            "proxy_only", "Le recensement 2020 dénombre 919 419 résidents habituels de nationalité non ROC (table 58) ; la nationalité ne donne ni le lieu de naissance ni les personnes naturalisées.",
+            "tw_census_nationality",
+        ),
+        "second_generation": _entry(
+            "proxy_only", "L’enquête NIA 2023 renseigne 17 222 enfants des conjoints « nouveaux résidents » interrogés ; elle ne vérifie ni la naissance des enfants à Taiwan ni celle des parents, et ne couvre pas tous les descendants.",
+            "tw_new_residents_survey",
+        ),
+        "first_generation_unemployment": _entry(
+            "proxy_only", "L’enquête NIA de juin 2023 publie 1,4 % de chômage parmi les conjoints « nouveaux résidents » actifs interrogés (10 430 répondants au total), pas parmi l’ensemble des personnes nées à l’étranger ; 1,0 % des répondants sont sans emploi.",
+            "tw_new_residents_survey",
+        ),
+        "crime_nationality": _entry(
+            "public_limited", "La police publie les suspects étrangers par nationalité (table 10 : 11 186 en 2025). Il s’agit de personnes suspectées, pas de condamnations ni d’un taux pour tous les résidents : le dénominateur de population comparable manque.",
+            "tw_npa_suspects",
+        ),
+        "crime_migration_background": _entry(
+            "proxy_only", "La table policière 10 ventile les suspects étrangers par nationalité ; elle ne donne ni l’ascendance, ni le pays de naissance des parents, ni la génération des suspects, y compris de nationalité ROC.",
+            "tw_npa_suspects",
+        ),
+        "public_private_employment": _entry(
+            "public_limited", "Le recensement 2021 de l’industrie et des services distingue les effectifs des unités d’entreprise par type d’organisation publique/privée (table 3) ; il ne mesure pas tous les emplois des administrations ni l’emploi total de Taiwan.",
+            "tw_business_census", "tw_business_census_scope",
+        ),
+        "government_expenditure": _entry(
+            "proxy_only", "L’annuaire 2025 publie 14,5 % du PIB pour les dépenses nettes des gouvernements centraux et locaux (table 1-6, comptes définitifs) ; les fonds de sécurité sociale sont exclus du numérateur, donc ce n’est pas le ratio de toutes les administrations publiques.",
+            "tw_public_finance", "tw_public_finance_glossary",
+        ),
+        "state_owned_enterprise_footprint": _entry(
+            "public_limited", "Le recensement 2021 de l’industrie et des services relève 68 sociétés classées publiques et 114 261 personnes occupées (table 3) ; séparément, la DGBAS publie des budgets d’entreprises centrales, non des résultats réalisés. Champs et critères de contrôle non interchangeables.",
+            "tw_business_census", "tw_soe_budget", "tw_soe_definition",
+        ),
+        "public_private_enterprise_share": _entry(
+            "public_limited", "Le recensement 2021 (table 3) ventile les sociétés classées publiques (68) et privées (596 613) dans l’industrie et les services ; une part peut être calculée dans ce seul champ, pas pour toutes les entreprises ni selon un seuil de contrôle vérifié.",
+            "tw_business_census", "tw_business_census_scope",
+        ),
+    },
+    "JP": {
+        "first_generation": _entry(
+            "proxy_only", "L’agence d’immigration publie 3 768 977 résidents de nationalité étrangère fin 2024 ; la nationalité ne mesure pas le lieu de naissance et omet les naturalisés.",
+            "jp_foreign_residents",
+        ),
+        "crime_nationality": _entry(
+            "public_limited", "La police ventile par nationalité les affaires élucidées et personnes interpellées parmi les « visiting foreigners » en 2025 ; les résidents permanents sont exclus. Ce n’est ni l’ensemble des infractions ni un taux pour tous les résidents.",
+            "jp_npa_visiting_foreigners",
+        ),
+        "crime_migration_background": _entry(
+            "proxy_only", "Le rapport de police ventile par nationalité les interpellations de « visiting foreigners » ; il ne croise ni pays de naissance des parents ni génération et exclut notamment les résidents permanents.",
+            "jp_npa_visiting_foreigners",
+        ),
+        "general_government_employment": _entry(
+            "public", "Les comptes nationaux mesurent 4,23 millions d’emplois des administrations générales sur 69,284 millions d’emplois au total en année civile 2024 (table 3, même unité) ; ne pas confondre avec la branche « administration publique ».",
+            "jp_sna_employment",
+        ),
+        "public_private_employment": _entry(
+            "proxy_only", "Le tableau 3 des comptes 2024 distingue emplois des administrations, producteurs marchands et organismes sans but lucratif ; les producteurs marchands comprennent aussi des sociétés publiques, pas uniquement le secteur privé.",
+            "jp_sna_employment",
+        ),
+        "civil_servant_share": _entry(
+            "proxy_only", "La National Personnel Authority distingue environ 295 000 agents « Regular Service » sur 593 000 agents nationaux (FY2026), mais pas la part des titulaires statutaires parmi tous les agents publics, notamment locaux.",
+            "jp_npa_staff",
+        ),
+        "public_employee_remuneration": _entry(
+            "public_limited", "La National Personnel Authority publie des exemples de rémunération des personnels nationaux selon le profil, pas la moyenne de tous les agents des administrations locales et centrales ni toutes les indemnités.",
+            "jp_npa_remuneration",
+        ),
+        "public_private_wage_gap": _entry(
+            "proxy_only", "La comparaison NPA 2024 publie un différentiel mensuel public/privé de 11 183 JPY (2,76 %) sur son champ de comparaison, pas un écart ajusté couvrant âge, diplôme, métier, temps de travail et lieu pour tous les agents.",
+            "jp_npa_wage_comparison",
+        ),
+        "government_expenditure": _entry(
+            "public_limited", "Les comptes GFS (table 6-2) donnent pour l’année fiscale 2024 241 468,5 milliards JPY de charges et 3 175,1 d’acquisitions nettes d’actifs non financiers ; le PIB fiscal est 642 414,7. Le ratio dépenses élargies/PIB est calculable (~38,1 %), non publié tel quel.",
+            "jp_sna_gfs", "jp_sna_gdp_fy",
+        ),
+        "government_compensation": _entry(
+            "public_limited", "Les comptes GFS donnent 30 877,8 milliards JPY de rémunération des salariés en FY2024 (table 6-2) ; la part des dépenses est calculable avec le même total (charges + acquisitions nettes), pas fournie directement ; les sous-lignes salaires/cotisations ne sont pas renseignées.",
+            "jp_sna_gfs",
+        ),
+        "government_intermediate_consumption": _entry(
+            "proxy_only", "Le GFS 2024 publie 25 140 milliards JPY de « Use of goods and services » hors FISIM (table 6-2), mais son équivalence exacte avec la consommation intermédiaire SNA des administrations n’est pas vérifiée ; la consommation de capital fixe est distincte.",
+            "jp_sna_gfs",
+        ),
+        "state_owned_enterprise_footprint": _entry(
+            "public_limited", "Les comptes nationaux 2024 distinguent les comptes de sociétés publiques ; leurs flux ne constituent pas un décompte exhaustif des sociétés contrôlées ni une part de l’emploi marchand.",
+            "jp_national_accounts",
+        ),
+    },
+    "KR": {
+        "first_generation": _entry(
+            "proxy_only", "L’enquête 2025 couvre les résidents étrangers et les naturalisés récents, pas toutes les personnes nées à l’étranger ; nationalité et lieu de naissance diffèrent.",
+            "kr_immigrant_labour",
+        ),
+        "second_generation": _entry(
+            "proxy_only", "La catégorie nationale second generation représente 14,0 % de la population issue de l’immigration en 2024, non de la population totale ; le critère de naissance des parents n’a pas été validé.",
+            "kr_migration_background",
+        ),
+        "first_generation_unemployment": _entry(
+            "proxy_only", "L’enquête 2025 donne 6,4 % de chômage pour les résidents étrangers et 4,7 % pour les naturalisés récents : la naturalisation récente ne définit pas les personnes nées à l’étranger.",
+            "kr_immigrant_labour",
+        ),
+        "state_owned_enterprise_footprint": _entry(
+            "public_limited", "ALIO compte 143 850 personnes en poste dans les organismes classés entreprises publiques fin juin 2026 ; sa désignation annuelle ne couvre pas toutes les administrations ni toutes les sociétés contrôlées.",
+            "kr_alio_employees", "kr_alio_definition",
+        ),
+    },
+    "CN": {
+        "first_generation": _entry(
+            "proxy_only", "Le 7e recensement compte les ressortissants étrangers et les résidents de Hong Kong, Macao et Taiwan sur le continent ; leur nationalité/origine n’établit pas le lieu de naissance.",
+            "cn_census_foreign_nationals",
+        ),
+        "government_expenditure": _entry(
+            "public_limited", "Le ministère des Finances publie les dépenses consolidées des administrations de 2018–2022, pas leur ratio au PIB. Un PIB de même année et périmètre territorial reste à apparier.",
+            "cn_general_government",
+        ),
+    },
+}
+
+for _country_code, _findings in ASIAN_PROFILE_FINDINGS.items():
+    AVAILABILITY_PROFILES[_country_code] = {
+        **{
+            dimension_id: _entry(
+                "not_reviewed",
+                "La revue reste insuffisante pour conclure sur la disponibilité publique de cette dimension pour ce pays.",
+            )
+            for dimension_id in AVAILABILITY_DIMENSIONS
+        },
+        **_findings,
+    }
+
 AVAILABILITY_COUNTRIES = tuple(AVAILABILITY_PROFILES)
-AVAILABILITY_REGION_CODES = {"Europe": AVAILABILITY_COUNTRIES}
+AVAILABILITY_REGION_CODES = {
+    region: tuple(code for code in AVAILABILITY_COUNTRIES if code in country_codes)
+    for region, country_codes in COUNTRY_GROUPS.items()
+}
 
 
 def _country_name(country_code: str) -> str:

@@ -663,7 +663,7 @@ def _country_name(country_code: str) -> str:
 def availability_area_options() -> list[dict[str, str]]:
     """Return the KPI-family selector in a stable order."""
     return [
-        {"label": definition["label"], "value": area_id}
+        {"label": definition["label"], "value": area_id, "title": definition["label"]}
         for area_id, definition in AVAILABILITY_AREAS.items()
     ]
 
@@ -675,7 +675,7 @@ def availability_country_options(region: str = "all") -> list[dict[str, str]]:
     else:
         group_codes = AVAILABILITY_REGION_CODES.get(region, COUNTRY_GROUPS.get(region, ()))
         codes = tuple(code for code in AVAILABILITY_COUNTRIES if code in group_codes)
-    return [{"label": _country_name(code), "value": code} for code in codes]
+    return [{"label": _country_name(code), "value": code, "title": _country_name(code)} for code in codes]
 
 
 def default_availability_country_codes(region: str = "all") -> list[str]:
@@ -690,7 +690,7 @@ def availability_dimension_options(area_id: str | None = None) -> list[dict[str,
         for dimension_id, definition in AVAILABILITY_DIMENSIONS.items()
         if area_id is None or definition["area_id"] == area_id
     )
-    return [{"label": definition["label"], "value": dimension_id} for dimension_id, definition in dimensions]
+    return [{"label": definition["label"], "value": dimension_id, "title": definition["label"]} for dimension_id, definition in dimensions]
 
 
 def availability_rows(

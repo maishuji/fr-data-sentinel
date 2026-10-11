@@ -72,7 +72,7 @@ def country_options(region: str = "all") -> list[dict[str, str]]:
     """Return country selector options in stable regional order."""
     codes = COUNTRY_GROUPS.get(region, tuple(COUNTRIES))
     return [
-        {"label": COUNTRIES[code]["display_name"], "value": code}
+        {"label": COUNTRIES[code]["display_name"], "value": code, "title": COUNTRIES[code]["display_name"]}
         for code in codes
     ]
 
@@ -130,7 +130,7 @@ def period_options(data: pd.DataFrame, indicator_id: str, country_codes=None, ye
     if rows.empty:
         return []
     periods = sorted(rows["period"].dropna().astype(str).unique(), reverse=True)
-    return [{"label": period, "value": period} for period in periods]
+    return [{"label": period, "value": period, "title": period} for period in periods]
 
 
 def latest_period(data: pd.DataFrame, indicator_id: str, country_codes=None, year_range=None) -> str | None:

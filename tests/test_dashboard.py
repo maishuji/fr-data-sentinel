@@ -2,7 +2,8 @@ import unittest
 
 import pandas as pd
 
-from app import DATASET_METADATA, _series_figure, app
+from app import COLORS, DATASET_METADATA, _series_figure, app
+from france_dashboard.availability_page import build_availability_figure, render_availability_details, render_availability_matrix
 from france_dashboard.international_view import build_international_figure
 
 
@@ -63,6 +64,47 @@ class DashboardTests(unittest.TestCase):
         layout = app.server.test_client().get("/_dash-layout").get_json()
         layout_text = str(layout)
         self.assertIn(DATASET_METADATA["dataset_version"], layout_text)
+
+    def test_availability_view_lists_asian_countries_and_partial_review_scope(self):
+        layout = app.server.test_client().get("/_dash-layout").get_json()
+        layout_text = str(layout)
+        for label in ("availability-region", "availability-countries", "Asie — revue partielle",
+                      "Taiwan (ROC)", "Japan", "South Korea", "China (PRC)", "Non examiné",
+                      "11 octobre 2026"):
+            self.assertIn(label, layout_text)
+
+    def test_asian_availability_chart_matrix_and_details_render_sourced_findings(self):
+        countries = ["TW", "JP", "KR", "CN"]
+        figure = build_availability_figure(countries, COLORS, area_id="state_owned_enterprises")
+        self.assertIn("Publié, limité", {trace.name for trace in figure.data})
+        matrix = str(render_availability_matrix(countries, COLORS, area_id="state_owned_enterprises"))
+        self.assertIn("Publié, limité", matrix)
+        details = str(render_availability_details(countries, "crime_nationality", COLORS))
+        self.assertIn("visiting foreigners", details)
+        self.assertIn("https://www.npa.go.jp/", details)
+        self.assertIn("Non examiné", details)
+
+    def test_taiwan_availability_renders_partial_crime_and_finance_evidence(self):
+        crime_chart = build_availability_figure(["TW"], COLORS, area_id="crime_and_linkage")
+        self.assertIn("Publié, limité", {trace.name for trace in crime_chart.data})
+        crime_details = str(render_availability_details(["TW"], "crime_nationality", COLORS))
+        self.assertIn("11 186", crime_details)
+        self.assertIn("https://www.npa.gov.tw/", crime_details)
+        finance_details = str(render_availability_details(["TW"], "government_expenditure", COLORS))
+        self.assertIn("Proxy seulement", finance_details)
+        self.assertIn("fonds de sécurité sociale", finance_details)
+        self.assertIn("https://www.mof.gov.tw/", finance_details)
+
+    def test_japan_availability_renders_employment_and_fiscal_sources(self):
+        employment_chart = build_availability_figure(["JP"], COLORS, area_id="public_employment")
+        self.assertIn("Publié", {trace.name for trace in employment_chart.data})
+        employment_details = str(render_availability_details(["JP"], "general_government_employment", COLORS))
+        self.assertIn("4,23 millions", employment_details)
+        self.assertIn("https://www.esri.cao.go.jp/", employment_details)
+        finance_details = str(render_availability_details(["JP"], "government_compensation", COLORS))
+        self.assertIn("Publié, limité", finance_details)
+        self.assertIn("30 877,8", finance_details)
+        self.assertIn("https://www.esri.cao.go.jp/", finance_details)
 
     def test_layout_exposes_international_comparison_view(self):
         layout = app.server.test_client().get("/_dash-layout").get_json()

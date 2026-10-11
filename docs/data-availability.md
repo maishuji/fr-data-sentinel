@@ -1,8 +1,8 @@
 # Catalogue de disponibilité des données
 
-Cette page documente les indicateurs qu’une revue de sources officielles permet d’identifier pour six pays examinés : France, Allemagne, Pays-Bas, Suède, Danemark et Royaume-Uni.
+Cette page présente les indicateurs examinés pour six pays européens — France, Allemagne, Pays-Bas, Suède, Danemark et Royaume-Uni — et ajoute Taiwan (ROC), le Japon, la Corée du Sud et la Chine au sélecteur géographique. Pour ces quatre pays asiatiques, une revue partielle des sources officielles renseigne les seules publications ou proxys documentés ; les autres dimensions restent « Non examiné ». Aucune disponibilité européenne ne leur est attribuée. Voir l’[audit de leurs sources officielles](audit-disponibilité.md) pour le champ, les dénominateurs et les limites de chaque résultat.
 
-Le catalogue mesure la surface statistique publique, pas l’existence certaine d’une donnée dans les fichiers administratifs. « Non identifié publiquement » signifie qu’aucune sortie officielle exploitable n’a été retenue dans la revue. Il ne signifie pas que l’information n’est jamais collectée.
+Le catalogue mesure la surface statistique publique, pas l’existence certaine d’une donnée dans les fichiers administratifs. « Non identifié publiquement » signifie qu’aucune sortie officielle exploitable n’a été retenue dans la revue. Il ne signifie pas que l’information n’est jamais collectée. « Non examiné » signifie que la revue est absente ou insuffisante pour conclure sur cette dimension ; elle ne permet aucune conclusion sur la présence ou l’absence de données.
 
 ## Familles de KPI
 
@@ -22,7 +22,7 @@ Le catalogue mesure la surface statistique publique, pas l’existence certaine 
 
 ## Statuts utilisés
 
-`Publié`, `Publié, limité`, `Proxy seulement`, `Accès encadré`, `Non identifié publiquement` et `Pas comparable`. Le dernier statut signale une différence de définition, pas une absence de donnée.
+`Publié`, `Publié, limité`, `Proxy seulement`, `Accès encadré`, `Non identifié publiquement`, `Non examiné` et `Pas comparable`. « Non examiné » signale une revue manquante ou non concluante; « Non identifié publiquement » rapporte un résultat de revue; « Pas comparable » signale une différence de définition, pas une absence de donnée.
 
 ## Sources de référence
 

@@ -7,6 +7,7 @@ import plotly.express as px
 from dash import dcc, html
 
 from .availability import (
+    ASIAN_AVAILABILITY_REVIEWED_AT,
     AVAILABILITY_AREAS,
     AVAILABILITY_DIMENSIONS,
     AVAILABILITY_REVIEWED_AT,
@@ -24,8 +25,9 @@ from .availability import (
 def availability_layout(panel, button_style: dict, colors: dict):
     """Build the static layout for the availability tab."""
     region_options = [
-        {"label": "Tous les pays examinés", "value": "all"},
+        {"label": "Tous les pays du catalogue", "value": "all"},
         {"label": "Europe — pays examinés", "value": "Europe"},
+        {"label": "Asie — revue partielle", "value": "Asia"},
     ]
     return html.Div(
         [
@@ -38,7 +40,11 @@ def availability_layout(panel, button_style: dict, colors: dict):
                         style={"color": colors["muted"], "maxWidth": "980px", "lineHeight": "1.55"},
                     ),
                     html.P(
-                        f"Revue de sources : {AVAILABILITY_REVIEWED_AT}. « Non identifié publiquement » signifie qu’aucun output officiel n’a été trouvé dans la revue actuelle; cela ne prouve pas que l’information n’est jamais collectée.",
+                        f"Revue des sources européennes : {AVAILABILITY_REVIEWED_AT}. « Non identifié publiquement » signifie qu’aucun output officiel n’a été trouvé dans la revue actuelle; cela ne prouve pas que l’information n’est jamais collectée.",
+                        style={"color": colors["muted"], "fontSize": "13px", "maxWidth": "980px", "lineHeight": "1.5"},
+                    ),
+                    html.P(
+                        f"Revue partielle des sources asiatiques : {ASIAN_AVAILABILITY_REVIEWED_AT}. Taiwan (ROC), le Japon, la Corée du Sud et la Chine ont quelques publications ou proxys documentés ; les autres dimensions restent « Non examiné », sans présumer de leur indisponibilité. Les définitions nationales et les dénominateurs limitent la comparaison.",
                         style={"color": colors["muted"], "fontSize": "13px", "maxWidth": "980px", "lineHeight": "1.5"},
                     ),
                     html.Div(
@@ -188,11 +194,14 @@ def render_availability_summary(country_codes, focus: str, colors: dict):
     if rows.empty:
         return html.Div()
     public_count = int(rows["status"].isin({"public", "public_limited"}).sum())
+    reviewed_count = int(rows["status"].ne("not_reviewed").sum())
+    not_reviewed_count = int(rows["status"].eq("not_reviewed").sum())
     france = rows[rows["country_code"].eq("FR")]
     france_status = france.iloc[0]["status"] if not france.empty else None
     cards = [
         ("Pays sélectionnés", str(rows["country_code"].nunique())),
-        ("Publié ou limité", f"{public_count}/{len(rows)}"),
+        ("Publié ou limité", f"{public_count}/{reviewed_count}"),
+        ("Non examinés", str(not_reviewed_count)),
     ]
     if france_status:
         cards.append(("France", AVAILABILITY_STATUSES[france_status]["label"]))
@@ -276,7 +285,7 @@ def render_availability_details(country_codes, focus: str, colors: dict):
     body_rows = []
     for _, row in rows.iterrows():
         source_links = []
-        for source_id in str(row["source_ids"]).split(";"):
+        for source_id in filter(None, str(row["source_ids"]).split(";")):
             source = AVAILABILITY_SOURCES[source_id]
             source_links.append(
                 html.A(
@@ -287,6 +296,8 @@ def render_availability_details(country_codes, focus: str, colors: dict):
                     style={"color": colors["blue"], "display": "block", "marginBottom": "4px"},
                 )
             )
+        if not source_links:
+            source_links.append("Aucune source retenue : revue à poursuivre.")
         body_rows.append(
             html.Tr(
                 [

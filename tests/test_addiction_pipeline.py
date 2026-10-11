@@ -2,24 +2,30 @@
 import json
 import tempfile
 import unittest
+from io import BytesIO
 from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
+from openpyxl import Workbook
+
 import pandas as pd
 
 from france_dashboard.addiction_pipeline import (
-    load_addiction_series, parse_taiwan_hpa_smoking, parse_who_gho,
+    load_addiction_series, parse_eurostat_drug_mortality, parse_taiwan_hpa_smoking,
+    parse_who_ghe_mortality, parse_who_gho,
 )
 from france_dashboard.international import ADDICTION_INDICATORS, INTERNATIONAL_INDICATORS, INTERNATIONAL_SOURCES
 from france_dashboard.international_view import build_international_figure
 from france_dashboard.pipeline import COMMON_COLUMNS, prepare_data
-from france_dashboard.sources import ADDICTION_ISO3_COUNTRIES, INTERNATIONAL_DOWNLOADS
+from france_dashboard.sources import ADDICTION_ISO3_COUNTRIES, INTERNATIONAL_DOWNLOADS, WHO_GHE_MORTALITY_COUNTRIES
 
 
 SMOKING = "who_gho_smoking"
 ALCOHOL = "who_gho_recorded_alcohol"
 TAIWAN = "taiwan_hpa_smoking"
+GHE = "who_ghe_cause_mortality"
+GHE_YEARS = (2000, 2010, 2015, 2019, 2020, 2021, 2022, 2023)
 HPA_CSV = (
     "年份別,有效樣本數,合計 (%),男性 (%),女性 (%)\n"
     "民國102年,25003,18.0,32.5,3.3\n"
@@ -76,7 +82,7 @@ class AddictionContractTests(unittest.TestCase):
         self.assertEqual(ADDICTION_ISO3_COUNTRIES["CHN"], "CN")
         self.assertEqual(ADDICTION_ISO3_COUNTRIES["TWN"], "TW")
         self.assertEqual(ADDICTION_ISO3_COUNTRIES["DNK"], "DK")
-        self.assertEqual(len(ADDICTION_INDICATORS), 3)
+        self.assertEqual(len(ADDICTION_INDICATORS), 6)
         for indicator_id, contract in ADDICTION_INDICATORS.items():
             self.assertEqual(contract["area"], "Addictions")
             self.assertEqual(INTERNATIONAL_INDICATORS[indicator_id], contract)
@@ -92,6 +98,111 @@ class AddictionContractTests(unittest.TestCase):
                          ("annual", "recorded consumption", "consumption"))
         self.assertEqual((taiwan["comparability"], taiwan["reference_type"]),
                          ("not_comparable", "national survey"))
+        mortality = ADDICTION_INDICATORS["addiction_drug_dependence_mortality_rate"]
+        self.assertEqual((mortality["comparability"], mortality["measure_type"]), ("limited", "mortality"))
+        self.assertIn("not a measure of all drug-induced deaths", mortality["coverage_note"])
+        self.assertEqual(len(WHO_GHE_MORTALITY_COUNTRIES), 14)
+
+
+def who_ghe_workbook():
+    """Create an in-memory fixture matching the WHO GHE country workbook layout."""
+    workbook = Workbook()
+    workbook.active.title = "Notes"
+    countries = tuple(WHO_GHE_MORTALITY_COUNTRIES)
+    for year in GHE_YEARS:
+        sheet = workbook.create_sheet(f"CDR {year}")
+        for column, value in ((1, "Sex"), (2, "GHE code"), (4, "GHE cause"), (7, "Country or area")):
+            sheet.cell(7, column, value)
+        sheet.cell(8, 7, "ISO-3 Code")
+        for offset, code in enumerate(countries, start=8):
+            sheet.cell(8, offset, code)
+            sheet.cell(9, offset, 2)
+        sheet.cell(11, 1, "Persons")
+        sheet.cell(11, 2, 860)
+        sheet.cell(12, 1, "Persons")
+        sheet.cell(12, 2, 870)
+        for offset in range(8, 8 + len(countries)):
+            sheet.cell(11, offset, 0.0 if offset == 8 else 0.5)
+            sheet.cell(12, offset, 1.25 if offset == 8 else 0.75)
+    output = BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
+def eurostat_drug_document(end_year=2023):
+    """Build a complete Eurostat JSON-stat snapshot for the audited cohort."""
+    geographies = INTERNATIONAL_DOWNLOADS["eurostat_addiction_drug_dependence_mortality"]["geographies"]
+    years = [str(year) for year in range(2011, end_year + 1)]
+    categories = {
+        "freq": ("A",), "unit": ("RT",), "sex": ("T",), "age": ("TOTAL",),
+        "icd10": ("TOXICO",), "geo": tuple(geographies), "time": tuple(years),
+    }
+    dimension = {
+        key: {"category": {"index": {code: position for position, code in enumerate(values)}}}
+        for key, values in categories.items()
+    }
+    values = {str(index): 0.0 if index == 0 else index / 100 for index in range(len(geographies) * len(years))}
+    return {"class": "dataset", "updated": "2026-06-08T23:00:00+0200",
+            "id": list(categories), "size": [len(items) for items in categories.values()],
+            "dimension": dimension, "value": values, "status": {"0": "d"},
+            "extension": {"status": {"label": {"d": "definition differs; see metadata"}}}}
+
+
+class WhoGheMortalityParserTests(unittest.TestCase):
+    def test_parses_distinct_disorder_mortality_causes_and_preserves_country_codes(self):
+        parsed = parse_who_ghe_mortality(who_ghe_workbook())
+        alcohol_id = "addiction_alcohol_use_disorder_crude_mortality_rate"
+        drug_id = "addiction_drug_use_disorder_crude_mortality_rate"
+        alcohol = parsed[alcohol_id]
+        drugs = parsed[drug_id]
+        self.assertEqual(len(alcohol), 14 * len(GHE_YEARS))
+        self.assertEqual(len(drugs), 14 * len(GHE_YEARS))
+        self.assertEqual(alcohol[0]["geography_id"], "FR")
+        self.assertEqual(alcohol[0]["value"], 0.0)
+        self.assertEqual(alcohol[0]["source_flag"], "country-code-2")
+        self.assertEqual(alcohol[0]["period"], "2000")
+        self.assertEqual(drugs[0]["value"], 1.25)
+        self.assertNotIn("TW", {row["geography_id"] for row in alcohol})
+        self.assertIn("not a disorder prevalence", alcohol[0]["notes"])
+
+    def test_rejects_missing_release_sheets_and_country_codes(self):
+        workbook = Workbook()
+        workbook.active.title = "Notes"
+        malformed = BytesIO()
+        workbook.save(malformed)
+        with self.assertRaises(ValueError):
+            parse_who_ghe_mortality(malformed.getvalue())
+
+        content = bytearray(who_ghe_workbook())
+        with self.assertRaises(ValueError):
+            parse_who_ghe_mortality(bytes(content[:-64]))
+
+
+class EurostatDrugMortalityParserTests(unittest.TestCase):
+    def test_parses_zero_and_preserves_definition_flags(self):
+        records = parse_eurostat_drug_mortality(eurostat_drug_document())
+        self.assertEqual(len(records), 11 * 13)
+        self.assertEqual(records[0]["geography_id"], "BE")
+        self.assertEqual(records[0]["value"], 0.0)
+        self.assertEqual(records[0]["source_flag"], "d")
+        self.assertEqual(records[0]["period"], "2011")
+        self.assertEqual(records[0]["notes"], "Eurostat observation flag: d (definition differs; see metadata).")
+
+    def test_accepts_new_annual_periods_without_changing_source_definitions(self):
+        records = parse_eurostat_drug_mortality(eurostat_drug_document(end_year=2024))
+        self.assertEqual(len(records), 11 * 14)
+        self.assertEqual(records[-1]["period"], "2024")
+
+    def test_rejects_wrong_dimensions_countries_or_malformed_indexes(self):
+        for mutate in (
+            lambda doc: doc["dimension"]["icd10"]["category"]["index"].update({"SUICIDE": 0}),
+            lambda doc: doc["dimension"]["geo"]["category"]["index"].update({"JP": 0}),
+            lambda doc: doc["value"].update({"99999": 1}),
+        ):
+            document = eurostat_drug_document()
+            mutate(document)
+            with self.subTest(document=document), self.assertRaises(ValueError):
+                parse_eurostat_drug_mortality(document)
 
 
 class WhoParserTests(unittest.TestCase):
@@ -241,8 +352,10 @@ class AddictionPipelineTests(unittest.TestCase):
     def test_fixture_end_to_end_metadata_contracts_and_schema_v2(self):
         smoking = gho_document(gho_row(), gho_row(TimeDim=2013, NumericValue=None, Low=None, High=None),
                                gho_row(TimeDim=2030, Comments="Projection"))
+        mortality = "eurostat_addiction_drug_dependence_mortality"
         documents = {SMOKING: json.dumps(smoking).encode(),
-                     ALCOHOL: json.dumps(gho_document(gho_row(ALCOHOL))).encode(), TAIWAN: HPA_CSV}
+                     ALCOHOL: json.dumps(gho_document(gho_row(ALCOHOL))).encode(), TAIWAN: HPA_CSV,
+                     mortality: json.dumps(eurostat_drug_document()).encode(), GHE: who_ghe_workbook()}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             archive_fixture(root, documents)
@@ -254,8 +367,8 @@ class AddictionPipelineTests(unittest.TestCase):
                       patch("france_dashboard.pipeline.load_safety_nationality_series", return_value=[])):
                     gold = prepare_data(root, root, root / "gold", root / "silver", root / "legacy")
                 get.assert_not_called()
-            self.assertEqual(len(frame), 9)
-            self.assertEqual(len(gold), 9)
+            self.assertEqual(len(frame), 376)
+            self.assertEqual(len(gold), 376)
             self.assertTrue({"value_lower", "value_upper", "measure_type"} <= set(COMMON_COLUMNS))
             for _, row in frame.iterrows():
                 self.assertEqual(row["measure_type"], ADDICTION_INDICATORS[row["indicator_id"]]["measure_type"])
@@ -284,6 +397,18 @@ class AddictionPipelineTests(unittest.TestCase):
             exported = pd.read_csv(root / "gold" / "indicators.csv")
             self.assertEqual(exported["measure_type"].tolist(), gold["measure_type"].tolist())
             self.assertEqual((root / INTERNATIONAL_DOWNLOADS[SMOKING]["filename"]).read_bytes(), documents[SMOKING])
+            mortality_rows = gold[gold["source_id"].eq(mortality)]
+            self.assertEqual(len(mortality_rows), 143)
+            self.assertTrue(mortality_rows["source_release"].str.contains("2026-06-08").all())
+            self.assertIn("definition differs", mortality_rows.iloc[0]["notes"])
+            self.assertEqual(mortality_rows.iloc[0]["geography_id"], "BE")
+            ghe_rows = gold[gold["source_id"].eq(GHE)]
+            self.assertEqual(len(ghe_rows), 224)
+            self.assertEqual(ghe_rows.groupby("indicator_id").size().to_dict(), {
+                "addiction_alcohol_use_disorder_crude_mortality_rate": 112,
+                "addiction_drug_use_disorder_crude_mortality_rate": 112,
+            })
+            self.assertTrue(ghe_rows["source_release"].str.contains("September 2026").all())
 
     def test_alcohol_source_change_breaks_chart_but_timestamp_does_not(self):
         observations = [

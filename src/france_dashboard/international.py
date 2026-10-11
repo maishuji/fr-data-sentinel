@@ -251,6 +251,42 @@ ADDICTION_INDICATORS = {
         "definition": "Taiwan HPA national survey prevalence of current cigarette smoking among adults aged 18 and over, adjusted to the HPA 2000 standard population.",
         "coverage_note": "TW national context only: cigarette-specific, age 18+, HPA 2000 population adjustment; not comparable with WHO smoked tobacco, age 15+, WHO-standard modelled estimates. Effective sample size is survey sample metadata, not a population denominator or smoker count. Official CSV covers 2013–2018.",
     },
+    "addiction_drug_dependence_mortality_rate": {
+        "label": "Mortalité standardisée — dépendance aux drogues et toxicomanie (Europe)",
+        "area": "Addictions", "unit": "registered deaths per 100,000 population, age-standardised",
+        "source_id": "eurostat_addiction_drug_dependence_mortality", "frequency": "annual",
+        "comparability": "limited", "population_group": "total population, both sexes",
+        "reference_type": "age-standardised mortality rate", "measure_type": "mortality",
+        "denominator": "resident population, age-standardised",
+        "definition": "Eurostat standardised registered-death rate for ICD-10 drug dependence and toxicomania (F11–F16, F18–F19), all ages and sexes.",
+        "coverage_note": "Limited to FR, DE, IT, ES, GB, BE, NL, SE, DK, CH and PL, 2011–2023 in the audited snapshot. This is an age-standardised registered-death rate for specified ICD-10 dependence/toxicomania causes, not a measure of all drug-induced deaths, overdose deaths, prevalence or treatment need. National coding/reporting practices can differ; preserve Eurostat flags, including definition-differs flags. No Japan, Taiwan (ROC), South Korea or China observations.",
+        "geographies": ("FR", "DE", "IT", "ES", "GB", "BE", "NL", "SE", "DK", "CH", "PL"),
+        "cohort_label": "11-country European cohort", "cohort_outside_note": "outside Eurostat cohort",
+    },
+    "addiction_alcohol_use_disorder_crude_mortality_rate": {
+        "label": "Mortalité brute attribuée aux troubles liés à l’usage d’alcool (OMS)",
+        "area": "Addictions", "unit": "modelled deaths per 100,000 population",
+        "source_id": "who_ghe_cause_mortality", "frequency": "irregular",
+        "comparability": "limited", "population_group": "all ages, both sexes",
+        "reference_type": "modelled cause-specific crude mortality rate", "measure_type": "mortality",
+        "denominator": "total population",
+        "definition": "WHO Global Health Estimates cause code 860, alcohol use disorders; crude modelled death rate per 100,000 population, persons/all ages.",
+        "coverage_note": "WHO GHE 2023 summary workbook, benchmark years 2000, 2010, 2015 and 2019–2023. The 14 selected countries FR, DE, IT, ES, GB, BE, NL, SE, DK, CH, PL, JP, KR and CN have numeric source cells in the audited release; Taiwan (ROC) has no source column and is not replaced by China. This is modelled cause-specific mortality, not alcohol-use-disorder prevalence, consumption, or a direct alcohol-attributable total. It is a crude rate, not age-standardised; retain the workbook's country code and release. WHO states this 2000–2023 release is not comparable with earlier vintages.",
+        "geographies": ("FR", "DE", "IT", "ES", "GB", "BE", "NL", "SE", "DK", "CH", "PL", "JP", "KR", "CN"),
+        "cohort_label": "14-country WHO GHE cohort", "cohort_outside_note": "outside WHO GHE country cohort",
+    },
+    "addiction_drug_use_disorder_crude_mortality_rate": {
+        "label": "Mortalité brute attribuée aux troubles liés à l’usage de drogues (OMS)",
+        "area": "Addictions", "unit": "modelled deaths per 100,000 population",
+        "source_id": "who_ghe_cause_mortality", "frequency": "irregular",
+        "comparability": "limited", "population_group": "all ages, both sexes",
+        "reference_type": "modelled cause-specific crude mortality rate", "measure_type": "mortality",
+        "denominator": "total population",
+        "definition": "WHO Global Health Estimates cause code 870, drug use disorders; crude modelled death rate per 100,000 population, persons/all ages.",
+        "coverage_note": "WHO GHE 2023 summary workbook, benchmark years 2000, 2010, 2015 and 2019–2023. The 14 selected countries FR, DE, IT, ES, GB, BE, NL, SE, DK, CH, PL, JP, KR and CN have numeric source cells in the audited release; Taiwan (ROC) has no source column and is not replaced by China. This is modelled cause-specific mortality, not drug-use-disorder prevalence or the direct drug-induced-death measure; it is also distinct from Eurostat's ICD-10 drug dependence/toxicomania register. It is a crude rate, not age-standardised; retain the workbook's country code and release. WHO states this 2000–2023 release is not comparable with earlier vintages.",
+        "geographies": ("FR", "DE", "IT", "ES", "GB", "BE", "NL", "SE", "DK", "CH", "PL", "JP", "KR", "CN"),
+        "cohort_label": "14-country WHO GHE cohort", "cohort_outside_note": "outside WHO GHE country cohort",
+    },
 }
 INTERNATIONAL_INDICATORS.update(ADDICTION_INDICATORS)
 INTERNATIONAL_SOURCES.update({
@@ -272,6 +308,18 @@ INTERNATIONAL_SOURCES.update({
         "dataset_url": "https://data.gov.tw/dataset/14462",
         "original_source_url": "https://www.hpa.gov.tw/Pages/ashx/GetFile.ashx?lang=c&type=1&sid=199da8f3eb7640828c59c0dd4196da2f",
         "scope_note": "National survey, adults 18+, HPA 2000 population adjusted; TW context only. Download the verified HTTPS data.gov.tw CSV proxy; retain the original HPA file URL in provenance.",
+    },
+    "eurostat_addiction_drug_dependence_mortality": {
+        "publisher": "Eurostat", "dataset_name": "Causes of death — standardised death rate, hlth_cd_asdr2",
+        "dataset_url": "https://ec.europa.eu/eurostat/databrowser/view/hlth_cd_asdr2/default/table?lang=en",
+        "scope_note": "Annual all-sex age-standardised registered-death rate, ICD-10 TOXICO (F11–F16, F18–F19); not all drug-induced deaths. European selected-country cohort only; retain observation flags and national coding caveats.",
+    },
+    "who_ghe_cause_mortality": {
+        "publisher": "World Health Organization",
+        "dataset_name": "Global Health Estimates 2023 cause-specific crude death rates by country, 2000–2023",
+        "dataset_url": "https://www.who.int/data/gho/data/themes/mortality-and-global-health-estimates/ghe-leading-causes-of-death",
+        "license_url": "https://www.who.int/about/policies/publishing/data-policy/terms-and-conditions",
+        "scope_note": "WHO GHE cause codes 860 (alcohol use disorders) and 870 (drug use disorders), crude deaths per 100,000, persons/all ages, benchmark years. Modelled estimates, not disorder prevalence or a direct drug-induced-death count; release vintage and country source-data codes must be retained.",
     },
 })
 

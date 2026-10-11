@@ -16,7 +16,7 @@ year: its separate HPA indicator is national context, not harmonized coverage.
 To archive just these sources, without downloading every other topic:
 
 ```sh
-uv run --locked python scripts/fetch_data.py --source who_gho_smoking --source who_gho_recorded_alcohol --source taiwan_hpa_smoking
+uv run --locked python scripts/fetch_data.py --source who_gho_smoking --source who_gho_recorded_alcohol --source taiwan_hpa_smoking --source eurostat_addiction_drug_dependence_mortality
 make prepare-data
 make run
 ```
@@ -38,11 +38,15 @@ a guarantee of future availability or continuous annual coverage.
 | `addiction_current_smoking_share` | WHO modelled current smoked-tobacco prevalence, daily and non-daily, ages 15+, both sexes, standardized to the WHO population | International contextual comparison; irregular published points with uncertainty, no interpolation; projection-labelled rows excluded |
 | `addiction_recorded_alcohol_per_adult` | WHO annual **recorded** pure alcohol consumption per resident aged 15+, all beverage types | Annual comparison; may include source imputation; excludes unrecorded consumption |
 | `addiction_taiwan_current_cigarette_smoking_share` | HPA current cigarette smoking, ages 18+, adjusted to the 2000 Taiwan population | Separate **Taiwan (ROC)** national context, explicitly `not_comparable` with WHO; six survey years, 2013–2018 |
+| `addiction_drug_dependence_mortality_rate` | Eurostat age-standardised registered-death rate for ICD-10 drug dependence/toxicomania (F11–F16, F18–F19), total sex/age | Limited selected-European-country cohort, annual 2011–2023 in the audited snapshot; not all drug-induced or overdose deaths |
 
-These are measures of **use**, not diagnoses or dependence prevalence. There is
-no addiction score or inference that national averages describe every person.
-Drug-use prevalence, drug-induced deaths, alcohol-use disorders and problem
-gambling remain deferred until their own source/definition audits pass.
+The smoking and alcohol indicators measure **use**, not diagnoses or
+dependence prevalence. There is no addiction score or inference that national
+averages describe every person. Drug-use prevalence, alcohol/drug-use disorder
+prevalence and problem gambling remain deferred until their own source/definition
+audits pass. The implemented
+Eurostat mortality cause group is a separate registered-cause measure, not a
+substitute for the direct drug-induced-death series that remains unaudited.
 
 ### Why not the original daily-smoking proposal?
 
@@ -270,6 +274,118 @@ refresh failure, first-entry selection state, missing-country rows, common-year
 logic, bounded provenance and CSV metadata. Live smoke checks also exercised
 Dash's HTTP layout/dependency/health endpoints and generated real-data figures
 and exports. A browser visual review was not performed.
+
+## Eurostat: drug dependence/toxicomania cause-of-death rate
+
+**Network audit: 10 October 2026.** The live Eurostat dissemination API returned
+an executable JSON-stat snapshot for `hlth_cd_asdr2`, dataset update timestamp
+`2026-06-08T23:00:00+0200`. The registered source is
+`eurostat_addiction_drug_dependence_mortality`; the public dashboard indicator is
+`addiction_drug_dependence_mortality_rate`.
+
+The exact selected dimensions are annual (`freq=A`), rate (`unit=RT`), total sex
+(`sex=T`), total age (`age=TOTAL`), ICD-10 `TOXICO`, and the 11 geographies
+`BE DK DE ES FR IT NL PL SE CH UK` (Eurostat UK maps to the project's GB country
+key). The executed live query was the Eurostat API endpoint
+[`hlth_cd_asdr2`](https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_cd_asdr2)
+with those filters, `sinceTimePeriod=2011`, and `lang=EN`; the registered URL
+retains repeated `geo` parameters. The source describes registered deaths per
+100,000 inhabitants adjusted to a standard age distribution and ICD-10 causes.
+The response supplies annual values for 2011–2023 across all 11 selected
+countries in this snapshot. Coverage in that response was:
+
+| Countries | Returned time dimension | Notes |
+| --- | --- | --- |
+| FR, DE, IT, ES, GB, BE, NL, SE, DK, CH, PL | 2011–2023 | Country-level codes; one Eurostat `d` definition-differs flag on GB 2011 |
+| JP, TW, KR, CN | No rows in this selected Eurostat cohort | Remain visible as outside cohort, not zero |
+
+France's 2023 sample value was **0.53 per 100,000**. These claims refer to the
+retrieved snapshot and are not a guarantee of future coverage. The parser accepts
+new contiguous annual periods in later snapshots but rejects unexpected cohort
+or dimension changes and preserves observation status flags.
+
+`TOXICO` is explicitly **“Drug dependence, toxicomania (F11-F16, F18-F19)”**.
+This is a cause-specific registered-death rate, not all drug-induced deaths,
+poisonings, overdoses, drug-use prevalence, or diagnosed disorder prevalence.
+The source's “standardised death rate” is retained in the label and unit; do not
+infer a population age range from `age=TOTAL`. Coverage is intentionally limited
+to the listed European countries. Japan, Taiwan (ROC), South Korea and China do
+not have observations in this registered source request and are rendered as
+outside-cohort/missing, never substituted.
+
+The API response had one observed status flag in the selected snapshot: `d` for
+the UK 2011 cell, meaning **definition differs (see metadata)**. It is preserved
+in the observation status and notes. The parser validates the JSON-stat dimension
+order, exact selected dimensions/country cohort, annual periods, flattened
+indexes, finite non-negative values and source flags; absent values stay null and
+zero stays zero. Source update time and extraction time are retained separately.
+The API's dataset label mentions NUTS 2 even though this query's selected
+geographies are national codes; the indicator is treated as national data only
+because the returned `geo` dimension and selected codes are country-level. The
+label oddity is not grounds to interpret this series regionally.
+
+## WHO Global Health Estimates: alcohol- and drug-use-disorder mortality
+
+**Network audit: 10 October 2026.** The WHO GHE 2023 summary workbook
+[`crude-death-rates-2000-2023_bycountry_2026-10-01.xlsx`](https://cdn.who.int/media/docs/default-source/gho-documents/global-health-estimates/crude-death-rates-2000-2023_bycountry_2026-10-01.xlsx?sfvrsn=8ccbc771_1)
+was retrieved successfully (11,423,311 bytes). It contains the `CDR 2000`,
+`2010`, `2015`, and `2019`–`2023` worksheets, with the title “Crude death rate
+per 100 000 population by cause, sex and country or area.” The parser retains
+the source release and each source country/area code.
+
+Two distinct indicators are registered from the workbook:
+
+| Indicator | GHE cause code | Meaning | Rows |
+| --- | ---: | --- | ---: |
+| `addiction_alcohol_use_disorder_crude_mortality_rate` | 860 | Alcohol use disorders; persons/all ages, crude modelled mortality rate | 112 |
+| `addiction_drug_use_disorder_crude_mortality_rate` | 870 | Drug use disorders; persons/all ages, crude modelled mortality rate | 112 |
+
+Both cover the same 14 selected countries: FR, DE, IT, ES, GB, BE, NL, SE, DK,
+CH, PL, JP, KR and CN. Taiwan (ROC) has no source column and remains missing;
+China is never substituted for Taiwan. Every selected cell was numeric in the
+audited release. As sample checks, the 2023 rate per 100,000 for France was
+5.20763479942115 (cause 860) and 2.56854460742702 (cause 870); Japan was
+0.665011931703957 and 0.420554153218618, respectively. These are cause-specific
+mortality estimates, not disorder prevalence, consumption, or an age-standardised
+rate. The drug-use-disorder estimate is not a direct count/rate of all
+drug-induced deaths and is distinct from Eurostat's registered ICD-10
+TOXICO series above.
+
+WHO data terms permit public-health use with attribution to WHO and the underlying
+countries, while restricting modification and transfer to third parties. The
+pipeline preserves source values rather than deriving or modifying them, carries
+the release and country/area code in each observation, and exposes the reuse
+limitations in source metadata. WHO states this 2000–2023 release is not
+comparable with earlier GHE vintages. The workbook is parsed once per refresh
+and must match the audited sheet structure, years, cause rows, country codes and
+complete numeric cohort before publication.
+
+### Measures still deferred after the source audit
+
+- **Cannabis/cocaine prevalence:** EUDA's 2026 bulletin presents separate past-
+year adult (15–64) tables, but the interactive table payload or a complete
+machine-readable observation extract was not retrievable and archived during
+the audit. Country-year coverage for the requested cohort remains unverified.
+UNODC did not yield usable verified rows. Wastewater and student surveys are
+not substitutes for adult past-year prevalence.
+- **Alcohol/drug-use-disorder prevalence:** WHO GHO `RSUD_1` and `RSUD_2`
+returned sex-specific 2004 estimates only, with no uncertainty bounds and
+unverified model/diagnostic metadata; Taiwan coverage is unresolved. The WHO
+GHE mortality indicators above do not measure prevalence. Potential GBD
+prevalence extracts were not verified to the required country × year ×
+definition level.
+- **Direct drug-induced deaths:** the EUDA direct-indicator table was not
+extracted into a verified cohort dataset. Eurostat `TOXICO` above is a different
+cause-coded outcome. Eurostat `X40-X49` accidental poisoning is broader and is
+not substituted for a drug-specific death definition.
+- **Gambling:** no comparable problem-gambling screening-prevalence extract was
+verified. Participation or any-gambling prevalence is not problem-gambling
+prevalence.
+
+No unsupported extension has been added to the indicator catalogue. Reopen a
+gate only after the official observation file is securely retrievable, complete
+country/year coverage is measured, operational definitions and reference
+populations are confirmed, and flags/reuse terms can be retained.
 
 See [the indicator catalogue](indicator-catalog.md) for the broader dashboard
 and [the README](../README.md) for general development commands.

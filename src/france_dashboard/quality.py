@@ -129,9 +129,13 @@ def _validate_addiction_observation(row, indicator):
     for field in ("denominator", "population_group", "reference_type", "source_id", "comparability", "measure_type"):
         if row.get(field) != indicator[field]:
             raise ValueError(f"Addiction observation has an incompatible {field}.")
-    taiwan_context = indicator["source_id"] == "taiwan_hpa_smoking"
-    if (row["geography_id"] == "TW") != taiwan_context:
-        raise ValueError("Addiction observation has an incompatible country/source profile.")
+    if "geographies" in indicator:
+        if row["geography_id"] not in indicator["geographies"]:
+            raise ValueError("Addiction observation has an incompatible country/source profile.")
+    else:
+        taiwan_context = indicator["source_id"] == "taiwan_hpa_smoking"
+        if (row["geography_id"] == "TW") != taiwan_context:
+            raise ValueError("Addiction observation has an incompatible country/source profile.")
     if re.fullmatch(r"20\d{2}", str(row["period"])) is None:
         raise ValueError("Addiction observation must have a reference year since 2000.")
     if re.search(r"project|forecast", str(row.get("status", "")), flags=re.IGNORECASE):

@@ -174,8 +174,16 @@ for _indicator_id, _contract in ADDICTION_INDICATORS.items():
         "source_url": INTERNATIONAL_SOURCES[_contract["source_id"]]["dataset_url"],
         "scope": "supporting" if _contract["comparability"] == "not_comparable" else "included",
         "calculation": "Published source value; no interpolation or source substitution.",
-        "geography": "Taiwan (ROC) national context only" if _contract["source_id"] == "taiwan_hpa_smoking" else "WHO country observations; Taiwan (ROC) unavailable",
-        "time_coverage": "2013–2018 national survey snapshot" if _contract["source_id"] == "taiwan_hpa_smoking" else "Published reference years since 2000; projection-labelled estimates excluded",
+        "geography": (
+            "Taiwan (ROC) national context only" if _contract["source_id"] == "taiwan_hpa_smoking"
+            else _contract.get("cohort_label", "WHO country observations; Taiwan (ROC) unavailable")
+        ),
+        "time_coverage": (
+            "2013–2018 national survey snapshot" if _contract["source_id"] == "taiwan_hpa_smoking"
+            else "2000, 2010, 2015, 2019–2023 in the audited WHO GHE workbook" if _contract["source_id"] == "who_ghe_cause_mortality"
+            else "2011–2023 in the audited Eurostat snapshot" if _contract["source_id"] == "eurostat_addiction_drug_dependence_mortality"
+            else "Published reference years since 2000; projection-labelled estimates excluded"
+        ),
         "limitations": _contract["coverage_note"],
     }
 

@@ -82,6 +82,7 @@ class AvailabilityContractTests(unittest.TestCase):
                 "first_generation": "proxy_only",
                 "second_generation": "proxy_only",
                 "first_generation_unemployment": "proxy_only",
+                "crime_nationality": "public_limited",
                 "state_owned_enterprise_footprint": "public_limited",
             },
             "CN": {
@@ -121,17 +122,52 @@ class AvailabilityContractTests(unittest.TestCase):
             ("JP", "government_expenditure", "PIB"),
             ("JP", "government_compensation", "2024"),
             ("JP", "government_intermediate_consumption", "FISIM"),
-            ("KR", "second_generation", "14"),
+            ("KR", "second_generation", "2,715 millions"),
             ("KR", "first_generation_unemployment", "naturalisation"),
             ("KR", "state_owned_enterprise_footprint", "143 850"),
+            ("KR", "crime_nationality", "36 609"),
+            ("KR", "crime_nationality", "1 405 185"),
+            ("KR", "crime_nationality", "pas sur la population résidente"),
             ("CN", "first_generation", "naissance"),
-            ("CN", "government_expenditure", "2018–2022"),
+            ("CN", "first_generation", "pas été vérifiés indépendamment"),
+            ("CN", "government_expenditure", "37 835,8"),
+            ("CN", "government_expenditure", "120 472,4"),
+            ("CN", "government_expenditure", "121 020,7"),
+            ("CN", "government_expenditure", "31,4 %"),
         )
         for country, dimension, limitation in cases:
             with self.subTest(country=country, dimension=dimension):
                 row = availability_rows([country], dimension).iloc[0]
                 self.assertIn(limitation, row["detail"])
 
+    def test_china_expenditure_uses_same_year_official_gdp_without_promoting_other_finance_rows(self):
+        rows = availability_rows(["CN"]).set_index("dimension_id")
+        expenditure = rows.loc["government_expenditure"]
+        self.assertEqual(expenditure["status"], "public_limited")
+        self.assertIn("https://www.mof.gov.cn/en/data/", expenditure["source_urls"])
+        self.assertIn("https://www.stats.gov.cn/english/PressRelease/202302/", expenditure["source_urls"])
+        self.assertIn("https://www.stats.gov.cn/sj/zxfb/202312/", expenditure["source_urls"])
+        self.assertIn("non publié", expenditure["detail"])
+        self.assertIn("pas été vérifiés indépendamment", expenditure["detail"])
+        for dimension in ("government_compensation", "government_intermediate_consumption"):
+            self.assertEqual(rows.loc[dimension, "status"], "not_reviewed")
+
+    def test_korea_second_generation_remains_proxy_without_birthplace_definition(self):
+        rows = availability_rows(["KR"]).set_index("dimension_id")
+        self.assertEqual(rows.loc["second_generation", "status"], "proxy_only")
+        self.assertIn("lieu de naissance des parents", rows.loc["second_generation", "detail"])
+        for dimension in ("second_generation_unemployment", "second_generation_public_service",
+                          "general_government_employment", "crime_migration_background", "government_expenditure"):
+            self.assertEqual(rows.loc[dimension, "status"], "not_reviewed")
+
+    def test_korea_crime_nationality_is_sourced_but_not_a_population_rate(self):
+        rows = availability_rows(["KR"]).set_index("dimension_id")
+        crime = rows.loc["crime_nationality"]
+        self.assertEqual(crime["status"], "public_limited")
+        self.assertIn("https://www.spo.go.kr/common/files/Download.do", crime["source_urls"])
+        self.assertIn("fiches", crime["detail"])
+        self.assertIn("ni des personnes distinctes", crime["detail"])
+        self.assertEqual(rows.loc["crime_migration_background", "status"], "not_reviewed")
 
     def test_taiwan_does_not_present_inactivity_as_unemployment_or_statutory_headcount_as_share(self):
         rows = availability_rows(["TW"]).set_index("dimension_id")

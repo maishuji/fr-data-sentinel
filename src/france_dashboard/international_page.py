@@ -125,7 +125,7 @@ def international_source_note(data: pd.DataFrame, indicator_id: str, country_cod
         html.P(indicator["definition"], style={"margin": "0 0 6px"}),
         html.P(
             f"Unité : {indicator['unit']}. Dénominateur : {indicator['denominator']}. "
-            f"Fréquence : { {'annual': 'annuelle', 'irregular': 'points irréguliers / enquêtes, sans interpolation', 'assessment_cycle': 'cycle d’évaluation'}.get(indicator['frequency'], indicator['frequency']) }.",
+            f"Fréquence : { ('années de référence sélectionnées, sans interpolation' if indicator.get('reference_type') == 'modelled cause-specific crude mortality rate' else {'annual': 'annuelle', 'irregular': 'points irréguliers / enquêtes, sans interpolation', 'assessment_cycle': 'cycle d’évaluation'}.get(indicator['frequency'], indicator['frequency'])) }.",
             style={"margin": "0 0 6px", "color": colors["muted"]},
         ),
         html.P(indicator["coverage_note"], style={"margin": "0 0 6px", "color": colors["muted"]}),
@@ -159,6 +159,8 @@ def international_source_note(data: pd.DataFrame, indicator_id: str, country_cod
             html.P("La consommation n’est pas la dépendance : ces indicateurs ne mesurent ni les diagnostics de dépendance ni l’ensemble des conséquences sanitaires. Les projections sont exclues."),
             html.P("WHO : tabac fumé actuel, 15+, estimations modélisées standardisées par âge ; ce ne sont pas des observations directes d’enquête. Alcool : litres d’alcool pur enregistrés par adulte de 15+, série annuelle ; l’alcool non enregistré est exclu."),
             html.P("Taiwan (ROC) est indisponible dans ces séries WHO. HPA : cigarettes actuelles, enquête nationale ajustée, 18+ ; contexte séparé non comparable (not_comparable), jamais superposé à la définition WHO 15+."),
+            html.P("Eurostat : taux standardisé de décès enregistrés pour dépendance aux drogues/toxicomanie (ICD-10 F11–F16, F18–F19), cohorte européenne limitée. Ce n’est pas le taux de tous les décès induits par les drogues ni une mesure de prévalence; les drapeaux de définition source sont conservés."),
+            html.P("OMS — estimations GHE : taux brut modélisé de décès attribués aux troubles liés à l’usage d’alcool (cause 860) ou de drogues (cause 870), années de référence discontinues. Ce ne sont ni la prévalence des troubles, ni la consommation, ni le taux standardisé Eurostat, ni le décompte direct des décès induits par les drogues; Taiwan (ROC) est hors du fichier source."),
             html.P(f"Population : {indicator.get('population_group', indicator['denominator'])}. "
                    f"Référence : {indicator.get('reference_type', 'voir les statuts source')}. "
                    f"Mesure : {indicator.get('measure_type', indicator['definition'])}."),
@@ -278,7 +280,9 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
     coverage = {key: international_rows(data, key) for key, _ in indicators}
     header = html.Thead(html.Tr([html.Th("Pays")] + [
         html.Th(f"{indicator['label']} — {indicator['unit']} — "
-                + ("18+ national" if key == TAIWAN_SMOKING_INDICATOR else "WHO 15+"))
+                + ("18+ national" if key == TAIWAN_SMOKING_INDICATOR
+                   else indicator.get("cohort_label", "WHO 15+") if "geographies" in indicator
+                   else "WHO 15+"))
         for key, indicator in indicators
     ]))
     body = []
@@ -291,13 +295,24 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
                 label = "Indisponible — aucune observation utilisable dans le gold courant"
                 if key == TAIWAN_SMOKING_INDICATOR and option["value"] != "TW":
                     label = "Indisponible — hors contexte national Taiwan (ROC), 18+"
+                elif "geographies" in indicator and option["value"] not in indicator["geographies"]:
+                    label = "Indisponible — " + indicator.get("cohort_outside_note", "hors cohorte sélectionnée")
                 elif key != TAIWAN_SMOKING_INDICATOR and option["value"] == "TW":
                     label = "Indisponible — Taiwan (ROC) hors WHO pour ces séries"
             else:
                 first, last = int(country["_year"].min()), int(country["_year"].max())
                 span = str(first) if first == last else f"{first}–{last}"
-                frequency = "annuelle, lacunes possibles" if indicator["frequency"] == "annual" else "points irréguliers / enquête"
-                limitation = "national 18+, non comparable" if key == TAIWAN_SMOKING_INDICATOR else "WHO 15+"
+                frequency = (
+                    "années de référence sélectionnées, non annuelles"
+                    if indicator.get("reference_type") == "modelled cause-specific crude mortality rate"
+                    else "annuelle, lacunes possibles" if indicator["frequency"] == "annual"
+                    else "points irréguliers / enquête"
+                )
+                limitation = (
+                    "national 18+, non comparable" if key == TAIWAN_SMOKING_INDICATOR
+                    else indicator.get("cohort_label", "selected-country cohort") + "; see source definition" if "geographies" in indicator
+                    else "WHO 15+"
+                )
                 label = f"Disponible : {span} · {country['period'].nunique()} périodes · {frequency} · {limitation}"
             cells.append(html.Td(label, style={"padding": "9px", "color": colors["muted"]}))
         body.append(html.Tr(cells, style={"borderTop": f"1px solid {colors['line']}"}))
@@ -326,7 +341,7 @@ def _addiction_interval(row, digits, format_number):
 def _addiction_table(rows, indicator_id, country_codes, period, format_number, colors):
     """Keep every selected country visible, including incompatible/missing profiles."""
     indicator = INTERNATIONAL_INDICATORS[indicator_id]
-    digits = 3 if indicator_id == "addiction_recorded_alcohol_per_adult" else 1
+    digits = 3 if indicator_id == "addiction_recorded_alcohol_per_adult" else 2 if indicator.get("measure_type") == "mortality" else 1
     countries = [option for option in country_options() if country_codes is None or option["value"] in country_codes]
     available = {row["geography_id"]: row for _, row in rows.iterrows()}
     header = html.Thead(html.Tr([html.Th(label, style={"textAlign": "left", "padding": "9px"})

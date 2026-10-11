@@ -11,6 +11,9 @@ from france_dashboard.quality import validate_international_observations
 SMOKING = "addiction_current_smoking_share"
 ALCOHOL = "addiction_recorded_alcohol_per_adult"
 TAIWAN = "addiction_taiwan_current_cigarette_smoking_share"
+MORTALITY = "addiction_drug_dependence_mortality_rate"
+GHE_ALCOHOL = "addiction_alcohol_use_disorder_crude_mortality_rate"
+GHE_DRUG = "addiction_drug_use_disorder_crude_mortality_rate"
 
 
 def observation(indicator_id=SMOKING, country="FR", **overrides):
@@ -36,7 +39,9 @@ class AddictionQualityTests(unittest.TestCase):
 
     def test_valid_profiles_and_missing_values(self):
         for row in (observation(), observation(ALCOHOL, "JP", value=5.981913),
-                    observation(TAIWAN, "TW"), observation(value=0), observation(value=None)):
+                    observation(TAIWAN, "TW"), observation(MORTALITY, "FR"),
+                    observation(GHE_ALCOHOL, "JP"), observation(GHE_DRUG, "CN"),
+                    observation(value=0), observation(value=None)):
             with self.subTest(row=row):
                 validate_international_observations(pd.DataFrame([row]))
 
@@ -68,7 +73,9 @@ class AddictionQualityTests(unittest.TestCase):
                 validate_international_observations(pd.DataFrame([observation(**{field: value})]))
 
     def test_rejects_hpa_outside_tw_and_who_substitution_for_tw(self):
-        for row in (observation(TAIWAN, "FR"), observation(SMOKING, "TW"), observation(ALCOHOL, "TW")):
+        for row in (observation(TAIWAN, "FR"), observation(SMOKING, "TW"), observation(ALCOHOL, "TW"),
+                    observation(MORTALITY, "JP"), observation(MORTALITY, "TW"),
+                    observation(GHE_ALCOHOL, "TW"), observation(GHE_DRUG, "TW")):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 validate_international_observations(pd.DataFrame([row]))
 

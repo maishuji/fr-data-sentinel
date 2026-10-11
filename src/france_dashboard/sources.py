@@ -1,9 +1,10 @@
 """Authoritative source registry and Eurostat API query definitions."""
 
+from typing import Any
 from urllib.parse import urlencode
 
 
-INTERNATIONAL_DOWNLOADS = {
+INTERNATIONAL_DOWNLOADS: dict[str, dict[str, Any]] = {
     "imf_weo": {
         "url": "https://data.imf.org/-/media/iData/External-Storage/Documents/2F78EE59F79143A7921E5E203D3AAA80/en/WEOApr2026all.xlsx",
         "dataset_url": "https://data.imf.org/Datasets/WEO",
@@ -87,6 +88,41 @@ INTERNATIONAL_DOWNLOADS["taiwan_hpa_smoking"] = {
     "license": "Open Government Data License 1.0", "license_url": "https://data.gov.tw/license",
     "filename": "taiwan_hpa_smoking.csv", "release": "national survey 2013–2018; extraction timestamp, publication date not provided",
     "addiction_parser": "taiwan_hpa_smoking",
+}
+EUROSTAT_ADDICTION_GEOGRAPHIES = {
+    "BE": "BE", "DK": "DK", "DE": "DE", "ES": "ES", "FR": "FR", "IT": "IT",
+    "NL": "NL", "PL": "PL", "SE": "SE", "CH": "CH", "UK": "GB",
+}
+_EUROSTAT_ADDICTION_PARAMS = [
+    ("freq", "A"), ("unit", "RT"), ("sex", "T"), ("age", "TOTAL"), ("icd10", "TOXICO"),
+    *(("geo", country) for country in EUROSTAT_ADDICTION_GEOGRAPHIES),
+    ("sinceTimePeriod", "2011"), ("lang", "EN"),
+]
+INTERNATIONAL_DOWNLOADS["eurostat_addiction_drug_dependence_mortality"] = {
+    "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/hlth_cd_asdr2?" + urlencode(_EUROSTAT_ADDICTION_PARAMS),
+    "dataset_url": "https://ec.europa.eu/eurostat/databrowser/view/hlth_cd_asdr2/default/table?lang=en",
+    "publisher": "Eurostat", "license": "Eurostat reuse policy",
+    "filename": "hlth_cd_asdr2_drug_dependence.json", "release": "live Eurostat snapshot; update timestamp retained",
+    "addiction_parser": "eurostat_drug_mortality", "geographies": EUROSTAT_ADDICTION_GEOGRAPHIES,
+}
+WHO_GHE_MORTALITY_COUNTRIES = {
+    "FRA": "FR", "DEU": "DE", "ITA": "IT", "ESP": "ES", "GBR": "GB",
+    "BEL": "BE", "NLD": "NL", "SWE": "SE", "DNK": "DK", "CHE": "CH",
+    "POL": "PL", "JPN": "JP", "KOR": "KR", "CHN": "CN",
+}
+WHO_GHE_MORTALITY_URL = (
+    "https://cdn.who.int/media/docs/default-source/gho-documents/global-health-estimates/"
+    "crude-death-rates-2000-2023_bycountry_2026-10-01.xlsx?sfvrsn=8ccbc771_1"
+)
+INTERNATIONAL_DOWNLOADS["who_ghe_cause_mortality"] = {
+    "url": WHO_GHE_MORTALITY_URL,
+    "dataset_url": "https://www.who.int/data/gho/data/themes/mortality-and-global-health-estimates/ghe-leading-causes-of-death",
+    "publisher": "World Health Organization",
+    "license": "WHO data terms: public-health use, attribution; restrictions on reuse and modification",
+    "license_url": WHO_GHO_TERMS,
+    "filename": "who_ghe_crude_death_rates_2000_2023.xlsx",
+    "release": "Global Health Estimates 2023 summary tables; September 2026 workbook",
+    "addiction_parser": "who_ghe_mortality",
 }
 
 

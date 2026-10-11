@@ -134,6 +134,9 @@ All displayed/exported TW country names, including `source_entity`, are exactly
 | `addiction_current_smoking_share` | Both sexes, ages 15+, % | WHO-standard age-adjusted modelled current smoked-tobacco prevalence, daily and non-daily; irregular estimates with source uncertainty bounds; projections excluded |
 | `addiction_recorded_alcohol_per_adult` | Ages 15+, litres of pure alcohol per person per year | WHO recorded consumption, all beverage types; may include imputation; not unrecorded or total estimated consumption |
 | `addiction_taiwan_current_cigarette_smoking_share` | Ages 18+, % | Taiwan (ROC) HPA national cigarette-smoking context, adjusted to the 2000 Taiwan population; 2013–2018; `supporting` and `not_comparable` with WHO |
+| `addiction_drug_dependence_mortality_rate` | All ages and sexes; age-standardised registered deaths per 100,000 | Eurostat ICD-10 drug dependence/toxicomania (F11–F16, F18–F19); FR, DE, IT, ES, GB, BE, NL, SE, DK, CH and PL; 2011–2023 snapshot; limited European cohort; not all drug-induced deaths |
+| `addiction_alcohol_use_disorder_crude_mortality_rate` | All ages and sexes; modelled crude deaths per 100,000 | WHO GHE 2023 cause 860; 14 countries including JP/KR/CN, Taiwan (ROC) unavailable; benchmark years 2000, 2010, 2015, 2019–2023; not disorder prevalence or age-standardised mortality |
+| `addiction_drug_use_disorder_crude_mortality_rate` | All ages and sexes; modelled crude deaths per 100,000 | WHO GHE 2023 cause 870; same 14-country cohort and benchmark years; distinct from Eurostat TOXICO and not a direct all-drug-induced-death rate |
 
 The WHO extracts cover FR, DE, IT, ES, GB, BE, NL, SE, DK, CH, PL, JP, KR and CN.
 TW remains selectable with explicit missing WHO values, never replaced by CN or
@@ -141,20 +144,32 @@ an incompatible national survey. First-entry country defaults prioritize
 France, Japan, South Korea and Taiwan (ROC); subsequent user choices are kept.
 All 15 registered countries have an explicit indicator-coverage matrix.
 
-These measures describe use, not dependence or an addiction score. Daily-only
-smoking, all-tobacco use, disorder prevalence, drug-use prevalence, mortality
-and gambling are not interchangeable definitions or included extensions.
+Smoking and alcohol consumption describe use, not dependence or an addiction
+score. WHO GHE cause-specific mortality is modelled crude mortality, not
+alcohol-/drug-use-disorder prevalence. The separate Eurostat mortality series
+concerns deaths registered under a specific dependence/toxicomania cause group;
+it is not a proxy for overdose or all drug-induced deaths. These mortality
+measures are not interchangeable; Eurostat flags and WHO country/area codes and
+release vintage are retained. Drug-use prevalence, disorder prevalence and
+problem-gambling prevalence remain deferred; they are not inferred from
+consumption or mortality.
 
 The table uses the latest non-null year common to every selected country within
 the year range. With no shared year, an explicit period can show partial data
 and missing-country rows; latest observations are never substituted. WHO
 smoking uses unconnected points and uncertainty bars. Annual alcohol and HPA
 curves split at gaps and source-identity changes. The national HPA indicator is
-isolated, not overlaid with WHO smoking.
+isolated, not overlaid with WHO smoking. The Eurostat indicator is a separate
+11-country European cohort; Japan, Taiwan (ROC), South Korea and China remain
+explicitly unavailable for that measure. The two WHO GHE mortality indicators
+cover 14 countries including Japan and South Korea, but not Taiwan (ROC). They
+are benchmark-year series and are not represented as annual or age-standardised
+comparisons. No measure is expanded to a full 15-country cohort by substituting
+another country's data.
 
 Schema `common-observation-v2` adds `value_lower`, `value_upper` and
 `measure_type` without removing existing columns. The generated catalogue
 includes the addiction contracts, and CSV exports preserve definitions, source
 notes, API update/extraction timestamps and uncertainty. API `Date` is not a
 verified publication date. See the [addiction source audit](addiction-sources.md)
-for snapshot coverage, sample checks, source access and reuse restrictions.
+for snapshot coverage, sample checks, source access and reuse restrictions, including deferred drug-use, disorder and gambling indicators.

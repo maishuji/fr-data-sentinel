@@ -19,6 +19,9 @@ from france_dashboard.international_view import (
 SMOKING = "addiction_current_smoking_share"
 ALCOHOL = "addiction_recorded_alcohol_per_adult"
 TAIWAN = "addiction_taiwan_current_cigarette_smoking_share"
+MORTALITY = "addiction_drug_dependence_mortality_rate"
+GHE_ALCOHOL = "addiction_alcohol_use_disorder_crude_mortality_rate"
+GHE_DRUG = "addiction_drug_use_disorder_crude_mortality_rate"
 
 
 
@@ -28,7 +31,8 @@ def snapshot():
     for indicator, code, years in (
         (SMOKING, "FR", [2015, 2020, 2022]), (SMOKING, "DE", [2015, 2020]),
         (ALCOHOL, "FR", [2020, 2021, 2023, 2024]), (ALCOHOL, "DE", [2020, 2021]),
-        (TAIWAN, "TW", [2020, 2022]),
+        (TAIWAN, "TW", [2020, 2022]), (MORTALITY, "FR", [2022, 2023]),
+        (GHE_ALCOHOL, "FR", [2019, 2023]), (GHE_DRUG, "FR", [2019, 2023]),
     ):
         contract = ADDICTION_INDICATORS[indicator]
         for year in years:
@@ -36,7 +40,7 @@ def snapshot():
                 "indicator_id": indicator, "geography_id": code,
                 "geography_name": COUNTRIES[code]["display_name"], "source_entity": code,
                 "comparison_group": "international", "period": str(year),
-                "value": 9.876 if indicator == ALCOHOL else 21.3,
+                "value": 9.876 if indicator == ALCOHOL else 0.53 if indicator == MORTALITY else 5.2 if indicator == GHE_ALCOHOL else 2.6 if indicator == GHE_DRUG else 21.3,
                 "value_lower": 19.1 if indicator == SMOKING else None,
                 "value_upper": 23.8 if indicator == SMOKING else None,
                 "source_id": contract["source_id"], "unit": contract["unit"],
@@ -175,11 +179,11 @@ class AddictionUITests(unittest.TestCase):
         layout = str(page.international_layout(snapshot(), dashboard._panel, {}, dashboard.COLORS))  # pylint: disable=protected-access
         self.assertIn("Addictions — usages et conséquences", layout)
         options, default = page.section_indicator_options("addiction")
-        self.assertEqual({option["value"] for option in options}, {SMOKING, ALCOHOL, TAIWAN})
+        self.assertEqual({option["value"] for option in options}, {SMOKING, ALCOHOL, TAIWAN, MORTALITY, GHE_ALCOHOL, GHE_DRUG})
         self.assertEqual(default, SMOKING)
         for section in ("existing", "demography"):
             options, _ = page.section_indicator_options(section)
-            self.assertFalse({SMOKING, ALCOHOL, TAIWAN} & {option["value"] for option in options})
+            self.assertFalse({SMOKING, ALCOHOL, TAIWAN, MORTALITY, GHE_ALCOHOL, GHE_DRUG} & {option["value"] for option in options})
 
     def test_all_fifteen_options_and_defaults_do_not_require_gdp(self):
         with patch.object(dashboard, "DATA", pd.DataFrame()):
@@ -322,7 +326,7 @@ class AddictionUITests(unittest.TestCase):
         table = matrix.children[-1]
         country_rows = table.children[1].children
         self.assertEqual(len(country_rows), 15)
-        self.assertTrue(all(len(row.children) == 4 for row in country_rows))
+        self.assertTrue(all(len(row.children) == 7 for row in country_rows))
         by_country = {row.children[0].children: row for row in country_rows}
         japan_cells = str(by_country["Japan"])
         self.assertNotIn("Disponible :", japan_cells)
@@ -339,6 +343,7 @@ class AddictionUITests(unittest.TestCase):
         self.assertNotIn("2015", empty)
         self.assertIn("Indisponible", empty)
 
+
     def test_notes_explain_population_frequency_modelled_values_and_dependence(self):
         text = str(page.international_source_note(snapshot(), SMOKING, ["FR", "TW"], dashboard.COLORS))
         for label in ("15+", "18+", "irréguli", "modélis", "dépendance", "projections", "WHO", "Source comment"):
@@ -350,6 +355,16 @@ class AddictionUITests(unittest.TestCase):
         self.assertIn("non comparable", national.lower())
         self.assertIn(INTERNATIONAL_SOURCES[ADDICTION_INDICATORS[TAIWAN]["source_id"]]["dataset_url"], national)
         self.assertIn("Fréquence : annuelle", national)
+        mortality_table = str(page.addiction_availability_matrix(snapshot(), dashboard.COLORS))
+        self.assertIn("11-country European cohort", mortality_table)
+        self.assertIn("Indisponible — outside Eurostat cohort", mortality_table)
+        mortality = str(page.international_source_note(snapshot(), MORTALITY, ["FR", "JP"], dashboard.COLORS))
+        for term in ("not a measure of all drug-induced deaths", "F11–F16", "Eurostat"):
+            self.assertIn(term, mortality)
+        ghe_note = str(page.international_source_note(snapshot(), GHE_DRUG, ["FR", "TW"], dashboard.COLORS))
+        for term in ("cause 870", "crude", "not drug-use-disorder prevalence", "Taiwan (ROC)"):
+            self.assertIn(term, ghe_note)
+        self.assertIn("14-country WHO GHE cohort", str(page.addiction_availability_matrix(snapshot(), dashboard.COLORS)))
 
     def test_empty_gold_with_year_range_and_empty_selection_is_safe(self):
         with patch.object(dashboard, "DATA", pd.DataFrame()):

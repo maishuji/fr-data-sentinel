@@ -206,6 +206,8 @@ def fetch_all(
                 if spec["addiction_parser"] == "who_gho":
                     addiction_metadata.update({"api_updated_at": api_updates, "filters": spec["filters"],
                                               "api_date_semantics": "update timestamp, not a publication date"})
+                elif spec["addiction_parser"] == "eurostat_drug_mortality":
+                    addiction_metadata["dataset_updated_at"] = api_updates[0]
                 if "original_source_url" in spec:
                     addiction_metadata["original_source_url"] = spec["original_source_url"]
             if "wdi_country" in spec:

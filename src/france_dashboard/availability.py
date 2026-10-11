@@ -399,12 +399,22 @@ AVAILABILITY_SOURCES = {
     "kr_migration_background": {
         "label": "MODS — Population with a Migration Background in 2024",
         "url": "https://mods.go.kr/board.es?mid=a20101000000&bid=11739&act=view&list_no=443044",
-        "note": "Catégorie nationale de deuxième génération ; critères parentaux et dénominateur distincts du catalogue.",
+        "note": "Le communiqué 2024 compte 2,715 millions de personnes issues de l’immigration et 14,0 % dans la catégorie second generation ; il n’explicite pas le lieu de naissance des parents.",
     },
     "kr_immigrant_labour": {
         "label": "MODS — 2025 Survey on Immigrants’ Living Conditions and Labour Force",
         "url": "https://mods.go.kr/board.es?mid=a20105030000&bid=11733&act=view&list_no=443413",
         "note": "Résidents étrangers et naturalisés récents, pas l’ensemble des personnes nées à l’étranger.",
+    },
+    "kr_crime_nationality": {
+        "label": "Parquet coréen — 2025 Statistical Analysis on Crime, tableau 3-1-6-A (PDF)",
+        "url": "https://www.spo.go.kr/common/files/Download.do?cfIdx=CF00000448&cfGroup=COMMON&cfRename=2bde417e-a8d4-4652-92cc-8fdb5bf17643.zip",
+        "note": "Tableau p. 521 : fiches de suspects de 2024 selon la nationalité ; ni condamnations ni personnes distinctes dédupliquées.",
+    },
+    "kr_crime_methodology": {
+        "label": "Parquet coréen — 2025 Statistical Analysis on Crime, notes méthodologiques (PDF)",
+        "url": "https://www.spo.go.kr/common/files/Download.do?cfIdx=CF00000443&cfGroup=COMMON&cfRename=62cdae0a-7a0d-42e1-9a8c-9ea79bbd236b.zip",
+        "note": "Fiches de suspects saisies et validées en 2024, personnes physiques ; le millésime ne désigne pas nécessairement l’année des faits.",
     },
     "kr_alio_employees": {
         "label": "ALIO — effectifs des organismes publics",
@@ -419,7 +429,17 @@ AVAILABILITY_SOURCES = {
     "cn_general_government": {
         "label": "Ministère chinois des Finances — General Government Operations",
         "url": "https://www.mof.gov.cn/en/data/202309/t20230915_3907533.htm",
-        "note": "Dépenses publiques consolidées 2018–2022, sans ratio au PIB ni détail salaires ou consommation intermédiaire.",
+        "note": "Ligne Expenditure 2022 : 37 835,8 milliards CNY, quatre budgets consolidés ; pas de ratio au PIB ni de ventilation salaires/consommation intermédiaire.",
+    },
+    "cn_gdp_2022": {
+        "label": "NBS — communiqué économique 2022, PIB nominal et notes 1–2",
+        "url": "https://www.stats.gov.cn/english/PressRelease/202302/t20230227_1918979.html",
+        "note": "PIB 2022 préliminaire de 121 020,7 milliards CNY, à prix courants ; hors Hong Kong, Macao et Taiwan.",
+    },
+    "cn_gdp_2022_final": {
+        "label": "NBS — vérification finale du PIB nominal 2022, tableau annexe 1",
+        "url": "https://www.stats.gov.cn/sj/zxfb/202312/t20231229_1946058.html",
+        "note": "PIB 2022 à prix courants : 1 204 724 centaines de millions CNY, soit 120 472,4 milliards CNY ; hors Hong Kong, Macao et Taiwan (annexe 2, section 1.2.2).",
     },
     "cn_census_foreign_nationals": {
         "label": "NBS — 7e recensement, communiqué n° 8",
@@ -609,12 +629,16 @@ ASIAN_PROFILE_FINDINGS = {
             "kr_immigrant_labour",
         ),
         "second_generation": _entry(
-            "proxy_only", "La catégorie nationale second generation représente 14,0 % de la population issue de l’immigration en 2024, non de la population totale ; le critère de naissance des parents n’a pas été validé.",
+            "proxy_only", "Le communiqué MODS 2024 classe 14,0 % des 2,715 millions de personnes issues de l’immigration comme « second generation » (pas 14,0 % de la population totale) ; le PDF ne précise pas le lieu de naissance des parents ni celui des enfants.",
             "kr_migration_background",
         ),
         "first_generation_unemployment": _entry(
             "proxy_only", "L’enquête 2025 donne 6,4 % de chômage pour les résidents étrangers et 4,7 % pour les naturalisés récents : la naturalisation récente ne définit pas les personnes nées à l’étranger.",
             "kr_immigrant_labour",
+        ),
+        "crime_nationality": _entry(
+            "public_limited", "Le parquet publie pour 2024 (2025 Statistical Analysis on Crime, tableau 3-1-6-A, p. 521) 36 609 fiches de suspects étrangers sur 1 405 185 fiches de suspects, ventilées par nationalité ; ce ne sont ni des condamnations ni des personnes distinctes dédupliquées. La part de 2,6 % porte sur les fiches, pas sur la population résidente ; année de validation, pas nécessairement année des faits. Aucune ventilation par origine ou génération.",
+            "kr_crime_nationality", "kr_crime_methodology",
         ),
         "state_owned_enterprise_footprint": _entry(
             "public_limited", "ALIO compte 143 850 personnes en poste dans les organismes classés entreprises publiques fin juin 2026 ; sa désignation annuelle ne couvre pas toutes les administrations ni toutes les sociétés contrôlées.",
@@ -623,12 +647,12 @@ ASIAN_PROFILE_FINDINGS = {
     },
     "CN": {
         "first_generation": _entry(
-            "proxy_only", "Le 7e recensement compte les ressortissants étrangers et les résidents de Hong Kong, Macao et Taiwan sur le continent ; leur nationalité/origine n’établit pas le lieu de naissance.",
+            "proxy_only", "Le 7e recensement publié par le NBS compte les ressortissants étrangers et les résidents de Hong Kong, Macao et Taiwan sur le continent ; leur nationalité/origine n’établit pas le lieu de naissance. Les chiffres officiels n’ont pas été vérifiés indépendamment dans cet audit.",
             "cn_census_foreign_nationals",
         ),
         "government_expenditure": _entry(
-            "public_limited", "Le ministère des Finances publie les dépenses consolidées des administrations de 2018–2022, pas leur ratio au PIB. Un PIB de même année et périmètre territorial reste à apparier.",
-            "cn_general_government",
+            "public_limited", "En 2022, la ligne Expenditure des quatre budgets consolidés du ministère des Finances est de 37 835,8 milliards CNY ; le PIB nominal NBS vérifié en décembre 2023 est de 120 472,4 milliards CNY (hors Hong Kong, Macao et Taiwan), contre 121 020,7 milliards préliminaires. Leur quotient indicatif est de 31,4 %, non publié comme ratio officiel ; ces chiffres produits par l’État chinois n’ont pas été vérifiés indépendamment ici. Le périmètre territorial du tableau de dépenses n’est pas précisé ; vérifier éventuelles révisions ultérieures, périmètres comptables et sources externes avant comparaison.",
+            "cn_general_government", "cn_gdp_2022_final", "cn_gdp_2022",
         ),
     },
 }

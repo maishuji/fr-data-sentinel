@@ -40,8 +40,8 @@ def international_layout(data: pd.DataFrame, panel, button_style: dict, colors: 
     years = pd.to_numeric(data.get("period", pd.Series(dtype=str)), errors="coerce").dropna()
     first_year = min(2000, int(years.min())) if not years.empty else 2000
     last_year = max(2025, int(years.max())) if not years.empty else 2025
-    region_options = [{"label": "Tous les pays disponibles", "value": "all"}]
-    region_options.extend({"label": group, "value": group} for group in COUNTRY_GROUPS)
+    region_options = [{"label": "Tous les pays disponibles", "value": "all", "title": "Tous les pays disponibles"}]
+    region_options.extend({"label": group, "value": group, "title": group} for group in COUNTRY_GROUPS)
     return html.Div(
         [
             panel(
@@ -57,7 +57,7 @@ def international_layout(data: pd.DataFrame, panel, button_style: dict, colors: 
                             html.Div(
                                 [
                                     html.Label("Section"),
-                                    dcc.Dropdown(id="international-section", options=[{"label": "Économie, travail et éducation", "value": "existing"}, {"label": "Démographie — taux et volumes", "value": "demography"}, {"label": "Addictions — usages et conséquences", "value": "addiction"}], value="existing", clearable=False),
+                                    dcc.Dropdown(id="international-section", options=[{"label": "Économie, travail et éducation", "value": "existing", "title": "Économie, travail et éducation"}, {"label": "Démographie — taux et volumes", "value": "demography", "title": "Démographie — taux et volumes"}, {"label": "Addictions — usages et conséquences", "value": "addiction", "title": "Addictions — usages et conséquences"}], value="existing", clearable=False),
                                     html.Label("Famille géographique"),
                                     dcc.Dropdown(id="international-region", options=region_options, value="all", clearable=False),
                                 ]
@@ -80,7 +80,7 @@ def international_layout(data: pd.DataFrame, panel, button_style: dict, colors: 
                                     dcc.Dropdown(
                                         id="international-indicator",
                                         options=[
-                                            {"label": INTERNATIONAL_INDICATORS[indicator_id]["label"], "value": indicator_id}
+                                            {"label": INTERNATIONAL_INDICATORS[indicator_id]["label"], "value": indicator_id, "title": INTERNATIONAL_INDICATORS[indicator_id]["label"]}
                                             for indicator_id in indicator_ids
                                         ],
                                         value=default_indicator,
@@ -266,7 +266,7 @@ def international_table(data: pd.DataFrame, indicator_id: str, country_codes: li
 def section_indicator_options(section):
     """Route each family separately, independently of snapshot availability."""
     area = {"demography": "Demography", "addiction": "Addictions"}.get(section)
-    options = [{"label": indicator["label"] + " — " + indicator["unit"], "value": key}
+    options = [{"label": indicator["label"], "value": key, "title": indicator["label"]}
                for key, indicator in INTERNATIONAL_INDICATORS.items()
                if (indicator["area"] == area if area else indicator["area"] not in {"Demography", "Addictions"})]
     default = {"demography": "international_birth_rate", "addiction": "addiction_current_smoking_share"}.get(section)

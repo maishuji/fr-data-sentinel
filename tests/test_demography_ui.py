@@ -40,10 +40,11 @@ class DemographyUITests(unittest.TestCase):
         options, indicator = section_indicator_options("demography")
         self.assertEqual(indicator, RATE)
         self.assertEqual(len(options), 6)
+        self.assertTrue(all(option["title"] == option["label"] for option in options))
         with patch.object(dashboard, "DATA", pd.DataFrame()):
             countries, selected = dashboard.update_international_country_options("all", "demography")
         self.assertEqual(set(selected), set(DEMOGRAPHY_COUNTRIES))
-        self.assertIn({"label": "Taiwan (ROC)", "value": "TW"}, countries)
+        self.assertIn({"label": "Taiwan (ROC)", "value": "TW", "title": "Taiwan (ROC)"}, countries)
 
     def test_latest_common_year_depends_on_selected_countries_and_range(self):
         data = snapshot()

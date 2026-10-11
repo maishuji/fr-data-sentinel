@@ -1,0 +1,15 @@
+/* Reserve the menu scrollbar width before applying visual truncation. */
+.Select-menu {
+    overflow-x: hidden;
+}
+
+.Select-menu .Select-option,
+.Select-menu .VirtualizedSelectOption {
+    box-sizing: border-box;
+    display: block;
+    width: calc(100% - 16px);
+    overflow: hidden;
+    padding-right: 8px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

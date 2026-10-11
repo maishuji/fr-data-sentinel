@@ -355,7 +355,7 @@ def _overview_page():
 
 def _economy_page():
     options = [
-        {"label": INDICATORS[indicator_id]["label"], "value": indicator_id}
+        {"label": INDICATORS[indicator_id]["label"], "value": indicator_id, "title": INDICATORS[indicator_id]["label"]}
         for indicator_id in ("real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp")
     ]
     return html.Div(
@@ -378,7 +378,7 @@ def _economy_page():
 
 def _migration_page():
     options = [
-        {"label": INDICATORS[indicator_id]["label"], "value": indicator_id}
+        {"label": INDICATORS[indicator_id]["label"], "value": indicator_id, "title": INDICATORS[indicator_id]["label"]}
         for indicator_id in (
             "immigrant_population_share", "foreign_population_share",
             "immigrant_population_count", "foreign_population_count",
@@ -414,10 +414,10 @@ def _crime_page():
     nationality_categories = sorted(nationality_crime["category"].dropna().unique()) if not nationality_crime.empty else ["Homicides"]
     nationality_subjects = sorted(nationality_crime["population_group"].dropna().unique()) if not nationality_crime.empty else ["Mis en cause"]
     default_nationality_subject = "Mis en cause" if "Mis en cause" in nationality_subjects else nationality_subjects[0]
-    geography_options = [{"label": "France (somme des régions)", "value": "FR"}]
+    geography_options = [{"label": "France (somme des régions)", "value": "FR", "title": "France (somme des régions)"}]
     available_geographies = set(crime["geography_id"].astype(str)) if not crime.empty else set()
     geography_options += [
-        {"label": name, "value": code}
+        {"label": name, "value": code, "title": name}
         for code, name in sorted(REGIONS.items(), key=lambda item: item[1])
         if code in available_geographies
     ]
@@ -434,7 +434,7 @@ def _crime_page():
                     ),
                     html.Div(
                         [
-                            html.Div([html.Label("Indicateur"), dcc.Dropdown(id="crime-category", options=categories, value="Homicides", clearable=False)]),
+                            html.Div([html.Label("Indicateur"), dcc.Dropdown(id="crime-category", options=[{"label": category, "value": category, "title": category} for category in categories], value="Homicides", clearable=False)]),
                             html.Div([html.Label("Territoire"), dcc.Dropdown(id="crime-geography", options=geography_options, value="FR", clearable=False)]),
                             html.Div([html.Label("Mesure"), dcc.RadioItems(id="crime-metric", options=[{"label": "Taux", "value": "rate"}, {"label": "Nombre", "value": "count"}], value="rate", inline=True)]),
                         ],
@@ -454,8 +454,8 @@ def _crime_page():
                     ),
                     html.Div(
                         [
-                            html.Div([html.Label("Population"), dcc.Dropdown(id="crime-nationality-subject", options=[{"label": value, "value": value} for value in nationality_subjects], value=default_nationality_subject, clearable=False)]),
-                            html.Div([html.Label("Indicateur"), dcc.Dropdown(id="crime-nationality-category", options=[{"label": value, "value": value} for value in nationality_categories], value=nationality_categories[0], clearable=False)]),
+                            html.Div([html.Label("Population"), dcc.Dropdown(id="crime-nationality-subject", options=[{"label": value, "value": value, "title": value} for value in nationality_subjects], value=default_nationality_subject, clearable=False)]),
+                            html.Div([html.Label("Indicateur"), dcc.Dropdown(id="crime-nationality-category", options=[{"label": value, "value": value, "title": value} for value in nationality_categories], value=nationality_categories[0], clearable=False)]),
                         ],
                         style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(240px, 1fr))", "gap": "14px"},
                     ),
@@ -480,7 +480,7 @@ def _availability_page():
 
 
 def _comparison_page():
-    geography_options = [{"label": "France (somme des régions)", "value": "FR"}]
+    geography_options = [{"label": "France (somme des régions)", "value": "FR", "title": "France (somme des régions)"}]
     if not DATA.empty:
         available_geographies = set(DATA.loc[DATA["indicator_id"].eq("recorded_safety"), "geography_id"].astype(str))
         geography_options += [
@@ -509,7 +509,7 @@ def _comparison_page():
                                     dcc.Dropdown(
                                         id="comparison-migration",
                                         options=[
-                                            {"label": INDICATORS[key]["label"], "value": key}
+                                            {"label": INDICATORS[key]["label"], "value": key, "title": INDICATORS[key]["label"]}
                                             for key in ("first_residence_titles", "valid_residence_titles", "immigrant_population_share", "foreign_population_share")
                                         ],
                                         value="first_residence_titles",
@@ -523,7 +523,7 @@ def _comparison_page():
                                     dcc.Dropdown(
                                         id="comparison-outcome",
                                         options=[
-                                            {"label": INDICATORS[key]["label"], "value": key}
+                                            {"label": INDICATORS[key]["label"], "value": key, "title": INDICATORS[key]["label"]}
                                             for key in ("real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp", "recorded_safety")
                                         ],
                                         value="recorded_safety",
@@ -532,7 +532,7 @@ def _comparison_page():
                                 ]
                             ),
                             html.Div(
-                                [html.Label("Catégorie de sécurité"), dcc.Dropdown(id="comparison-category", options=categories, value="Homicides", clearable=False)],
+                                [html.Label("Catégorie de sécurité"), dcc.Dropdown(id="comparison-category", options=[{"label": category, "value": category, "title": category} for category in categories], value="Homicides", clearable=False)],
                                 id="comparison-category-control",
                             ),
                             html.Div(

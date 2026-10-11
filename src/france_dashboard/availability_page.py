@@ -25,9 +25,9 @@ from .availability import (
 def availability_layout(panel, button_style: dict, colors: dict):
     """Build the static layout for the availability tab."""
     region_options = [
-        {"label": "Tous les pays du catalogue", "value": "all"},
-        {"label": "Europe — pays examinés", "value": "Europe"},
-        {"label": "Asie — revue partielle", "value": "Asia"},
+        {"label": "Tous les pays du catalogue", "value": "all", "title": "Tous les pays du catalogue"},
+        {"label": "Europe — pays examinés", "value": "Europe", "title": "Europe — pays examinés"},
+        {"label": "Asie — revue partielle", "value": "Asia", "title": "Asie — revue partielle"},
     ]
     return html.Div(
         [

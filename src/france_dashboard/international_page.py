@@ -124,7 +124,7 @@ def international_source_note(data: pd.DataFrame, indicator_id: str, country_cod
     details = [
         html.P(indicator["definition"], style={"margin": "0 0 6px"}),
         html.P(
-            f"Unité : {indicator['unit']}. Dénominateur : {indicator['denominator']}. "
+            f"Unité : {indicator.get('display_unit', indicator['unit'])}. Dénominateur : {indicator['denominator']}. "
             f"Fréquence : { ('années de référence sélectionnées, sans interpolation' if indicator.get('reference_type') == 'modelled cause-specific crude mortality rate' else {'annual': 'annuelle', 'irregular': 'points irréguliers / enquêtes, sans interpolation', 'assessment_cycle': 'cycle d’évaluation'}.get(indicator['frequency'], indicator['frequency'])) }.",
             style={"margin": "0 0 6px", "color": colors["muted"]},
         ),
@@ -244,7 +244,7 @@ def international_table(data: pd.DataFrame, indicator_id: str, country_codes: li
                     html.Td(row["geography_name"], style={"padding": "9px"}),
                     html.Td("Taiwan (ROC)" if row["geography_id"] == "TW" else display_source_entity(row["geography_id"], row.get("source_entity", "")), style={"padding": "9px", "color": colors["muted"]}),
                     html.Td(row.get("source_id", ""), style={"padding": "9px"}),
-                    html.Td(f"{format_number(row['value'], digits)} {indicator['unit']}", style={"padding": "9px"}),
+                    html.Td(f"{format_number(row['value'], digits)} {indicator.get('display_unit', indicator['unit'])}", style={"padding": "9px"}),
                     html.Td(str(row["period"]), style={"padding": "9px"}),
                     html.Td(str(row.get("status", "")), style={"padding": "9px", "color": colors["muted"]}),
                 ],

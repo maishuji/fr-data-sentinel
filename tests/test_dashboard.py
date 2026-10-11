@@ -131,7 +131,7 @@ class DashboardTests(unittest.TestCase):
         )
         figure = build_international_figure(frame, "international_gdp_per_capita_ppp", ["FR", "TW"])
 
-        self.assertEqual(figure.layout.legend.title.text, "Country")
+        self.assertEqual(figure.layout.legend.title.text, "Pays")
         custom_data = str([trace.customdata for trace in figure.data])
         self.assertIn("Taiwan (ROC)", custom_data)
         self.assertNotIn("Taiwan, Republic of China", custom_data)
@@ -152,8 +152,8 @@ class DashboardTests(unittest.TestCase):
 
         self.assertEqual(figure.data[0].type, "bar")
         self.assertEqual(figure.data[0].orientation, "h")
-        self.assertEqual(figure.layout.xaxis.title.text, "PISA score points")
-        self.assertEqual(figure.layout.yaxis.title.text, "Country")
+        self.assertEqual(figure.layout.xaxis.title.text, "points au PISA")
+        self.assertEqual(figure.layout.yaxis.title.text, "Pays")
 
     def test_health_endpoint_returns_ok(self):
         response = app.server.test_client().get("/healthz")

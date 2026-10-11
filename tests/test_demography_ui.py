@@ -46,6 +46,13 @@ class DemographyUITests(unittest.TestCase):
         self.assertEqual(set(selected), set(DEMOGRAPHY_COUNTRIES))
         self.assertIn({"label": "Taiwan (ROC)", "value": "TW", "title": "Taiwan (ROC)"}, countries)
 
+    def test_international_indicator_labels_use_french_terminology(self):
+        options, _ = section_indicator_options("existing")
+        labels = {option["label"] for option in options}
+        self.assertIn("PIB par habitant (PPA)", labels)
+        self.assertIn("Croissance du PIB", labels)
+        self.assertNotIn("GDP per capita (PPP)", labels)
+
     def test_latest_common_year_depends_on_selected_countries_and_range(self):
         data = snapshot()
         self.assertEqual(latest_period(data, RATE, ["FR", "DE", "TW"]), "2023")

@@ -50,6 +50,15 @@ INTERNATIONAL_DOWNLOADS: dict[str, dict[str, Any]] = {
         "fallback": "ilostat_employment.csv",
         "release": "2026-09; 19th ICLS",
     },
+    "taiwan_dgbas_unemployment": {
+        "url": "https://nstatdb.dgbas.gov.tw/dgbasall/webMain.aspx?sys=220&funid=A040107010&outmode=8&jsonplus=1&ym=10900&ymt=11400&cycle=4&outkind=1&compmode=0&fldlst=000000000001&codlst0=100",
+        "dataset_url": "https://nstatdb.dgbas.gov.tw/dgbasall/webMain.aspx?sys=210&funid=A040107010",
+        "publisher": "Directorate-General of Budget, Accounting and Statistics, Taiwan",
+        "license": "Taiwan government website terms of use",
+        "filename": "taiwan_unemployment_2020_2025.json",
+        "fallback": "taiwan_dgbas_unemployment.json",
+        "release": "annual table through 2025",
+    },
 }
 
 

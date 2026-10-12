@@ -169,6 +169,16 @@ def build_international_figure(
         if column in rows
     ]
     labels = {"geography_name": "Pays", "source_entity": "Entité source"}
+    precise_value = (
+        (indicator["area"] == "Demography" and indicator_id.endswith("rate"))
+        or is_addiction_indicator(indicator_id)
+    )
+    value_format = ".3f" if precise_value else ".2f"
+    value_unit = indicator.get("display_unit", indicator["unit"])
+    point_hovertemplate = (
+        f"<b>%{{fullData.name}}</b><br>Valeur : "
+        f"%{{y:{value_format}}} {value_unit}<extra></extra>"
+    )
     if is_addiction_indicator(indicator_id) and indicator["frequency"] == "irregular":
         uncertainty = {}
         if "value_upper" in rows:
@@ -186,7 +196,8 @@ def build_international_figure(
                 if indicator_id == TAIWAN_SMOKING_INDICATOR
                 else "WHO 15+ : estimations modélisées standardisées par âge, points irréguliers sans interpolation.")
         figure.add_annotation(text=note, x=0, y=1.12, xref="paper", yref="paper", showarrow=False)
-        figure.update_yaxes(title=indicator.get("display_unit", indicator["unit"]))
+        figure.update_traces(hovertemplate=point_hovertemplate)
+        figure.update_yaxes(title=value_unit)
         figure.update_xaxes(title="Année", tickformat=".0f")
         return figure
     if indicator["frequency"] == "assessment_cycle":
@@ -201,7 +212,15 @@ def build_international_figure(
             labels={**labels, "value": indicator.get("display_unit", indicator["unit"])},
             hover_data=hover_columns,
         )
-        figure.update_traces(texttemplate="%{text:.0f}", textposition="outside", cliponaxis=False)
+        figure.update_traces(
+            texttemplate="%{text:.0f}",
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate=(
+                f"<b>%{{y}}</b><br>Valeur : "
+                f"%{{x:{value_format}}} {value_unit}<extra></extra>"
+            ),
+        )
         figure.update_xaxes(title=indicator.get("display_unit", indicator["unit"]), rangemode="tozero")
         figure.update_yaxes(title="Pays", automargin=True)
         return figure
@@ -226,7 +245,7 @@ def build_international_figure(
         hover_data={**{column: True for column in hover_columns},
                     "value": ":.3f" if (indicator["area"] == "Demography" and indicator_id.endswith("rate")) or is_addiction_indicator(indicator_id) else True},
     )
-    figure.update_traces(connectgaps=False)
+    figure.update_traces(connectgaps=False, hovertemplate=point_hovertemplate)
     if indicator["area"] == "Demography":
         figure.update_yaxes(tickformat=".3f" if indicator_id.endswith("rate") else ",.0f")
         figure.add_annotation(text="Lacunes et ruptures : lignes interrompues. Taux bruts non standardisés par âge.",
@@ -240,7 +259,7 @@ def build_international_figure(
                 else "Consommation enregistrée, 15+ ; lacunes et ruptures : lignes interrompues.")
         figure.add_annotation(text=note,
                               x=0, y=1.12, xref="paper", yref="paper", showarrow=False)
-    figure.update_yaxes(title=indicator.get("display_unit", indicator["unit"]))
+    figure.update_yaxes(title=value_unit)
     figure.update_xaxes(title="Année", tickformat=".0f")
     return figure
 

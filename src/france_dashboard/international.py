@@ -13,6 +13,12 @@ INTERNATIONAL_SOURCES = {
         "dataset_url": "https://ilostat.ilo.org/data/?cat_mode=database",
         "scope_note": "Use the ILO 19th ICLS definition and distinguish national observations from modelled estimates.",
     },
+    "taiwan_dgbas_unemployment": {
+        "publisher": "DGBAS Taiwan",
+        "dataset_name": "Main Indicators of Human Resources",
+        "dataset_url": "https://nstatdb.dgbas.gov.tw/dgbasall/webMain.aspx?sys=210&funid=A040107010",
+        "scope_note": "National continuation after 2020; civilian population aged 15+, with a visible source break from ILOSTAT.",
+    },
     "unesco_uis": {
         "publisher": "UNESCO Institute for Statistics",
         "dataset_name": "UIS Data Browser",
@@ -87,7 +93,7 @@ INTERNATIONAL_INDICATORS = {
         "comparability": "limited",
         "definition": "Personnes au chômage âgées de 15 ans ou plus, en proportion de la population active selon la définition de la 19e CIST du BIT.",
         "denominator": "population active",
-        "coverage_note": "La série ILOSTAT retenue utilise la définition de la 19e CIST et conserve le statut de l’observation source.",
+        "coverage_note": "ILOSTAT utilise la définition de la 19e CIST ; Taiwan est prolongé après 2020 par la série nationale DGBAS avec une rupture de source explicite.",
     },
     "international_employment_rate": {
         "label": "Ratio emploi / population en âge de travailler",

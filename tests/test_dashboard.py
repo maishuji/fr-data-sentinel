@@ -136,6 +136,12 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Taiwan (ROC)", custom_data)
         self.assertNotIn("Taiwan, Republic of China", custom_data)
         self.assertNotIn("Province of China", custom_data)
+        for trace in figure.data:
+            self.assertIn("%{fullData.name}", trace.hovertemplate)
+            self.assertIn("Valeur : %{y:.2f}", trace.hovertemplate)
+            self.assertNotIn("source_", trace.hovertemplate)
+            self.assertNotIn("status", trace.hovertemplate)
+            self.assertTrue(trace.hovertemplate.endswith("<extra></extra>"))
 
     def test_pisa_chart_uses_cycle_ranking_bars(self):
         frame = pd.DataFrame(

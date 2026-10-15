@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import xml.etree.ElementTree as element_tree
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,7 @@ import requests
 
 from .sources import (
     DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_SERIES,
-    INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS,
+    INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS, SURVEY_DOWNLOADS,
 )
 from .demography_pipeline import parse_wdi
 from .addiction_pipeline import addiction_release_description, validate_addiction_content
@@ -127,7 +128,8 @@ def fetch_all(
 ) -> tuple[int, int]:
     """Archive all sources or an explicit subset; reject unknown IDs before I/O."""
     selected = set(source_ids) if source_ids is not None else None
-    registered = set(RAW_DOWNLOADS) | set(INTERNATIONAL_DOWNLOADS) | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES)
+    registered = (set(RAW_DOWNLOADS) | set(INTERNATIONAL_DOWNLOADS) | set(SURVEY_DOWNLOADS)
+                      | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES))
     if selected is not None and selected - registered:
         raise ValueError("Unknown source IDs: " + ", ".join(sorted(selected - registered)))
     raw_root.mkdir(parents=True, exist_ok=True)
@@ -177,6 +179,51 @@ def fetch_all(
             fetched += 1
             print(f"Fetched: {source_id} -> {record['path']}")
         except (requests.RequestException, ValueError) as error:
+            failed += 1
+            print(f"Failed: {source_id}: {error}")
+
+    for source_id, spec in SURVEY_DOWNLOADS.items():
+        if selected is not None and source_id not in selected:
+            continue
+        existing = manifest["sources"].get(source_id, {})
+        old_path = raw_root / existing.get("path", "") if existing.get("path") else None
+        if old_path and old_path.is_file() and not refresh:
+            print(f"Already present: {source_id} ({old_path.name})")
+            continue
+        try:
+            response = _get_with_retries(session, spec["url"], timeout=120)
+            content = response.content
+            if not content or content.lstrip().startswith(b"<!DOCTYPE html"):
+                raise ValueError("The source returned an empty file or an HTML error page.")
+            root = element_tree.fromstring(content)
+            found_ids = {element.attrib.get("IDBANK") for element in root.iter("Series")}
+            missing_ids = set(spec["series"]) - found_ids
+            if missing_ids:
+                raise ValueError("INSEE BDM response is missing expected series: " + ", ".join(sorted(missing_ids)))
+            if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+                print(f"Unchanged: {source_id} ({old_path.name})")
+                continue
+            metadata = {
+                "source_id": source_id,
+                "publisher": spec["publisher"],
+                "source_url": response.url,
+                "dataset_url": spec["dataset_url"],
+                "license": spec["license"],
+                "source_release": spec["release"],
+                "retrieved_at": _timestamp(),
+                "http_status": response.status_code,
+                "content_type": response.headers.get("content-type", ""),
+                "final_url": response.url,
+            }
+            filename = spec["filename"]
+            if refresh:
+                filename = f"{Path(filename).stem}_{_version_stamp()}{Path(filename).suffix}"
+            record = _write_release(raw_root, source_id, filename, content, metadata)
+            manifest["sources"][source_id] = record
+            _save_manifest(raw_root, manifest)
+            fetched += 1
+            print(f"Fetched: {source_id} -> {record['path']}")
+        except (requests.RequestException, ValueError, OSError, element_tree.ParseError) as error:
             failed += 1
             print(f"Failed: {source_id}: {error}")
 

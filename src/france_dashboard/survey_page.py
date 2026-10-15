@@ -64,6 +64,17 @@ def build_survey_figure(data: pd.DataFrame, indicator_id: str, indicators: dict,
     indicator = indicators[indicator_id]
     if rows.empty:
         figure = px.line(title=indicator["label"])
+        figure.add_annotation(
+            text="Données Camme absentes — récupérez la source puis régénérez les données.",
+            x=0.5,
+            y=0.5,
+            xref="paper",
+            yref="paper",
+            showarrow=False,
+            font={"color": colors["muted"], "size": 15},
+        )
+        figure.update_xaxes(visible=False)
+        figure.update_yaxes(visible=False)
         figure.update_layout(template="plotly_white", margin={"l": 16, "r": 20, "t": 54, "b": 20})
         return figure
 
@@ -100,10 +111,16 @@ def build_survey_figure(data: pd.DataFrame, indicator_id: str, indicators: dict,
 def survey_source_note(data: pd.DataFrame, indicator_id: str, indicators: dict):
     """Show survey label, population and method alongside a survey chart."""
 
-    rows = data[data["indicator_id"].eq(indicator_id)] if not data.empty else data
+    rows = data[
+        data["indicator_id"].eq(indicator_id) & data["survey_id"].eq("insee_camme")
+    ] if not data.empty and "survey_id" in data else pd.DataFrame()
     indicator = indicators[indicator_id]
     if rows.empty:
-        details = "Aucune observation Camme n’est préparée localement."
+        details = (
+            "Aucune observation Camme n’est préparée localement. Exécutez "
+            "« uv run --locked python scripts/fetch_data.py --source insee_camme », "
+            "puis « make prepare-data », et redémarrez l’application."
+        )
     else:
         latest = rows.sort_values("period").iloc[-1]
         first_period = rows["period"].min()

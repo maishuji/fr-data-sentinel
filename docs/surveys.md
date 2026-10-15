@@ -40,8 +40,8 @@ Une série candidate doit satisfaire les contrôles suivants :
 
 | Priorité | Source et série | Sujet | Fréquence | Couverture vérifiée | Accès observé | Décision provisoire |
 |---|---|---|---|---|---|---|
-| 1 | INSEE — enquête Camme | Confiance et anticipations des ménages | Mensuelle | Dispositif depuis 1958 ; mensuel depuis janvier 1987 | Résultats mensuels et séries INSEE ; microdonnées chercheurs en N+1 | **Pilote recommandé** |
-| 2 | CEVIPOF — Baromètre de la confiance politique | Confiance sociale, politique et institutionnelle | Annuelle, avec vagues supplémentaires | Vagues publiées de 2010 à 2026 ; rétrospective 2009–2024 | Résultats par vague principalement en PDF | **Pertinent, extraction à qualifier** |
+| 1 | INSEE — enquête Camme | Confiance et anticipations des ménages | Mensuelle | Dispositif depuis 1958 ; mensuel depuis janvier 1987 | Résultats mensuels et séries INSEE ; microdonnées chercheurs en N+1 | **Pilote intégré** |
+| 2 | CEVIPOF — Baromètre de la confiance politique | Confiance sociale, politique et institutionnelle | Annuelle, avec vagues supplémentaires | Vagues publiées de 2010 à 2026 ; rétrospective 2009–2024 | Résultats par vague principalement en PDF | **No-go : questions et droits non vérifiés** |
 | 3 | DREES — Baromètre d'opinion | Protection sociale, santé, retraites, inégalités | À confirmer précisément | À confirmer | Publications et éventuels jeux de données à retrouver | **En attente de vérification** |
 | 4 | Eurobaromètre | Opinions comparables en France et dans l'Union européenne | Plusieurs vagues selon le programme | Longue série annoncée, détail à vérifier indicateur par indicateur | Portail, archives GESIS et quelques jeux dérivés structurés | **Ne pas intégrer globalement** |
 | 5 | Elabe — Observatoire politique | Confiance dans l'exécutif et personnalités | Mensuelle | Historique annoncé depuis octobre 2015 | Visualisation Infogram et publications web | **Veille, pas de pipeline pour l'instant** |
@@ -353,7 +353,10 @@ Les courbes de popularité de personnalités doivent rester secondaires : les pe
 catalogue, onglet et export CSV). Le dernier instantané réseau contrôlé va de
 1987-01 à 2026-09. La validation complète du dépôt doit être relancée après la
 finalisation de cette livraison. Le CEVIPOF reste le prochain incrément et n'est
-pas présenté dans le dashboard.
+pas présenté dans le dashboard. Son intégration est en statut **no-go** tant que
+les formulations par vague et l'autorisation de republier une série dérivée ne
+sont pas établies. Une page publique ou un rapport PDF accessible ne constitue
+pas à lui seul une licence de réutilisation.
 
 - [x] Confirmer l'existence et la fréquence mensuelle de Camme.
 - [x] Confirmer la liste publique des vagues CEVIPOF 2010–2026.
@@ -364,7 +367,7 @@ pas présenté dans le dashboard.
 - [x] Vérifier la période, l'unité source et le caractère CVS des séries du pilote ; poursuivre la surveillance des ruptures lors des mises à jour.
 - [ ] Retrouver la page et les jeux de données actuels du Baromètre d'opinion de la DREES.
 - [ ] Vérifier les libellés CEVIPOF retenus vague par vague.
-- [ ] Clarifier par écrit la licence du CEVIPOF.
+- [ ] Clarifier par écrit la licence du CEVIPOF ; blocage de publication tant qu'une licence applicable ou une autorisation explicite n'est pas obtenue.
 - [ ] Vérifier la licence de chaque ressource Eurobaromètre retenue.
 - [ ] Vérifier s'il existe un export autorisé pour Elabe et Ipsos.
 - [x] Définir la représentation des lacunes/ruptures dans l'interface (courbes segmentées ; aucune interpolation).

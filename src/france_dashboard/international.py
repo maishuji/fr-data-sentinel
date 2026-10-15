@@ -1,6 +1,12 @@
 """Contracts for internationally comparable indicators."""
 
 INTERNATIONAL_SOURCES = {
+    "world_bank_wdi": {
+        "publisher": "World Bank",
+        "dataset_name": "World Development Indicators",
+        "dataset_url": "https://databank.worldbank.org/source/world-development-indicators",
+        "scope_note": "Sector value added ratios; historical observations are revised and Taiwan is not covered by these WDI series.",
+    },
     "imf_weo": {
         "publisher": "International Monetary Fund",
         "dataset_name": "World Economic Outlook database",
@@ -12,6 +18,12 @@ INTERNATIONAL_SOURCES = {
         "dataset_name": "ILOSTAT database",
         "dataset_url": "https://ilostat.ilo.org/data/?cat_mode=database",
         "scope_note": "Use the ILO 19th ICLS definition and distinguish national observations from modelled estimates.",
+    },
+    "taiwan_moe": {
+        "publisher": "Ministry of Education, Taiwan",
+        "dataset_name": "2025 SDG 4 indicator analysis",
+        "dataset_url": "https://stats.moe.gov.tw/files/analysis/2025_SDG%204%20indicator_analysis.pdf",
+        "scope_note": "Taiwan national upper-secondary completion rate for ages 20–22; not a UIS observation and not strictly identical to the UIS cohort estimate.",
     },
     "taiwan_dgbas_unemployment": {
         "publisher": "DGBAS Taiwan",
@@ -35,6 +47,42 @@ INTERNATIONAL_SOURCES = {
 
 
 INTERNATIONAL_INDICATORS = {
+    "international_agriculture_value_added_gdp": {
+        "label": "Agriculture, sylviculture et pêche / PIB",
+        "area": "International comparison",
+        "unit": "% of GDP",
+        "display_unit": "% du PIB",
+        "source_id": "world_bank_wdi",
+        "frequency": "annual",
+        "comparability": "limited",
+        "definition": "Valeur ajoutée de l’agriculture, de la sylviculture et de la pêche rapportée au PIB.",
+        "denominator": "PIB nominal",
+        "coverage_note": "WDI NV.AGR.TOTL.ZS, divisions ISIC Rev. 4 01–03 ; Taiwan utilise la présentation nationale DGBAS hors écart statistique.",
+    },
+    "international_industry_value_added_gdp": {
+        "label": "Industrie, construction comprise / PIB",
+        "area": "International comparison",
+        "unit": "% of GDP",
+        "display_unit": "% du PIB",
+        "source_id": "world_bank_wdi",
+        "frequency": "annual",
+        "comparability": "limited",
+        "definition": "Valeur ajoutée de l’industrie, construction comprise, rapportée au PIB.",
+        "denominator": "PIB nominal",
+        "coverage_note": "WDI NV.IND.TOTL.ZS, divisions ISIC Rev. 4 05–43 ; Taiwan utilise la présentation nationale DGBAS hors écart statistique.",
+    },
+    "international_services_value_added_gdp": {
+        "label": "Services / PIB",
+        "area": "International comparison",
+        "unit": "% of GDP",
+        "display_unit": "% du PIB",
+        "source_id": "world_bank_wdi",
+        "frequency": "annual",
+        "comparability": "limited",
+        "definition": "Valeur ajoutée des services rapportée au PIB.",
+        "denominator": "PIB nominal",
+        "coverage_note": "WDI NV.SRV.TOTL.ZS, divisions ISIC Rev. 4 45–99 ; Taiwan utilise la présentation nationale DGBAS hors écart statistique.",
+    },
     "international_gdp_per_capita_ppp": {
         "label": "PIB par habitant (PPA)",
         "area": "International comparison",
@@ -142,15 +190,15 @@ INTERNATIONAL_INDICATORS = {
         "coverage_note": "Aucune valeur n’est affichée lorsque l’UIS ne dispose pas d’une observation pour le pays ; conserver le qualificatif de la source.",
     },
     "uis_upper_secondary_completion_rate": {
-        "label": "Taux d’achèvement du deuxième cycle du secondaire",
+        "label": "Taux d’achèvement du lycée (deuxième cycle du secondaire)",
         "area": "Education",
         "unit": "%",
         "source_id": "unesco_uis",
         "frequency": "annual",
         "comparability": "comparable",
-        "definition": "Part d’une cohorte achevant le deuxième cycle du secondaire selon la définition de l’indicateur UIS.",
-        "denominator": "cohorte d’âge correspondante du deuxième cycle du secondaire",
-        "coverage_note": "Aucune valeur n’est affichée lorsque l’UIS ne dispose pas d’une observation pour le pays ; conserver le qualificatif de la source.",
+        "definition": "Part d’une cohorte achevant le lycée, c’est-à-dire le deuxième cycle du secondaire, selon la définition de l’indicateur UIS.",
+        "denominator": "cohorte d’âge correspondante du lycée (deuxième cycle du secondaire)",
+        "coverage_note": "Aucune valeur n’est affichée lorsque l’UIS ne dispose pas d’une observation pour le pays ; pour Taïwan, la série nationale du ministère de l’Éducation porte sur les 20–22 ans et inclut les personnes ayant achevé ou fréquenté le lycée, ce qui limite la comparaison directe.",
     },
     "pisa_baseline_proficiency_share": {
         "label": "Part des élèves atteignant le niveau de référence PISA",

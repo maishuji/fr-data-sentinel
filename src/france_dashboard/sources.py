@@ -62,6 +62,55 @@ INTERNATIONAL_DOWNLOADS: dict[str, dict[str, Any]] = {
 }
 
 
+WDI_SECTOR_COUNTRIES = (
+    "FRA", "DEU", "ITA", "ESP", "GBR", "BEL", "NLD", "SWE", "DNK",
+    "CHE", "POL", "JPN", "KOR", "CHN",
+)
+WDI_SECTOR_INDICATORS = {
+    "wdi_sector_agriculture": ("NV.AGR.TOTL.ZS", "international_agriculture_value_added_gdp"),
+    "wdi_sector_industry": ("NV.IND.TOTL.ZS", "international_industry_value_added_gdp"),
+    "wdi_sector_services": ("NV.SRV.TOTL.ZS", "international_services_value_added_gdp"),
+}
+_WDI_SECTOR_QUERY_COUNTRIES = ";".join(WDI_SECTOR_COUNTRIES)
+for _source_id, (_wdi_code, _indicator_id) in WDI_SECTOR_INDICATORS.items():
+    INTERNATIONAL_DOWNLOADS[_source_id] = {
+        "url": (
+            "https://api.worldbank.org/v2/country/" + _WDI_SECTOR_QUERY_COUNTRIES
+            + "/indicator/" + _wdi_code
+            + "?date=1960:2026&format=json&per_page=2000"
+        ),
+        "dataset_url": "https://databank.worldbank.org/source/world-development-indicators",
+        "publisher": "World Bank",
+        "license": "World Bank terms of use; see the dataset page",
+        "filename": _source_id + ".json",
+        "fallback": _source_id + ".json",
+        "release": "WDI current release",
+        "wdi_indicator": _wdi_code,
+        "wdi_countries": WDI_SECTOR_COUNTRIES,
+        "international_indicator": _indicator_id,
+    }
+INTERNATIONAL_DOWNLOADS["taiwan_moe_completion"] = {
+    "url": "https://stats.moe.gov.tw/files/analysis/2025_SDG%204%20indicator_analysis.pdf",
+    "dataset_url": "https://stats.moe.gov.tw/files/analysis/2025_SDG%204%20indicator_analysis.pdf",
+    "publisher": "Ministry of Education, Taiwan",
+    "license": "Taiwan government website terms of use",
+    "filename": "taiwan_moe_sdg4_completion.pdf",
+    "fallback": "taiwan_moe_sdg4_completion.pdf",
+    "release": "2025 SDG 4 indicator analysis",
+    "taiwan_moe_completion_parser": True,
+}
+INTERNATIONAL_DOWNLOADS["taiwan_dgbas_sector_shares"] = {
+    "url": "https://ws.dgbas.gov.tw/001/Upload/464/relfile/10866/236584/nep16.xlsx",
+    "dataset_url": "https://eng.stat.gov.tw/cp.aspx?n=2334",
+    "publisher": "Directorate-General of Budget, Accounting and Statistics, Taiwan",
+    "license": "Taiwan government website terms of use",
+    "filename": "taiwan_sector_shares.xlsx",
+    "fallback": "taiwan_sector_shares.xlsx",
+    "release": "National Accounts Yearbook, August 2026",
+    "taiwan_sector_parser": True,
+}
+
+
 ADDICTION_ISO3_COUNTRIES = {
     "FRA": "FR", "DEU": "DE", "ITA": "IT", "ESP": "ES", "GBR": "GB",
     "BEL": "BE", "NLD": "NL", "SWE": "SE", "DNK": "DK", "CHE": "CH",

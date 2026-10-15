@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import pandas as pd
 
-from france_dashboard.education_pipeline import load_pisa_series, load_uis_series
+from france_dashboard.education_pipeline import load_pisa_series, load_taiwan_moe_completion, load_uis_series
 
 
 class _FakePage:
@@ -18,6 +18,17 @@ class _FakePage:
 
     def extract_text(self):
         return self._text
+
+
+class _TaiwanCompletionReader:
+    def __init__(self, _path: str):
+        self.pages = [_FakePage(
+            "中等以下教育完成率 高級中等教育\n"
+            "2021年 99.98 99.98 99.99 99.75 99.76 99.74 98.81 98.72 98.91\n"
+            "2022年 99.97 99.97 99.97 99.81 99.81 99.81 98.92 98.82 99.02\n"
+            "2023年 99.99 99.99 99.99 99.71 99.73 99.70 98.84 98.78 98.90\n"
+            "2024年 100.00 100.00 100.00 99.69 99.72 99.67 98.81 98.77 98.86"
+        )]
 
 
 class _FakeReader:
@@ -83,6 +94,30 @@ class EducationPipelineTests(unittest.TestCase):
                 result.loc[result["geography_id"].eq("FR"), "status"].iloc[0],
                 "published; qualifier=E",
             )
+
+    def test_loads_taiwan_moe_upper_secondary_completion_as_national_context(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            raw_root = Path(temporary) / "bronze"
+            source_dir = raw_root / "taiwan_moe_completion"
+            source_dir.mkdir(parents=True)
+            (source_dir / "report.pdf").write_bytes(b"fixture")
+            (raw_root / "manifest.json").write_text(
+                json.dumps({"sources": {"taiwan_moe_completion": {
+                    "path": "taiwan_moe_completion/report.pdf",
+                    "source_release": "2025 SDG 4 indicator analysis",
+                    "retrieved_at": "2026-10-12T00:00:00+00:00",
+                }}}),
+                encoding="utf-8",
+            )
+            with patch("france_dashboard.education_pipeline.PdfReader", _TaiwanCompletionReader):
+                result = load_taiwan_moe_completion(raw_root)[0]
+            self.assertEqual(list(result["period"]), ["2021", "2022", "2023", "2024"])
+            self.assertEqual(list(result["value"]), [98.81, 98.92, 98.84, 98.81])
+            self.assertEqual(set(result["geography_id"]), {"TW"})
+            self.assertEqual(result.iloc[0]["source_id"], "taiwan_moe")
+            self.assertEqual(result.iloc[0]["break_id"], "taiwan_moe_2021")
+            self.assertIn("20–22", result.iloc[0]["denominator"])
+            self.assertIn("cohort estimate", result.iloc[0]["notes"])
 
     def test_loads_pisa_scores_as_assessment_cycle_rows(self):
         with tempfile.TemporaryDirectory() as temporary:

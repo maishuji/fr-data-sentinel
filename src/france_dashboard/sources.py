@@ -184,6 +184,26 @@ INTERNATIONAL_DOWNLOADS["who_ghe_cause_mortality"] = {
 }
 
 
+SURVEY_DOWNLOADS = {
+    "insee_camme": {
+        "url": (
+            "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/"
+            "001587668+000857192+000857190?detail=dataonly"
+        ),
+        "dataset_url": "https://www.insee.fr/fr/metadonnees/source/serie/s1208",
+        "publisher": "Insee",
+        "license": "Conditions de réutilisation Insee (voir la page source)",
+        "filename": "camme.xml",
+        "release": "Live INSEE BDM SDMX snapshot; retrieval timestamp retained",
+        "series": {
+            "001587668": "survey_consumer_confidence",
+            "000857192": "survey_price_expectations",
+            "000857190": "survey_unemployment_expectations",
+        },
+    },
+}
+
+
 RAW_DOWNLOADS = {
     "insee_immigrant_population_2026": {
         "url": "https://www.insee.fr/fr/statistiques/fichier/3633212/Essentiel_Immigres-Etrangers_donnees.xlsx",

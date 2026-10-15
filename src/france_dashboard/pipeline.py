@@ -21,6 +21,7 @@ from .international_pipeline import load_international_series
 from .labour_pipeline import load_ilostat_series
 from .quality import validate_international_observations, validate_observations
 from .sources import EUROSTAT_SERIES, RAW_DOWNLOADS
+from .survey_pipeline import load_survey_series
 
 COMMON_COLUMNS = [
     "indicator_id",
@@ -50,6 +51,16 @@ COMMON_COLUMNS = [
     "value_lower",
     "value_upper",
     "measure_type",
+    "survey_id",
+    "question_id",
+    "question_wording",
+    "fieldwork_start",
+    "fieldwork_end",
+    "sample_size",
+    "collection_mode",
+    "survey_institute",
+    "commissioner",
+    "response_basis",
 ]
 DEFAULT_BRONZE_ROOT = Path("data/bronze")
 LEGACY_BRONZE_ROOT = Path("data/raw")
@@ -650,6 +661,7 @@ def prepare_data(
     tables.extend(load_uis_series(raw_root))
     tables.extend(load_taiwan_moe_completion(raw_root))
     tables.extend(load_pisa_series(raw_root))
+    tables.extend(load_survey_series(raw_root))
 
     if not tables:
         raise FileNotFoundError(
@@ -670,9 +682,13 @@ def prepare_data(
         "built_at": now_utc_iso(),
         "rows": len(normalized),
         "indicators": int(normalized["indicator_id"].nunique()),
-        "schema": "common-observation-v2",
-        "compatible_schemas": ["common-observation-v1"],
-        "added_columns": ["value_lower", "value_upper", "measure_type"],
+        "schema": "common-observation-v3",
+        "compatible_schemas": ["common-observation-v2", "common-observation-v1"],
+        "added_columns": [
+            "survey_id", "question_id", "question_wording", "fieldwork_start",
+            "fieldwork_end", "sample_size", "collection_mode", "survey_institute",
+            "commissioner", "response_basis",
+        ],
     }
     for layer_root, filename in ((silver_root, "observations.csv"), (output_root, "indicators.csv")):
         layer_root.mkdir(parents=True, exist_ok=True)

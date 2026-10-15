@@ -28,7 +28,9 @@ COMMON_DOWNLOAD_COLUMNS = [
     "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "measure_type", "value", "value_lower", "value_upper", "unit",
     "denominator", "denominator_year", "denominator_value", "population_group",
     "category", "count_unit", "count", "source_id", "source_release",
-    "retrieved_at", "status", "break_id", "notes",
+    "retrieved_at", "status", "break_id", "notes", "survey_id", "question_id",
+    "question_wording", "fieldwork_start", "fieldwork_end", "sample_size",
+    "collection_mode", "survey_institute", "commissioner", "response_basis",
 ]
 COLORS = {
     "ink": "#162d40",

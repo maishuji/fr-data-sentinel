@@ -24,7 +24,7 @@ REQUIRED_COLUMNS = {
     "break_id",
     "notes",
 }
-KEY_COLUMNS = ["indicator_id", "period", "geography_id", "category", "population_group", "nationality"]
+KEY_COLUMNS = ["indicator_id", "period", "geography_id", "category", "population_group", "nationality", "question_id"]
 
 
 def validate_observations(frame: pd.DataFrame) -> None:
@@ -56,6 +56,36 @@ def validate_observations(frame: pd.DataFrame) -> None:
         if column in {"count", "denominator_value"} and (numeric < 0).any():
             raise ValueError(f"Observation table contains a negative {column}.")
 
+    validate_survey_observations(frame)
+
+
+def validate_survey_observations(frame: pd.DataFrame) -> None:
+    """Validate survey-specific lineage and monthly period semantics."""
+    if "survey_id" not in frame:
+        return
+    rows = frame[frame["survey_id"].fillna("").astype(str).str.strip().ne("")]
+    if rows.empty:
+        return
+    required = {
+        "survey_id", "question_id", "question_wording", "collection_mode",
+        "survey_institute", "commissioner", "response_basis", "unit",
+    }
+    missing = sorted(required.difference(rows.columns))
+    if missing:
+        raise ValueError("Survey observations are missing columns: " + ", ".join(missing))
+    for column in required:
+        if rows[column].fillna("").astype(str).str.strip().eq("").any():
+            raise ValueError(f"Survey observations contain an empty {column}.")
+    if not rows["survey_id"].eq("insee_camme").all() or not rows["geography_id"].eq("FR").all():
+        raise ValueError("Survey observations contain an unsupported survey or geography.")
+    if not rows["period"].astype(str).str.fullmatch(r"\d{4}-(0[1-9]|1[0-2])").all():
+        raise ValueError("Survey observations must use monthly period YYYY-MM.")
+    if not rows["response_basis"].eq("balance").all():
+        raise ValueError("Camme observations must retain the published opinion balance basis.")
+    if not rows["collection_mode"].eq("telephone").all():
+        raise ValueError("Camme observations must retain the documented telephone mode.")
+    if not rows["unit"].eq("solde d’opinion (points)").all():
+        raise ValueError("Camme observations contain an incompatible unit.")
 
 
 def validate_international_observations(frame: pd.DataFrame) -> None:

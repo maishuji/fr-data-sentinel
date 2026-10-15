@@ -125,3 +125,22 @@ make prepare-data
 
 The [addiction source audit and usage guide](docs/addiction-sources.md) documents
 country coverage, definitions, licences and Taiwan's national-context limits.
+
+## Opinion surveys
+
+The **Opinions et confiance** tab shows three monthly INSEE Camme series for
+France métropolitaine: household confidence, expected price changes, and
+expected unemployment. They are seasonally adjusted opinion balances, not
+percentages or objective measures of prices and unemployment. Missing months
+break the chart line; source and methodology notes appear below the graph, and
+CSV exports include survey metadata.
+
+Fetch and prepare this source with:
+
+```bash
+uv run --locked python scripts/fetch_data.py --source insee_camme
+make prepare-data
+```
+
+See the [survey research and implementation notes](docs/surveys.md) for the
+series identifiers, coverage, methodology, and deferred survey candidates.

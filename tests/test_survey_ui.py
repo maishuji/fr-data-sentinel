@@ -1,0 +1,55 @@
+import unittest
+
+import pandas as pd
+
+from app import COLORS, DATASET_METADATA, INDICATORS, app
+from france_dashboard.survey_page import build_survey_figure, survey_source_note
+
+
+class SurveyUITests(unittest.TestCase):
+    def setUp(self):
+        self.frame = pd.DataFrame(
+            [
+                {"indicator_id": "survey_consumer_confidence", "period": "2025-01", "value": 91,
+                 "survey_id": "insee_camme", "question_wording": "Confiance CVS", "break_id": "",
+                 "population_group": "Ménages de France métropolitaine", "collection_mode": "telephone",
+                 "survey_institute": "Insee", "commissioner": "European Commission"},
+                {"indicator_id": "survey_consumer_confidence", "period": "2025-02", "value": 92,
+                 "survey_id": "insee_camme", "question_wording": "Confiance CVS", "break_id": "",
+                 "population_group": "Ménages de France métropolitaine", "collection_mode": "telephone",
+                 "survey_institute": "Insee", "commissioner": "European Commission"},
+                {"indicator_id": "survey_consumer_confidence", "period": "2025-04", "value": 89,
+                 "survey_id": "insee_camme", "question_wording": "Confiance CVS", "break_id": "",
+                 "population_group": "Ménages de France métropolitaine", "collection_mode": "telephone",
+                 "survey_institute": "Insee", "commissioner": "European Commission"},
+            ]
+        )
+
+    def test_monthly_chart_uses_dates_and_breaks_at_missing_months(self):
+        figure = build_survey_figure(self.frame, "survey_consumer_confidence", INDICATORS, COLORS)
+        self.assertEqual(len(figure.data), 2)
+        self.assertEqual(str(figure.data[0].x[0])[:10], "2025-01-01")
+        self.assertEqual(str(figure.data[1].x[0])[:10], "2025-04-01")
+        self.assertEqual(figure.layout.yaxis.title.text, "solde d’opinion (points)")
+
+    def test_source_note_explains_population_method_and_lack_of_per_wave_sample(self):
+        note = str(survey_source_note(self.frame, "survey_consumer_confidence", INDICATORS))
+        self.assertIn("Ménages de France métropolitaine", note)
+        self.assertIn("telephone", note)
+        self.assertIn("taille d’échantillon", note)
+        self.assertIn(INDICATORS["survey_consumer_confidence"]["source_url"], note)
+
+    def test_layout_has_survey_tab_controls_and_csv_download(self):
+        client = app.server.test_client()
+        layout = client.get("/_dash-layout").get_json()
+        layout_text = str(layout)
+        self.assertEqual(client.get("/").status_code, 200)
+        self.assertIn("Opinions et confiance", layout_text)
+        for component_id in ("survey-indicator", "survey-chart", "survey-source-note",
+                             "survey-download-button", "survey-download"):
+            self.assertIn(component_id, layout_text)
+        self.assertIn(DATASET_METADATA["dataset_version"], layout_text)
+
+
+if __name__ == "__main__":
+    unittest.main()

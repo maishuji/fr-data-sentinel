@@ -1,5 +1,7 @@
 """French-language Dash app for exploring documented indicators on France."""
 
+# pylint: disable=too-many-lines
+
 from pathlib import Path
 import json
 import os
@@ -21,6 +23,7 @@ from france_dashboard.international_view import build_international_figure, defa
 from france_dashboard.analysis import build_comparison_frame  # noqa: E402
 from france_dashboard.availability import availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
+from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
 
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
@@ -635,6 +638,7 @@ app.layout = html.Div(
                 children=[
                     dcc.Tab(label="Vue d’ensemble", value="overview", children=[_overview_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Économie", value="economy", children=[_economy_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Opinions et confiance", value="surveys", children=[survey_layout(INDICATORS, COLORS, BUTTON_STYLE)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Population et immigration", value="migration", children=[_migration_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Sécurité", value="crime", children=[_crime_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Comparaisons", value="comparison", children=[_comparison_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
@@ -655,6 +659,16 @@ app.layout = html.Div(
 @app.callback(Output("economy-chart", "figure"), Output("economy-source-note", "children"), Input("economy-indicator", "value"))
 def update_economy_chart(indicator_id):
     return _series_figure(indicator_id), _panel(_source_note(indicator_id))
+
+
+@app.callback(
+    Output("survey-chart", "figure"),
+    Output("survey-source-note", "children"),
+    Input("survey-indicator", "value"),
+)
+def update_survey_chart(indicator_id):
+    figure = build_survey_figure(DATA, indicator_id, INDICATORS, COLORS)
+    return figure, survey_source_note(DATA, indicator_id, INDICATORS)
 
 
 @app.callback(Output("migration-chart", "figure"), Output("migration-source-note", "children"), Input("migration-indicator", "value"))
@@ -725,6 +739,22 @@ def _download_indicator(indicator_id: str) -> pd.DataFrame:
 @app.callback(Output("economy-download", "data"), Input("economy-download-button", "n_clicks"), State("economy-indicator", "value"), prevent_initial_call=True)
 def download_economy(_clicks, indicator_id):
     return dcc.send_data_frame(_download_indicator(indicator_id).to_csv, f"{indicator_id}.csv", index=False)
+
+
+@app.callback(
+    Output("survey-download", "data"),
+    Input("survey-download-button", "n_clicks"),
+    State("survey-indicator", "value"),
+    prevent_initial_call=True,
+)
+def download_survey(_clicks, indicator_id):
+    if indicator_id not in SURVEY_INDICATORS:
+        raise ValueError("Unknown survey indicator")
+    return dcc.send_data_frame(
+        _download_indicator(indicator_id).to_csv,
+        f"{indicator_id}.csv",
+        index=False,
+    )
 
 
 @app.callback(Output("migration-download", "data"), Input("migration-download-button", "n_clicks"), State("migration-indicator", "value"), prevent_initial_call=True)

@@ -188,7 +188,7 @@ SURVEY_DOWNLOADS = {
     "insee_camme": {
         "url": (
             "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/"
-            "001587668+000857192+000857190?detail=dataonly"
+            "001587668+000857192+000857190?startPeriod=1987-01"
         ),
         "dataset_url": "https://www.insee.fr/fr/metadonnees/source/serie/s1208",
         "publisher": "Insee",

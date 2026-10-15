@@ -118,6 +118,33 @@ INDICATORS = {
             "Une personne mise en cause n’est pas nécessairement condamnée; les petits effectifs sont masqués."
         ),
     },
+    "survey_consumer_confidence": {
+        "label": "Confiance synthétique des ménages",
+        "area": "Opinions et confiance",
+        "unit": "solde d’opinion (points)",
+        "description": "Indicateur synthétique de confiance des ménages calculé par l’Insee à partir des soldes d’opinion de Camme.",
+        "source_id": "insee_camme",
+        "source_url": "https://www.insee.fr/fr/metadonnees/source/serie/s1208",
+        "note": "Série mensuelle CVS ; le solde d’opinion n’est ni un pourcentage d’approbation ni une mesure objective de la situation des ménages.",
+    },
+    "survey_price_expectations": {
+        "label": "Anticipations de prix des ménages",
+        "area": "Opinions et confiance",
+        "unit": "solde d’opinion (points)",
+        "description": "Solde d’opinion sur l’évolution future des prix : réponses anticipant une hausse moins celles anticipant une baisse.",
+        "source_id": "insee_camme",
+        "source_url": "https://www.insee.fr/fr/metadonnees/source/serie/s1208",
+        "note": "Série mensuelle CVS ; reflète les anticipations des ménages, pas l’inflation mesurée.",
+    },
+    "survey_unemployment_expectations": {
+        "label": "Anticipations de chômage des ménages",
+        "area": "Opinions et confiance",
+        "unit": "solde d’opinion (points)",
+        "description": "Solde d’opinion sur l’évolution future du chômage : réponses anticipant une hausse moins celles anticipant une baisse.",
+        "source_id": "insee_camme",
+        "source_url": "https://www.insee.fr/fr/metadonnees/source/serie/s1208",
+        "note": "Série mensuelle CVS ; reflète les anticipations des ménages, pas le taux de chômage publié.",
+    },
     "recorded_safety": {
         "label": "Délinquance enregistrée",
         "area": "Sécurité",
@@ -149,6 +176,9 @@ _INDICATOR_CONTRACT_ROWS = [
     ("valid_residence_titles", "included", "stock", "Total annuel de la ligne Total des stocks valides au 31 décembre.", "Aucun; stock administratif de documents", "France entière", "2013–2025 dans les vintages actuels; annuel", "Ne mesure pas toute la population immigrée; 2024 exclut les Britanniques, 2025 les inclut et reste provisoire."),
     ("recorded_safety", "included", "count_and_rate", "Comptes SSMSI par catégorie; taux publié ou calculé comme compte / dénominateur × 1 000.", "Habitants ou logements selon la catégorie et le millésime du dénominateur.", "Régions et France agrégée à partir des régions", "2016–2025 dans le millésime actuel; annuel", "Faits enregistrés, non exhaustifs; unités, dénominateurs et pratiques d’enregistrement varient selon les catégories."),
     ("recorded_safety_nationality", "supporting", "count", "Nombre publié de victimes enregistrées ou de personnes mises en cause, ventilé par nationalité française ou étrangère.", "Aucun; décompte de personnes, sans taux de risque par nationalité.", "France entière (FR); pas de ventilation régionale dans cette publication", "2016–2025 dans le millésime actuel; annuel", "La nationalité n’est pas le pays de naissance; une personne mise en cause n’est pas une personne condamnée; petits effectifs masqués par le secret statistique."),
+    ("survey_consumer_confidence", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour l’indicateur synthétique de confiance des ménages.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Perception subjective; couverture de chaque indicateur et méthode à interpréter selon la source."),
+    ("survey_price_expectations", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour le solde d’opinion sur l’évolution future des prix.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Anticipations subjectives, distinctes de l’indice des prix mesuré."),
+    ("survey_unemployment_expectations", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour le solde d’opinion sur l’évolution future du chômage.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Anticipations subjectives, distinctes du taux de chômage mesuré."),
 ]
 INDICATOR_CONTRACTS = {
     indicator_id: {

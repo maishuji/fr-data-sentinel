@@ -1,0 +1,372 @@
+# Sondages et enquêtes d'opinion
+
+## Objectif
+
+Étudier l'ajout au dashboard de séries récurrentes portant sur l'opinion en France : confiance politique, perception de la situation économique, protection sociale, préoccupations et autres sujets suivis dans le temps.
+
+Ce document est un **journal de recherche et de décision**, pas la description d'une fonctionnalité déjà disponible. Il doit être mis à jour à mesure que les sources, licences, questionnaires et formats sont vérifiés.
+
+Dernier contrôle : **15 octobre 2026**.
+
+## Est-ce une bonne idée ?
+
+Oui, à condition de ne pas transformer le dashboard en agrégateur de résultats isolés.
+
+L'intérêt principal est de confronter des indicateurs objectifs à la perception du public. Par exemple, une série sur l'inflation peut être affichée à côté de l'opinion des ménages sur l'évolution des prix. Les séries récurrentes permettent aussi d'éviter de sélectionner uniquement les sondages qui confirment un récit particulier.
+
+Les principaux risques sont :
+
+- la rupture de comparabilité lorsqu'une question, une population ou un mode de collecte change ;
+- la confusion entre un résultat d'enquête et une mesure objective du phénomène étudié ;
+- la dépendance à des PDF, graphiques intégrés ou pages web difficiles à automatiser ;
+- l'absence de licence explicite pour les données produites par des organismes privés ;
+- la mise en avant de variations inférieures à la précision réelle d'un sondage.
+
+**Recommandation :** commencer avec une série institutionnelle structurée et une série annuelle de confiance bien documentée. Ne pas intégrer une source tant que sa réutilisation, ses libellés et ses ruptures méthodologiques ne sont pas établis.
+
+## Critères d'admission
+
+Une série candidate doit satisfaire les contrôles suivants :
+
+1. **Récurrence :** au moins trois vagues comparables et un calendrier identifiable.
+2. **Stabilité :** libellé de question, modalités de réponse et population suffisamment stables.
+3. **Traçabilité :** institut, commanditaire, dates de terrain, taille d'échantillon et méthode accessibles.
+4. **Accès :** résultats disponibles dans un format reproductible ; CSV, JSON ou API sont préférés.
+5. **Réutilisation :** licence ou autorisation explicite compatible avec le dashboard.
+6. **Valeur éditoriale :** série utile pour comprendre une évolution et non simple classement de personnalités.
+7. **Honnêteté statistique :** métadonnées, ruptures et incertitude présentées avec la courbe.
+
+## Résumé des candidats
+
+| Priorité | Source et série | Sujet | Fréquence | Couverture vérifiée | Accès observé | Décision provisoire |
+|---|---|---|---|---|---|---|
+| 1 | INSEE — enquête Camme | Confiance et anticipations des ménages | Mensuelle | Dispositif depuis 1958 ; mensuel depuis janvier 1987 | Résultats mensuels et séries INSEE ; microdonnées chercheurs en N+1 | **Pilote recommandé** |
+| 2 | CEVIPOF — Baromètre de la confiance politique | Confiance sociale, politique et institutionnelle | Annuelle, avec vagues supplémentaires | Vagues publiées de 2010 à 2026 ; rétrospective 2009–2024 | Résultats par vague principalement en PDF | **Pertinent, extraction à qualifier** |
+| 3 | DREES — Baromètre d'opinion | Protection sociale, santé, retraites, inégalités | À confirmer précisément | À confirmer | Publications et éventuels jeux de données à retrouver | **En attente de vérification** |
+| 4 | Eurobaromètre | Opinions comparables en France et dans l'Union européenne | Plusieurs vagues selon le programme | Longue série annoncée, détail à vérifier indicateur par indicateur | Portail, archives GESIS et quelques jeux dérivés structurés | **Ne pas intégrer globalement** |
+| 5 | Elabe — Observatoire politique | Confiance dans l'exécutif et personnalités | Mensuelle | Historique annoncé depuis octobre 2015 | Visualisation Infogram et publications web | **Veille, pas de pipeline pour l'instant** |
+| 6 | Ipsos bva–CESI — Baromètre politique | Popularité, préoccupations, questions d'actualité | Mensuelle | Éditions reliées visibles au moins depuis janvier 2024 sur la page contrôlée | Pages, graphiques Flourish et rapports PDF | **Veille, licence et export à vérifier** |
+| Exclu | Kantar | Divers | Variable | Non vérifiée | Aucun fonds ouvert stable identifié | **Hors du premier périmètre** |
+
+La « couverture vérifiée » décrit uniquement ce que les pages officielles contrôlées permettent d'établir. Elle ne prouve pas que toutes les questions sont comparables sur toute la période.
+
+## Sources examinées
+
+### INSEE — enquête mensuelle de conjoncture auprès des ménages (Camme)
+
+La [fiche source de l'INSEE](https://www.insee.fr/fr/metadonnees/source/serie/s1208) indique que :
+
+- l'enquête recueille chaque mois l'opinion des ménages sur leur environnement économique et leur situation personnelle ;
+- elle mesure notamment les anticipations de consommation et d'épargne ainsi que la perception de phénomènes comme l'évolution des prix ;
+- le dispositif existe depuis 1958 et l'enquête est mensuelle depuis janvier 1987 ;
+- environ 2 600 ménages sont interrogés chaque mois en France métropolitaine, avec environ 1 800 à 2 100 répondants ;
+- les résultats sont publiés chaque mois par l'INSEE ; une partie est transmise à la Commission européenne ; les données complètes sont accessibles aux chercheurs via Progedo en N+1.
+
+**Pourquoi la retenir :** fréquence élevée, méthodologie publique et série directement adaptée à une visualisation temporelle.
+
+**Indicateurs candidats :** indicateur synthétique de confiance des ménages, opinion sur le niveau de vie, situation financière passée et future, opportunité d'épargner, chômage anticipé et prix anticipés.
+
+**Contrôles restants :**
+
+- identifier les codes exacts des séries dans l'API ou le téléchargement INSEE ;
+- relever pour chaque série la première date disponible et les éventuelles ruptures ;
+- confirmer les conditions de réutilisation propres aux séries téléchargées ;
+- choisir entre données corrigées des variations saisonnières et soldes bruts, puis documenter ce choix.
+
+### CEVIPOF — Baromètre de la confiance politique
+
+La [page officielle du CEVIPOF](https://www.sciencespo.fr/cevipof/fr/content/le-barometre-de-la-confiance-politique.html) décrit une base longitudinale portant sur la confiance en soi, dans les autres, les institutions, le personnel politique et le fonctionnement démocratique.
+
+La page répertorie les vagues 1 à 17, de janvier 2010 à février 2026, avec plusieurs vagues intermédiaires. Elle propose également une analyse rétrospective 2009–2024. En 2026, l'enquête est annoncée comme réalisée par **OpinionWay**.
+
+**Correction d'une note antérieure :** aucune preuve n'a été trouvée d'un passage du CEVIPOF à « Ipsos–CESI » en 2025. Cette mention confondait vraisemblablement le baromètre du CEVIPOF avec celui d'Ipsos bva–CESI pour *La Tribune Dimanche*. Elle ne doit pas être reprise.
+
+**Pourquoi la retenir :** profondeur historique et fort intérêt éditorial pour la confiance institutionnelle.
+
+**Limites :**
+
+- les résultats contrôlés sont surtout présentés sous forme de rapports PDF ;
+- les partenaires, pays comparés et vagues supplémentaires varient selon les éditions ;
+- l'identité du libellé et de la population doit être vérifiée question par question ;
+- la licence de réutilisation des chiffres et la possibilité de republier une série dérivée restent à confirmer.
+
+**Contrôles restants :** choisir trois à cinq questions stables, relever leur formulation exacte dans chaque vague, construire un tableau de concordance et demander une autorisation si aucune licence explicite n'est fournie.
+
+### DREES — Baromètre d'opinion
+
+La DREES est une source institutionnelle prioritaire, mais la page initialement référencée dans ce document renvoie désormais une erreur 404. Le moteur de recherche du site n'a pas fourni de résultat exploitable lors du contrôle.
+
+Le pied de page du site de la DREES annonce que, sauf mention contraire, ses contenus sont sous **Licence Ouverte 2.0**. Cela ne permet toutefois pas de conclure qu'un jeu de données précis existe, ni que d'éventuels éléments détenus par un tiers sont couverts.
+
+**Décision :** conserver le candidat, mais retirer les affirmations non vérifiées concernant une couverture postérieure ou antérieure à 2014.
+
+**Contrôles restants :** retrouver la fiche actuelle, les millésimes, les fichiers associés, la périodicité réelle, les changements de questionnaire et la licence attachée à chaque ressource.
+
+### Eurobaromètre
+
+Le portail de l'[Eurobaromètre](https://europa.eu/eurobarometer/) et le [service d'archives de GESIS](https://www.gesis.org/en/eurobarometer-data-service/home) sont les points d'entrée à examiner. L'accès automatisé à GESIS a été bloqué par une protection web pendant ce contrôle ; le contenu de l'archive n'a donc pas été validé ici.
+
+L'affirmation précédente selon laquelle la réutilisation de l'Eurobaromètre exige nécessairement une permission était trop générale. La [politique de réutilisation d'Eurostat](https://ec.europa.eu/eurostat/web/main/help/copyright-notice) autorise en principe la réutilisation des données statistiques et publications diffusées sur son site, sous réserve d'attribution et d'exceptions. Il reste néanmoins à vérifier que les ressources Eurobaromètre visées sont effectivement diffusées par Eurostat ou sous les mêmes conditions et qu'elles ne contiennent pas de droits de tiers.
+
+Un jeu structuré très ciblé a été trouvé sur data.gouv.fr : [évolution de la tolérance à la corruption en France](https://www.data.gouv.fr/datasets/afa-eurobarometre-evolution-tolerance-corruption-france), publié par les ministères économiques et financiers sous Licence Ouverte 2.0, avec exports CSV et JSON. Sa couverture déclarée ne commence qu'en 2022 : c'est un exemple exploitable, mais pas une série longue suffisante à lui seul.
+
+**Décision :** ne pas traiter « Eurobaromètre » comme une source unique. Sélectionner un indicateur précis, puis contrôler sa question, ses vagues, son fichier et sa licence.
+
+### Elabe — Observatoire politique
+
+La [page historique d'Elabe](https://elabe.fr/observatoire-politique/) annonce une série mensuelle pour *Les Echos* et Radio Classique : confiance dans l'exécutif depuis le début du quinquennat et popularité d'autres personnalités depuis octobre 2015. Elle indique une méthodologie constante de 1 000 adultes interrogés en ligne.
+
+**Point positif :** série récurrente et méthodologie synthétique publiquement décrite.
+
+**Blocages :** les valeurs sont présentées dans une visualisation Infogram ; aucun export ouvert ni licence de réutilisation n'a été identifié pendant ce contrôle. « Visible publiquement » ne signifie donc pas « donnée ouverte ».
+
+### Ipsos bva–CESI — Baromètre politique pour La Tribune Dimanche
+
+La [page du baromètre Ipsos](https://www.ipsos.com/fr-fr/barometre-politique-ipsos-la-tribune-dimanche) présente une publication mensuelle, un rapport complet, des graphiques Flourish et des liens vers les éditions précédentes. La vague contrôlée porte sur 1 000 adultes et traite notamment de la popularité, des préoccupations et des anticipations économiques.
+
+**Point positif :** les préoccupations des Français pourraient fournir des séries thématiques utiles.
+
+**Blocages :** l'historique directement visible sur la page contrôlée commence en 2024, les résultats sont surtout en PDF ou dans des graphiques intégrés, et aucune licence autorisant la republication dans le dashboard n'a été identifiée.
+
+**Attention :** ce baromètre est distinct du Baromètre de la confiance politique du CEVIPOF.
+
+### Kantar
+
+Aucun catalogue ouvert, API ou archive stable adaptée à un pipeline reproductible n'a été identifié. Kantar reste exclu du premier périmètre. Cette exclusion pourra être réexaminée uniquement si un jeu précis et une autorisation claire sont trouvés.
+
+## Plan d'ajout au dashboard
+
+### Périmètre de la première version
+
+La première version doit rester volontairement étroite :
+
+- un nouvel onglet **Opinions et confiance** dans le dashboard France ;
+- une seule source automatisée, l'enquête Camme de l'INSEE ;
+- trois séries au maximum : confiance synthétique, prix anticipés et chômage anticipé ;
+- France métropolitaine uniquement, conformément au champ de la source ;
+- aucune donnée privée ni extraction de PDF dans ce premier incrément ;
+- aucune agrégation des séries en un score global d'« humeur » ou de « déclin ».
+
+Le CEVIPOF constituera un deuxième incrément séparé après vérification des questions et des droits de réutilisation.
+
+### Étape 0 — verrouiller les données candidates
+
+**Livrable :** une fiche de décision par série Camme retenue.
+
+1. Identifier les codes exacts des séries INSEE et leur point d'accès stable.
+2. Télécharger un échantillon sans l'intégrer au pipeline de production.
+3. Vérifier la couverture, l'unité, la fréquence, les valeurs manquantes, les révisions et les ruptures.
+4. Choisir explicitement les séries CVS/CJO ou brutes ; ne jamais les mélanger dans une même courbe.
+5. Enregistrer la licence, l'URL officielle et la date de dernière mise à jour.
+6. Abandonner une série si son code, sa définition ou son historique ne peuvent pas être reproduits.
+
+**Critère de sortie :** au moins une série dispose d'un identifiant stable, d'un téléchargement reproductible et d'une documentation suffisante.
+
+### Étape 1 — étendre le contrat de données
+
+Le pipeline actuel produit un unique tableau conforme à `common-observation-v2` dans `data/silver/observations.csv` et `data/gold/indicators.csv`. Les sondages doivent rejoindre ce flux plutôt que créer un fichier parallèle.
+
+Ajouter au schéma commun les champs facultatifs suivants :
+
+| Champ proposé | Rôle |
+|---|---|
+| `survey_id` | Identifiant stable de l'enquête, par exemple `insee_camme` |
+| `question_id` | Identifiant stable de la question ou de la série |
+| `question_wording` | Formulation exacte ou libellé officiel |
+| `fieldwork_start` / `fieldwork_end` | Dates de collecte, distinctes de la publication |
+| `sample_size` | Nombre de répondants lorsque la source le publie |
+| `collection_mode` | Téléphone, web, face-à-face ou mode mixte |
+| `commissioner` | Commanditaire de l'enquête |
+| `survey_institute` | Organisme ayant réalisé l'enquête |
+| `response_basis` | Pourcentage, solde d'opinion ou indice |
+
+Pour Camme, certaines métadonnées décrivent le dispositif plutôt que chaque observation. Elles pourront être répétées dans les lignes gold afin que les exports CSV restent autonomes.
+
+Fichiers concernés :
+
+- `src/france_dashboard/pipeline.py` pour `COMMON_COLUMNS` et le numéro de schéma ;
+- `app.py` pour `COMMON_DOWNLOAD_COLUMNS` ;
+- `src/france_dashboard/quality.py` pour les règles propres aux sondages ;
+- `src/france_dashboard/catalog.py` pour les contrats des nouveaux indicateurs.
+
+**Critère de sortie :** les données existantes restent compatibles et une observation de sondage complète passe les validations.
+
+### Étape 2 — enregistrer et archiver la source INSEE
+
+Ajouter la ressource Camme dans `src/france_dashboard/sources.py` avec :
+
+- URL de téléchargement et URL de documentation distinctes ;
+- éditeur, licence, nom de fichier et millésime ;
+- identifiants exacts des séries retenues ;
+- paramètres de requête explicites, sans récupération implicite de toutes les séries INSEE.
+
+Le mécanisme existant de téléchargement doit archiver le contenu sous `data/bronze/`, puis inscrire dans le manifeste l'horodatage, le hash SHA-256, la publication et le chemin local. Le parser ne doit jamais appeler l'API en direct pendant `prepare_data` : il doit lire uniquement l'archive bronze, conformément aux autres pipelines.
+
+**Critère de sortie :** `scripts/fetch_data.py --source <source_id>` produit une archive et un manifeste reproductibles, et rejette une réponse HTML ou un fichier incomplet.
+
+### Étape 3 — créer le pipeline de sondages
+
+Créer `src/france_dashboard/survey_pipeline.py` avec des fonctions petites et testables :
+
+1. lecture de l'archive Camme et de sa métadonnée de manifeste ;
+2. sélection explicite des codes autorisés ;
+3. conversion des périodes mensuelles dans un format canonique `YYYY-MM` ;
+4. conversion des valeurs sans interpolation ;
+5. ajout des métadonnées d'enquête et des notes méthodologiques ;
+6. attribution d'un `break_id` lorsqu'une rupture officielle est connue ;
+7. retour d'une liste de `DataFrame`, comme les chargeurs existants.
+
+Brancher ensuite `load_survey_series(raw_root)` dans `prepare_data()` avant concaténation et validation.
+
+**Règles à imposer :**
+
+- aucune interpolation des mois manquants ;
+- aucune conversion d'un solde d'opinion en pourcentage ;
+- aucune fusion de séries brutes et CVS/CJO ;
+- aucune réécriture silencieuse d'un millésime déjà archivé ;
+- un changement de question, champ ou méthode crée une rupture, pas une courbe artificiellement continue.
+
+### Étape 4 — renforcer les contrôles qualité
+
+Ajouter une validation dédiée, appelée par `prepare_data()`, qui vérifie au minimum :
+
+- `survey_id`, `question_id`, `response_basis`, `population_group` et `source_id` non vides ;
+- période mensuelle au format `YYYY-MM` pour Camme ;
+- unicité de `indicator_id × period × geography_id × question_id` ;
+- unité conforme au contrat du catalogue ;
+- valeurs finies et bornes adaptées au type de réponse ;
+- cohérence des dates de terrain lorsqu'elles sont disponibles ;
+- correspondance exacte entre source, institut, champ et indicateur ;
+- rupture explicite si une méthode ou une population change.
+
+Les contrôles génériques de `validate_observations()` doivent continuer à s'appliquer.
+
+### Étape 5 — ajouter les contrats au catalogue
+
+Déclarer les indicateurs Camme dans `src/france_dashboard/catalog.py` avec les mêmes garanties que les indicateurs actuels :
+
+- libellé et aire `Opinions et confiance` ;
+- unité et type de mesure ;
+- calcul publié, sans recalcul non documenté ;
+- population et géographie ;
+- couverture temporelle effectivement chargée ;
+- URL source ;
+- limitations, caractère subjectif et éventuel ajustement saisonnier.
+
+Le catalogue généré `data/gold/indicator_catalog.json` restera ainsi la source de vérité de l'interface.
+
+### Étape 6 — construire l'onglet Opinions et confiance
+
+Ajouter dans `app.py` un onglet France distinct des comparaisons internationales. Sa première version comprendra :
+
+1. un texte expliquant la différence entre perception, solde d'opinion, indice et statistique objective ;
+2. un sélecteur d'indicateur ;
+3. une courbe mensuelle avec points visibles ;
+4. une ligne de référence à 100 uniquement pour l'indice synthétique lorsque cette référence appartient à la définition officielle ;
+5. des segments séparés aux ruptures ou lacunes, en réutilisant la logique de `_series_figure()` ;
+6. un panneau méthodologique affichant question, population, terrain, institut, source, licence et dernière période préparée ;
+7. un export CSV contenant les nouvelles colonnes de métadonnées.
+
+Ne pas ajouter les sondages à la carte « dernière valeur » de la vue d'ensemble lors du premier incrément : une variation mensuelle isolée y serait trop facile à surinterpréter.
+
+Pour éviter d'alourdir davantage `app.py`, extraire de préférence la mise en page et les fonctions de rendu dans `src/france_dashboard/survey_page.py`, sur le modèle des modules dédiés aux vues internationales.
+
+### Étape 7 — tests à écrire
+
+Créer au minimum :
+
+- `tests/test_survey_fetch.py` : validation de la réponse source et de l'archivage ;
+- `tests/test_survey_pipeline.py` : parsing, périodes mensuelles, métadonnées, valeurs manquantes et ruptures ;
+- `tests/test_survey_quality.py` : doublons, mauvaises unités, dates incohérentes et métadonnées absentes ;
+- `tests/test_survey_ui.py` : présence de l'onglet, libellés méthodologiques, segmentation des courbes et export.
+
+Ajouter des fixtures minimales sous `tests/fixtures/` plutôt que dépendre du réseau dans les tests. Les tests existants du pipeline et du dashboard doivent continuer à passer.
+
+### Étape 8 — documentation et mise en production
+
+1. Ajouter les indicateurs réellement livrés à `docs/indicator-catalog.md`.
+2. Documenter l'utilisation de l'onglet dans le `README.md` uniquement après son implémentation.
+3. Mettre à jour ce fichier avec les codes de séries, périodes, ruptures et licences vérifiés.
+4. Exécuter `make lint`, les tests ciblés, puis `make test`.
+5. Exécuter `make data` sur une archive propre et contrôler le manifeste gold.
+6. Vérifier manuellement le graphique, le panneau de source et le CSV téléchargé.
+
+Le déploiement ne nécessite pas de nouveau service : le dashboard continuera à lire le même fichier gold monté en lecture seule. Le job de rafraîchissement existant devra simplement inclure la nouvelle source.
+
+### Étape 9 — deuxième incrément CEVIPOF
+
+Ne commencer cet incrément qu'après le pilote Camme.
+
+1. Choisir trois à cinq questions stables et non des classements de personnalités.
+2. Établir la matrice `vague × question × formulation × population × méthode × valeur`.
+3. Confirmer par écrit la licence ou l'autorisation de réutilisation.
+4. Préparer un fichier source versionné et vérifiable ; éviter un scraper PDF fragile exécuté à chaque rafraîchissement.
+5. Utiliser des périodes de vague et non de simples années lorsque plusieurs vagues existent la même année.
+6. Afficher séparément les vagues exceptionnelles ou panels réinterrogés.
+
+### Ordre de livraison recommandé
+
+| Lot | Contenu | Dépendance | Résultat vérifiable |
+|---|---|---|---|
+| A | Audit technique Camme | Aucune | Codes et fichier source validés |
+| B | Schéma et validations | Lot A | Fixture de sondage acceptée, cas invalides rejetés |
+| C | Fetch et pipeline Camme | Lot B | Observations présentes dans silver/gold |
+| D | Catalogue et onglet Dash | Lot C | Courbe, méthode et CSV disponibles |
+| E | Documentation et validation globale | Lot D | Lint, tests et génération complète réussis |
+| F | Étude CEVIPOF | Pilote Camme validé | Décision d'intégration étayée |
+
+### Définition de terminé pour le pilote
+
+Le pilote Camme est terminé seulement si :
+
+- la source est téléchargée et archivée automatiquement ;
+- les observations sont reproductibles depuis le bronze ;
+- les métadonnées permettent d'interpréter chaque valeur exportée ;
+- les ruptures et absences ne sont pas reliées graphiquement ;
+- l'interface distingue clairement perception et mesure objective ;
+- la licence et la source officielle sont visibles ;
+- les tests ciblés et la suite complète passent ;
+- aucun sondage privé ou chiffre extrait manuellement n'est présenté comme automatiquement maintenu.
+
+## Présentation recommandée dans le dashboard
+
+Chaque graphique issu d'un sondage devrait afficher :
+
+- la formulation exacte ou un lien direct vers celle-ci ;
+- la population interrogée, la taille de l'échantillon et le mode de collecte ;
+- la période de terrain, distincte de la date de publication ;
+- l'institut et le commanditaire ;
+- l'unité : pourcentage, solde d'opinion ou indice ;
+- les changements de méthode et les vagues exceptionnelles ;
+- la source et la licence ;
+- une note indiquant que les écarts faibles ne doivent pas être surinterprétés.
+
+Les courbes de popularité de personnalités doivent rester secondaires : les personnes testées et le contexte changent trop souvent pour constituer le socle du dashboard.
+
+## Registre des points de contrôle
+
+- [x] Confirmer l'existence et la fréquence mensuelle de Camme.
+- [x] Confirmer la liste publique des vagues CEVIPOF 2010–2026.
+- [x] Corriger la confusion CEVIPOF / Ipsos bva–CESI.
+- [x] Vérifier qu'Elabe annonce une série mensuelle depuis octobre 2015.
+- [x] Identifier au moins un export Eurobaromètre dérivé en CSV/JSON sous Licence Ouverte.
+- [ ] Identifier les codes de séries Camme et tester leur téléchargement automatisé.
+- [ ] Vérifier les ruptures de séries Camme.
+- [ ] Retrouver la page et les jeux de données actuels du Baromètre d'opinion de la DREES.
+- [ ] Vérifier les libellés CEVIPOF retenus vague par vague.
+- [ ] Clarifier par écrit la licence du CEVIPOF.
+- [ ] Vérifier la licence de chaque ressource Eurobaromètre retenue.
+- [ ] Vérifier s'il existe un export autorisé pour Elabe et Ipsos.
+- [ ] Définir la représentation de l'incertitude et des ruptures dans l'interface.
+
+## Sources de référence
+
+- [INSEE — enquête Camme](https://www.insee.fr/fr/metadonnees/source/serie/s1208)
+- [CEVIPOF — Baromètre de la confiance politique](https://www.sciencespo.fr/cevipof/fr/content/le-barometre-de-la-confiance-politique.html)
+- [Portail Eurobaromètre](https://europa.eu/eurobarometer/)
+- [GESIS — Eurobarometer Data Service](https://www.gesis.org/en/eurobarometer-data-service/home)
+- [Eurostat — réutilisation des données](https://ec.europa.eu/eurostat/web/main/help/copyright-notice)
+- [data.gouv.fr — licences de réutilisation](https://www.data.gouv.fr/fr/pages/legal/licences/)
+- [AFA — évolution de la tolérance à la corruption](https://www.data.gouv.fr/datasets/afa-eurobarometre-evolution-tolerance-corruption-france)
+- [Elabe — Baromètre politique, évolutions et historiques](https://elabe.fr/observatoire-politique/)
+- [Ipsos — Baromètre politique Ipsos bva–CESI](https://www.ipsos.com/fr-fr/barometre-politique-ipsos-la-tribune-dimanche)

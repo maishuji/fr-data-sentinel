@@ -79,7 +79,7 @@ def country_options(region: str = "all") -> list[dict[str, str]]:
 
 def default_country_codes(data: pd.DataFrame, region: str = "all") -> list[str]:
     """Select available countries for a region, preferring a readable default set."""
-    rows = international_rows(data, next(iter(INTERNATIONAL_INDICATORS)))
+    rows = international_rows(data, "international_gdp_per_capita_ppp")
     available = set(rows["geography_id"]) if "geography_id" in rows else set()
     options = [option["value"] for option in country_options(region) if option["value"] in available]
     preferred = ["FR", "DE", "ES", "IT", "JP", "KR", "TW", "CN"]

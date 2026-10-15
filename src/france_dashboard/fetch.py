@@ -110,7 +110,12 @@ def _wdi_content(session, content, spec):
             observations.extend(extra[1])
         metadata = {**metadata, "pages": 1, "original_pages": page_metadata}
         document = [metadata, observations]
-    vintage, rows = parse_wdi(document, spec["wdi_country"], spec["wdi_indicator"])
+    expected_countries = set(spec.get("wdi_countries", ()))
+    if expected_countries:
+        for row in observations:
+            if row.get("countryiso3code") not in expected_countries:
+                raise ValueError("Unexpected WDI country")
+    vintage, rows = parse_wdi(document, spec.get("wdi_country"), spec["wdi_indicator"])
     if not any(row["value"] is not None for row in rows):
         raise ValueError("WDI series has no available observations")
     return json.dumps(document, ensure_ascii=False).encode("utf-8"), vintage
@@ -210,7 +215,7 @@ def fetch_all(
                     addiction_metadata["dataset_updated_at"] = api_updates[0]
                 if "original_source_url" in spec:
                     addiction_metadata["original_source_url"] = spec["original_source_url"]
-            if "wdi_country" in spec:
+            if "wdi_indicator" in spec:
                 content, vintage = _wdi_content(session, content, spec)
             if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
                 print(f"Unchanged: {source_id} ({old_path.name})")

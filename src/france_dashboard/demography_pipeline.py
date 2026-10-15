@@ -41,9 +41,10 @@ def parse_wdi(document, country=None, indicator=None):
         if indicator and row.get("indicator", {}).get("id") != indicator:
             raise ValueError("Unexpected WDI indicator")
         year = int(row["date"])
-        if year in seen:
-            raise ValueError("Duplicate WDI year")
-        seen.add(year)
+        observation_key = (row.get("countryiso3code"), year) if country is None else year
+        if observation_key in seen:
+            raise ValueError("Duplicate WDI country/year")
+        seen.add(observation_key)
         if row["value"] is not None and not math.isfinite(float(row["value"])):
             raise ValueError("Nonfinite WDI value")
     return metadata, sorted(observations, key=lambda row: int(row["date"]))

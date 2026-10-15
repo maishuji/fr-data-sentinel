@@ -91,6 +91,54 @@ def _uis_country_codes(table: pd.DataFrame) -> dict[str, tuple[str, str]]:
     return result
 
 
+def load_taiwan_moe_completion(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]:
+    """Load Taiwan's national upper-secondary completion series from the MOE PDF."""
+    path, metadata = _source_path(raw_root, "taiwan_moe_completion")
+    if path is None:
+        return []
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(str(path)).pages)
+    if "中等以下教育完成率" not in text or "高級中等教育" not in text:
+        raise ValueError("Unexpected Taiwan MOE completion report")
+    records = []
+    pattern = re.compile(r"(?m)^\s*(202[1-4])年\s+((?:\d+\.\d+\s+){8}\d+\.\d+)")
+    indicator = INTERNATIONAL_INDICATORS["uis_upper_secondary_completion_rate"]
+    for match in pattern.finditer(text):
+        values = [float(value) for value in match.group(2).split()]
+        if len(values) != 9:
+            raise ValueError("Unexpected Taiwan MOE completion row")
+        year = match.group(1)
+        records.append(
+            {
+                "indicator_id": "uis_upper_secondary_completion_rate",
+                "period": year,
+                "geography_id": "TW",
+                "geography_name": display_country_name("TW"),
+                "value": values[6],
+                "unit": indicator["unit"],
+                "denominator": "population aged 20–22",
+                "denominator_year": year,
+                "population_group": "Population aged 20–22 having completed or attended upper-secondary education",
+                "source_id": "taiwan_moe",
+                "source_release": metadata.get("source_release", "release not recorded"),
+                "retrieved_at": metadata.get("retrieved_at", "not recorded"),
+                "status": "published national series",
+                "break_id": "taiwan_moe_2021" if year == "2021" else "",
+                "notes": (
+                    "Taiwan MOE national indicator: completed or attended upper-secondary education "
+                    "among the population aged 20–22. It is a national context series, not a UIS "
+                    "cohort estimate; definition and source break limit direct comparison."
+                ),
+                "comparison_group": "international",
+                "source_entity": "Taiwan (ROC)",
+                "comparability": "limited",
+                "reference_type": "annual",
+            }
+        )
+    if not records:
+        raise ValueError("Taiwan MOE report contains no completion rows")
+    return [pd.DataFrame(records)]
+
+
 def load_uis_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]:
     """Load UIS completion-rate observations from the SDG bulk archive."""
     path, metadata = _source_path(raw_root, "unesco_uis_sdg")

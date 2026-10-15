@@ -66,12 +66,16 @@ La [fiche source de l'INSEE](https://www.insee.fr/fr/metadonnees/source/serie/s1
 
 **Indicateurs candidats :** indicateur synthétique de confiance des ménages, opinion sur le niveau de vie, situation financière passée et future, opportunité d'épargner, chômage anticipé et prix anticipés.
 
-**Contrôles restants :**
+**Résultat de l'audit Camme (pilote intégré) :**
 
-- identifier les codes exacts des séries dans l'API ou le téléchargement INSEE ;
-- relever pour chaque série la première date disponible et les éventuelles ruptures ;
-- confirmer les conditions de réutilisation propres aux séries téléchargées ;
-- choisir entre données corrigées des variations saisonnières et soldes bruts, puis documenter ce choix.
+- récupération automatisée via l'API SDMX BDM publique de l'Insee ; les données archivées sont ensuite la seule entrée du pipeline de préparation ;
+- séries vérifiées : `001587668` (confiance synthétique), `000857192` (anticipations de prix) et `000857190` (anticipations de chômage) ;
+- l'instantané contrôlé contient 477 observations par série, de 1987-01 à 2026-09 ; la couverture est celle de l'extraction auditée et pourra évoluer lors des mises à jour ;
+- les trois séries sont des soldes d'opinion CVS, unité source `SO` ; elles ne sont ni des pourcentages ni des indices base 100 ;
+- les contrôles automatisés valident les codes attendus, unités, périodes mensuelles et métadonnées. Les trous restent manquants et interrompent les courbes ;
+- les données téléchargées sont diffusées dans les conditions de réutilisation de la statistique publique de l'Insee ; la source officielle et ses limites sont liées dans l'interface.
+
+Les libellés de question ne sont pas nécessairement une transcription du questionnaire brut : l'interface les présente comme libellés Insee. L'extrait BDM ne fournit pas par observation les dates de terrain ni les effectifs exacts ; la note d'interface précise la fourchette générale publiée par l'Insee. Les éventuelles ruptures de méthode doivent continuer à être surveillées au fil des mises à jour.
 
 ### CEVIPOF — Baromètre de la confiance politique
 
@@ -345,19 +349,25 @@ Les courbes de popularité de personnalités doivent rester secondaires : les pe
 
 ## Registre des points de contrôle
 
+**État au 15 octobre 2026 :** pilote Insee Camme intégré (archivage, préparation,
+catalogue, onglet et export CSV). Le dernier instantané réseau contrôlé va de
+1987-01 à 2026-09. La validation complète du dépôt doit être relancée après la
+finalisation de cette livraison. Le CEVIPOF reste le prochain incrément et n'est
+pas présenté dans le dashboard.
+
 - [x] Confirmer l'existence et la fréquence mensuelle de Camme.
 - [x] Confirmer la liste publique des vagues CEVIPOF 2010–2026.
 - [x] Corriger la confusion CEVIPOF / Ipsos bva–CESI.
 - [x] Vérifier qu'Elabe annonce une série mensuelle depuis octobre 2015.
 - [x] Identifier au moins un export Eurobaromètre dérivé en CSV/JSON sous Licence Ouverte.
-- [ ] Identifier les codes de séries Camme et tester leur téléchargement automatisé.
-- [ ] Vérifier les ruptures de séries Camme.
+- [x] Identifier les trois codes de séries Camme retenus et tester leur téléchargement automatisé.
+- [x] Vérifier la période, l'unité source et le caractère CVS des séries du pilote ; poursuivre la surveillance des ruptures lors des mises à jour.
 - [ ] Retrouver la page et les jeux de données actuels du Baromètre d'opinion de la DREES.
 - [ ] Vérifier les libellés CEVIPOF retenus vague par vague.
 - [ ] Clarifier par écrit la licence du CEVIPOF.
 - [ ] Vérifier la licence de chaque ressource Eurobaromètre retenue.
 - [ ] Vérifier s'il existe un export autorisé pour Elabe et Ipsos.
-- [ ] Définir la représentation de l'incertitude et des ruptures dans l'interface.
+- [x] Définir la représentation des lacunes/ruptures dans l'interface (courbes segmentées ; aucune interpolation).
 
 ## Sources de référence
 

@@ -67,6 +67,19 @@ Eurostat public-debt-to-GDP series.
   2024 value is provisional. The dashboard does not connect incompatible
   segments across the break.
 
+## Opinion surveys
+
+The France dashboard includes three monthly Insee Camme opinion-balance series:
+`survey_consumer_confidence`, `survey_price_expectations`, and
+`survey_unemployment_expectations`. The current audited BDM SDMX snapshot spans
+1987-01 to 2026-09 (477 monthly observations per series). They are seasonally
+adjusted balances (`SO`), not percentages, price inflation, or measured
+unemployment. They describe opinions/expectations among households in
+metropolitan France. The application keeps survey provenance in the observation
+exports and displays the source and methodological limits next to the chart.
+See [survey research and implementation notes](surveys.md) for series IDs,
+archive/rebuild procedure, and the deferred CEVIPOF investigation.
+
 Every observation retains its source ID, release, retrieval time, status,
 break ID, and notes. Source revisions create a new archived release instead of
 silently overwriting history.

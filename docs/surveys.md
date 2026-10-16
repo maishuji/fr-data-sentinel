@@ -102,7 +102,7 @@ La page répertorie les vagues 1 à 17, de janvier 2010 à février 2026, avec p
 
 Le [catalogue officiel DREES](https://data.drees.solidarites-sante.gouv.fr/explore/dataset/431_le-barometre-d-opinion/) et son [API de métadonnées](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion) listent des pièces jointes annuelles. La licence déclarée **Licence Ouverte v2.0 (Etalab)** porte sur ce jeu de données ; la fiche de l'enquête demande en outre de citer « Source : Baromètre d'opinion Drees, annéeX - annéeY » pour la période utilisée. Cela concerne les résultats diffusés ; les microdonnées ne sont pas nécessaires au dashboard.
 
-**Extraction auditée (classeur agrégé, sans données individuelles) :** [tris à plat complets 2025, XLSX](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion/attachments/2025_barometre_drees_tap_complets_v2_xlsx). Téléchargement HTTP 200 le 16 octobre 2026 ; le classeur contient 203 feuilles, dont un sommaire et des colonnes annuelles de résultats pondérés. Quatre couples question/modalité candidats, vérifiés dans ce classeur uniquement :
+**Extraction auditée (classeur agrégé, sans données individuelles) :** [tris à plat complets 2025, XLSX](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion/attachments/2025_barometre_drees_tap_complets_v2_xlsx). Téléchargement HTTP 200 le 16 octobre 2026 ; le classeur contient 203 feuilles, dont un sommaire et des colonnes annuelles de résultats pondérés. Quatre couples question/modalité candidats relevés dans ce classeur :
 
 | Code (feuille) | Libellé abrégé de la question / réponse | Couverture non vide constatée | 2025 (% pondéré) |
 |---|---|---|---:|
@@ -120,6 +120,14 @@ Le [classeur rétrospectif 2024](https://data.drees.solidarites-sante.gouv.fr/ap
 **Limites de reproductibilité :** le jeu Opendatasoft est un *catalogue de pièces jointes sans lignes de données* (`has_records: false`). Son export CSV/JSON peut donc être vide et n'est pas une série agrégée. D'autres pièces jointes CSV sont décrites comme microdonnées ; ne pas les ingérer pour cette visualisation. La [fiche fédérée data.gouv.fr](https://www.data.gouv.fr/datasets/le-barometre-dopinion) signale plusieurs anciennes pièces jointes en 404 et affiche une couverture temporelle qui ne reflète pas nécessairement les fichiers récents : privilégier l'API DREES et valider chaque ressource avant archivage.
 
 **Décision :** priorité au pilote DREES *agrégé*, mais **pas encore de publication dans le dashboard**. Vérifier la formulation exacte et la population sur au moins un troisième questionnaire plus ancien, ainsi que les changements d'institut/mode, puis choisir une extraction versionnée du classeur rétrospectif avec provenance et tests de couverture. Comparer les nouvelles éditions avant de remplacer les valeurs historiques ; l'absence de révision constatée entre 2024 et 2025 ne garantit pas les mises à jour futures.
+
+**Séquence technique après levée de ce contrôle :**
+
+1. Archiver **uniquement** le classeur officiel de tris à plat agrégés, avec millésime, URL, licence et empreinte ; ne pas utiliser les CSV de microdonnées ni l'export CSV vide du catalogue. Échouer en cas de feuille ou de question attendue absente au lieu de produire une courbe tronquée.
+2. Retrouver les feuilles par `IN02`, `IN03`, `PE01`, `PE02` dans le sommaire, puis valider la modalité exacte et lire la colonne **pourcentage pondéré** à côté de l'effectif. Ne jamais figer les numéros de feuilles. Conserver les périodes comme années et 2003 comme lacune.
+3. Étendre les contrats et contrôles dans `catalog.py` et `quality.py` selon la source : le contrôle `survey_id == insee_camme`, période `YYYY-MM`, unité solde et mode téléphonique ne s'applique **pas** à DREES (`YYYY`, `%`, face à face en 2025). Ne pas remplir artificiellement les dates de terrain ou les effectifs des autres années.
+4. Ajouter un rendu annuel séparé dans l'onglet *Opinions et confiance* ; ne pas envoyer des années `YYYY` dans `build_survey_figure()` qui attend `YYYY-MM`. Présenter l'unité %, la réponse mesurée, le mode et la citation DREES dans le graphique, la note et le CSV.
+5. Tester sur des fixtures de classeurs où les feuilles changent de numéro, où 2003 manque et où une modalité ou une question change ; contrôler la conservation du Gold précédent en cas de téléchargement ou de parsing invalide, ainsi que l'impact du nouveau jeu sur la publication stricte Camme.
 
 ### Eurobaromètre
 

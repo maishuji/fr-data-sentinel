@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the normalized indicator table from locally available source files."""
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -10,8 +11,14 @@ from france_dashboard.pipeline import prepare_data  # noqa: E402
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--allow-partial", action="store_true",
+        help="Build incomplete local data without Camme (not for publishing).",
+    )
+    args = parser.parse_args()
     try:
-        frame = prepare_data()
+        frame = prepare_data(require_camme=not args.allow_partial)
     except (FileNotFoundError, ValueError) as error:
         print(f"Unable to prepare data: {error}")
         return 1

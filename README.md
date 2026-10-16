@@ -17,13 +17,23 @@ make run
 `uv.lock` is the authoritative dependency lockfile. `make create-env` is an
 alias for `uv sync`; no manual activation or pip requirements file is needed.
 
-`make data` downloads the registered public releases and creates the medallion outputs under `data/silver/` and `data/gold/`. The app reads `data/gold/indicators.csv`; `data/processed/` remains a compatibility copy during migration. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
+`make data` downloads the registered public releases, including Camme, and creates the medallion outputs under `data/silver/` and `data/gold/`. The app reads `data/gold/indicators.csv`; `data/processed/` remains a compatibility copy during migration. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
 
 To rebuild charts from already downloaded files without fetching updates:
 
 ```bash
 make prepare-data
 make run
+```
+
+`make prepare-data` now requires a valid local Camme archive and preserves the
+previous Gold output if it is missing. Fetch it with
+`uv run --locked python scripts/fetch_data.py --source insee_camme` first. For
+fixture exploration only, the following command still permits incomplete data;
+do not use that output for publication:
+
+```bash
+uv run --locked python scripts/prepare_data.py --allow-partial
 ```
 
 ## Quality checks

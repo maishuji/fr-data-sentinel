@@ -18,7 +18,12 @@ Set FRANCE_DATA_ROOT to the mounted project root in the Airflow deployment; the
 DAG reads and writes its data/ child. The DAG uses refresh=True so a scheduled
 run checks the registered official sources and archives a new release when the
 content changes. A failed refresh leaves the previous gold snapshot available
-because the publication task is downstream of the archive task.
+because the publication task is downstream of the archive task. The shared
+publication runner also requires a valid archived INSEE Camme release before
+writing any Gold outputs. This prevents an older or incomplete bronze snapshot
+(including `FRANCE_REFRESH_MODE=reuse`) from silently removing all three survey
+series from the dashboard. If the archive is missing, fetch `insee_camme` on the
+same data volume before rerunning the publication task.
 
 For local recovery, use:
 
@@ -38,4 +43,6 @@ The local Make/CLI commands remain available if Airflow is unavailable.
 
 For an offline DAG smoke test against an already archived bronze snapshot, set
 FRANCE_REFRESH_MODE=reuse. Production and scheduled runs should leave this
-unset so the DAG checks for new official releases.
+unset so the DAG checks for new official releases. The archive task includes
+`insee_camme` through the shared source registry; no separate Airflow task is
+needed.

@@ -28,7 +28,11 @@ class RefreshRunnerTests(unittest.TestCase):
                 {"indicator_id": "one", "period": "2024"},
             ])
 
-            with patch("france_dashboard.refresh.fetch_all", return_value=(3, 0)) as fetch_mock,                     patch("france_dashboard.refresh.prepare_data", return_value=frame) as prepare_mock:
+            with (
+                patch("france_dashboard.refresh.fetch_all", return_value=(3, 0)) as fetch_mock,
+                patch("france_dashboard.refresh.load_survey_series", return_value=[frame]),
+                patch("france_dashboard.refresh.prepare_data", return_value=frame) as prepare_mock,
+            ):
                 result = run_refresh(data_root, refresh=True)
 
             fetch_mock.assert_called_once_with(raw_root=data_root / "bronze", refresh=True)
@@ -55,10 +59,60 @@ class RefreshRunnerTests(unittest.TestCase):
             self.assertEqual(events[-1]["event"], "refresh_failed")
             self.assertIn("failed to download", events[-1]["error"])
 
+    def test_missing_camme_archive_does_not_replace_existing_gold(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_root = Path(temporary)
+            gold_root = data_root / "gold"
+            gold_root.mkdir()
+            previous = gold_root / "indicators.csv"
+            previous.write_text("previous gold snapshot\n", encoding="utf-8")
+
+            with (
+                patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
+                patch("france_dashboard.refresh.prepare_data") as prepare_mock,
+            ):
+                with self.assertRaisesRegex(RefreshError, "Camme.*archive"):
+                    run_refresh(data_root)
+
+            prepare_mock.assert_not_called()
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
+            events = self._events(data_root / "logs" / "refresh.jsonl")
+            self.assertEqual(events[-2]["event"], "publication_failed")
+            self.assertEqual(events[-1]["event"], "refresh_failed")
+
+    def test_invalid_camme_archive_does_not_replace_existing_gold(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_root = Path(temporary)
+            gold_root = data_root / "gold"
+            gold_root.mkdir()
+            previous = gold_root / "indicators.csv"
+            previous.write_text("previous gold snapshot\n", encoding="utf-8")
+            bronze_root = data_root / "bronze"
+            bronze_root.mkdir()
+            (bronze_root / "camme.xml").write_text("not XML", encoding="utf-8")
+            (bronze_root / "manifest.json").write_text(
+                json.dumps({"sources": {"insee_camme": {"path": "camme.xml"}}}),
+                encoding="utf-8",
+            )
+
+            with (
+                patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
+                patch("france_dashboard.refresh.prepare_data") as prepare_mock,
+            ):
+                with self.assertRaisesRegex(ValueError, "not valid SDMX XML"):
+                    run_refresh(data_root)
+
+            prepare_mock.assert_not_called()
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
+
     def test_publication_failure_is_logged_and_propagated(self):
         with tempfile.TemporaryDirectory() as temporary:
             data_root = Path(temporary)
-            with patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),                     patch("france_dashboard.refresh.prepare_data", side_effect=ValueError("schema changed")):
+            with (
+                patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
+                patch("france_dashboard.refresh.load_survey_series", return_value=[pd.DataFrame()]),
+                patch("france_dashboard.refresh.prepare_data", side_effect=ValueError("schema changed")),
+            ):
                 with self.assertRaisesRegex(ValueError, "schema changed"):
                     run_refresh(data_root)
 

@@ -10,6 +10,7 @@ from typing import Any
 
 from .fetch import fetch_all
 from .pipeline import prepare_data
+from .survey_pipeline import load_survey_series
 
 DEFAULT_LOG_NAME = "refresh.jsonl"
 
@@ -84,6 +85,10 @@ def publish_silver_and_gold(
     resolved_log_path = _log_path(data_root, log_path)
     _event(resolved_log_path, "publication_started")
     try:
+        if not load_survey_series(data_root / "bronze"):
+            raise RefreshError(
+                "Camme archive missing: fetch insee_camme before publishing gold data."
+            )
         frame = prepare_data(
             raw_root=data_root / "bronze",
             fallback_root=data_root,

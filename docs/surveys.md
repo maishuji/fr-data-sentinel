@@ -4,9 +4,9 @@
 
 Étudier l'ajout au dashboard de séries récurrentes portant sur l'opinion en France : confiance politique, perception de la situation économique, protection sociale, préoccupations et autres sujets suivis dans le temps.
 
-Ce document est un **journal de recherche et de décision**, pas la description d'une fonctionnalité déjà disponible. Il doit être mis à jour à mesure que les sources, licences, questionnaires et formats sont vérifiés.
+Ce document est un **journal de recherche et de décision** : le pilote Camme est disponible, mais les autres sources restent candidates. Il doit être mis à jour à mesure que les sources, licences, questionnaires et formats sont vérifiés.
 
-Dernier contrôle : **15 octobre 2026**.
+Dernier contrôle : **16 octobre 2026**.
 
 ## Est-ce une bonne idée ?
 
@@ -42,7 +42,7 @@ Une série candidate doit satisfaire les contrôles suivants :
 |---|---|---|---|---|---|---|
 | 1 | INSEE — enquête Camme | Confiance et anticipations des ménages | Mensuelle | Dispositif depuis 1958 ; mensuel depuis janvier 1987 | Résultats mensuels et séries INSEE ; microdonnées chercheurs en N+1 | **Pilote intégré** |
 | 2 | CEVIPOF — Baromètre de la confiance politique | Confiance sociale, politique et institutionnelle | Annuelle, avec vagues supplémentaires | Vagues publiées de 2010 à 2026 ; rétrospective 2009–2024 | Résultats par vague principalement en PDF | **No-go : questions et droits non vérifiés** |
-| 3 | DREES — Baromètre d'opinion | Protection sociale, santé, retraites, inégalités | À confirmer précisément | À confirmer | Publications et éventuels jeux de données à retrouver | **En attente de vérification** |
+| 3 | DREES — Baromètre d'opinion | Protection sociale, santé, retraites, inégalités | Annuelle ; certaines questions alternées | Enquête depuis 2000 ; quatre séries candidates observées sur 2000–2025 sauf 2003 | Catalogue officiel, tableaux agrégés Excel, questionnaires et données CSV | **Candidat prioritaire ; concordance à auditer avant publication** |
 | 4 | Eurobaromètre | Opinions comparables en France et dans l'Union européenne | Plusieurs vagues selon le programme | Longue série annoncée, détail à vérifier indicateur par indicateur | Portail, archives GESIS et quelques jeux dérivés structurés | **Ne pas intégrer globalement** |
 | 5 | Elabe — Observatoire politique | Confiance dans l'exécutif et personnalités | Mensuelle | Historique annoncé depuis octobre 2015 | Visualisation Infogram et publications web | **Veille, pas de pipeline pour l'instant** |
 | 6 | Ipsos bva–CESI — Baromètre politique | Popularité, préoccupations, questions d'actualité | Mensuelle | Éditions reliées visibles au moins depuis janvier 2024 sur la page contrôlée | Pages, graphiques Flourish et rapports PDF | **Veille, licence et export à vérifier** |
@@ -98,13 +98,28 @@ La page répertorie les vagues 1 à 17, de janvier 2010 à février 2026, avec p
 
 ### DREES — Baromètre d'opinion
 
-La DREES est une source institutionnelle prioritaire, mais la page initialement référencée dans ce document renvoie désormais une erreur 404. Le moteur de recherche du site n'a pas fourni de résultat exploitable lors du contrôle.
+**Point de contrôle du 16 octobre 2026 :** la [fiche officielle de l'enquête](https://drees.solidarites-sante.gouv.fr/sources-outils-et-enquetes/le-barometre-dopinion-de-la-drees) est accessible et indique un suivi **annuel depuis 2000** sur la santé, la protection sociale et les inégalités. Certains modules reviennent seulement une année sur deux ; ne pas supposer que toute question est annuelle. La page renvoie à des questionnaires et à des résultats agrégés téléchargeables.
 
-Le pied de page du site de la DREES annonce que, sauf mention contraire, ses contenus sont sous **Licence Ouverte 2.0**. Cela ne permet toutefois pas de conclure qu'un jeu de données précis existe, ni que d'éventuels éléments détenus par un tiers sont couverts.
+Le [catalogue officiel DREES](https://data.drees.solidarites-sante.gouv.fr/explore/dataset/431_le-barometre-d-opinion/) et son [API de métadonnées](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion) listent des pièces jointes annuelles. La licence déclarée **Licence Ouverte v2.0 (Etalab)** porte sur ce jeu de données ; la fiche de l'enquête demande en outre de citer « Source : Baromètre d'opinion Drees, annéeX - annéeY » pour la période utilisée. Cela concerne les résultats diffusés ; les microdonnées ne sont pas nécessaires au dashboard.
 
-**Décision :** conserver le candidat, mais retirer les affirmations non vérifiées concernant une couverture postérieure ou antérieure à 2014.
+**Extraction auditée (classeur agrégé, sans données individuelles) :** [tris à plat complets 2025, XLSX](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion/attachments/2025_barometre_drees_tap_complets_v2_xlsx). Téléchargement HTTP 200 le 16 octobre 2026 ; le classeur contient 203 feuilles, dont un sommaire et des colonnes annuelles de résultats pondérés. Quatre couples question/modalité candidats, vérifiés dans ce classeur uniquement :
 
-**Contrôles restants :** retrouver la fiche actuelle, les millésimes, les fichiers associés, la périodicité réelle, les changements de questionnaire et la licence attachée à chaque ressource.
+| Code (feuille) | Libellé abrégé de la question / réponse | Couverture non vide constatée | 2025 (% pondéré) |
+|---|---|---|---:|
+| IN02 (45) | Inégalités en France depuis cinq ans / « Ont plutôt augmenté » | 2000–2025, sauf 2003 | 85,70 |
+| IN03 (46) | Inégalités en France à l'avenir / « Vont plutôt augmenter » | 2000–2025, sauf 2003 | 86,46 |
+| PE01 (52) | Pauvreté et exclusion en France depuis cinq ans / « Ont augmenté » | 2000–2025, sauf 2003 | 92,08 |
+| PE02 (53) | Pauvreté et exclusion en France à l'avenir / « Vont plutôt augmenter » | 2000–2025, sauf 2003 | 91,54 |
+
+Ces valeurs sont des **parts de réponses**, pas une mesure des inégalités ni du taux de pauvreté. La formulation reproduite ici est abrégée : les intitulés du classeur utilisent des points de suspension. La comparaison des [questionnaires 2024](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion/attachments/barometre2024_questionnaire_vf_pdf) et [2025](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion/attachments/barometre2025_questionnaire_vf_pdf) confirme ces quatre questions et modalités identiques sur **deux** vagues ; ils portent tous deux la mention « SOCLE 2000 - ». Cela ne démontre pas à lui seul une formulation identique sur les 25 vagues. Les colonnes adjacentes contiennent les effectifs pondérés ; ne pas les prendre pour des effectifs bruts ni utiliser la colonne d'une autre modalité. Le millésime 2003 absent ne doit pas être interpolé.
+
+La [note méthodologique 2025](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion/attachments/2025_barometre_drees_note_methodologique_pdf) indique une enquête Ipsos bva auprès de **4 002 personnes de 18 ans ou plus**, menée **en face à face du 13 octobre au 18 décembre 2025** avec quotas. Ne pas appliquer cet effectif et ces dates aux autres années. Le [questionnaire 2025](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion/attachments/barometre2025_questionnaire_vf_pdf) et les dictionnaires de variables sont également disponibles.
+
+Le [classeur rétrospectif 2024](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion/attachments/2024_barometre_drees_tap_complets_v2_xlsx) a également été téléchargé et comparé le 16 octobre 2026 : ses 24 années communes pour ces quatre modalités ont les mêmes valeurs pondérées (écart inférieur à 0,001 point). Les numéros de feuilles ont pourtant changé entre éditions (IN02 : 55 → 45 ; IN03 : 56 → 46 ; PE01 : 70 → 52 ; PE02 : 71 → 53) : un futur parseur doit repérer les **codes de question**, jamais les numéros de feuilles fixes.
+
+**Limites de reproductibilité :** le jeu Opendatasoft est un *catalogue de pièces jointes sans lignes de données* (`has_records: false`). Son export CSV/JSON peut donc être vide et n'est pas une série agrégée. D'autres pièces jointes CSV sont décrites comme microdonnées ; ne pas les ingérer pour cette visualisation. La [fiche fédérée data.gouv.fr](https://www.data.gouv.fr/datasets/le-barometre-dopinion) signale plusieurs anciennes pièces jointes en 404 et affiche une couverture temporelle qui ne reflète pas nécessairement les fichiers récents : privilégier l'API DREES et valider chaque ressource avant archivage.
+
+**Décision :** priorité au pilote DREES *agrégé*, mais **pas encore de publication dans le dashboard**. Vérifier la formulation exacte et la population sur au moins un troisième questionnaire plus ancien, ainsi que les changements d'institut/mode, puis choisir une extraction versionnée du classeur rétrospectif avec provenance et tests de couverture. Comparer les nouvelles éditions avant de remplacer les valeurs historiques ; l'absence de révision constatée entre 2024 et 2025 ne garantit pas les mises à jour futures.
 
 ### Eurobaromètre
 
@@ -365,7 +380,9 @@ pas à lui seul une licence de réutilisation.
 - [x] Identifier au moins un export Eurobaromètre dérivé en CSV/JSON sous Licence Ouverte.
 - [x] Identifier les trois codes de séries Camme retenus et tester leur téléchargement automatisé.
 - [x] Vérifier la période, l'unité source et le caractère CVS des séries du pilote ; poursuivre la surveillance des ruptures lors des mises à jour.
-- [ ] Retrouver la page et les jeux de données actuels du Baromètre d'opinion de la DREES.
+- [x] Retrouver la fiche et le catalogue officiel du Baromètre d'opinion DREES, la périodicité annuelle, la licence du jeu et l'accès aux tableaux agrégés 2025.
+- [x] Comparer les quatre questions DREES entre 2024 et 2025, leurs modalités et les 24 valeurs historiques communes des classeurs (aucune révision détectée à 0,001 point).
+- [ ] Vérifier un questionnaire DREES antérieur et la comparabilité des méthodes/populations avant intégration.
 - [ ] Vérifier les libellés CEVIPOF retenus vague par vague.
 - [ ] Clarifier par écrit la licence du CEVIPOF ; blocage de publication tant qu'une licence applicable ou une autorisation explicite n'est pas obtenue.
 - [ ] Vérifier la licence de chaque ressource Eurobaromètre retenue.
@@ -375,6 +392,8 @@ pas à lui seul une licence de réutilisation.
 ## Sources de référence
 
 - [INSEE — enquête Camme](https://www.insee.fr/fr/metadonnees/source/serie/s1208)
+- [DREES — fiche du Baromètre d'opinion](https://drees.solidarites-sante.gouv.fr/sources-outils-et-enquetes/le-barometre-dopinion-de-la-drees)
+- [DREES — catalogue des pièces jointes et licence](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/431_le-barometre-d-opinion)
 - [CEVIPOF — Baromètre de la confiance politique](https://www.sciencespo.fr/cevipof/fr/content/le-barometre-de-la-confiance-politique.html)
 - [Portail Eurobaromètre](https://europa.eu/eurobarometer/)
 - [GESIS — Eurobarometer Data Service](https://www.gesis.org/en/eurobarometer-data-service/home)

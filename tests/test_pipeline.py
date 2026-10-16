@@ -341,6 +341,27 @@ class DescriptiveComparisonTests(unittest.TestCase):
 
 
 class MedallionPublishTests(unittest.TestCase):
+    def test_strict_preparation_keeps_previous_gold_without_camme(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            gold_root = root / "gold"
+            gold_root.mkdir()
+            previous = gold_root / "indicators.csv"
+            previous.write_text("previous gold snapshot\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(FileNotFoundError, "Camme.*insee_camme"):
+                prepare_data(
+                    raw_root=root / "bronze",
+                    fallback_root=root,
+                    output_root=gold_root,
+                    silver_root=root / "silver",
+                    legacy_output_root=root / "processed",
+                    require_camme=True,
+                )
+
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
+            self.assertFalse((root / "silver").exists())
+
     def test_publishes_silver_gold_and_legacy_compatibility_outputs(self):
         source_frame = pd.DataFrame(
             [{

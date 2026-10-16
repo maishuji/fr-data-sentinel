@@ -639,8 +639,9 @@ def prepare_data(
     output_root: Path = Path("data/gold"),
     silver_root: Path = Path("data/silver"),
     legacy_output_root: Path = Path("data/processed"),
+    require_camme: bool = False,
 ) -> pd.DataFrame:
-    """Build and publish the silver and gold tables, skipping unavailable tracks.
+    """Build and publish the silver and gold tables, skipping optional tracks.
 
     ``data/processed`` remains a compatibility copy for local users during the
     medallion migration. New consumers must read the gold output.
@@ -661,7 +662,12 @@ def prepare_data(
     tables.extend(load_uis_series(raw_root))
     tables.extend(load_taiwan_moe_completion(raw_root))
     tables.extend(load_pisa_series(raw_root))
-    tables.extend(load_survey_series(raw_root))
+    surveys = load_survey_series(raw_root)
+    if require_camme and not surveys:
+        raise FileNotFoundError(
+            "Camme archive missing: fetch insee_camme before preparing gold data."
+        )
+    tables.extend(surveys)
 
     if not tables:
         raise FileNotFoundError(

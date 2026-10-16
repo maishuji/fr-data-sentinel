@@ -295,7 +295,7 @@ Ajouter des fixtures minimales sous `tests/fixtures/` plutôt que dépendre du r
 5. Exécuter `make data` sur une archive propre et contrôler le manifeste gold.
 6. Vérifier manuellement le graphique, le panneau de source et le CSV téléchargé.
 
-Le déploiement ne nécessite pas de nouveau service : le dashboard continue à lire le même fichier gold monté en lecture seule. Le job de rafraîchissement existant télécharge Camme via le registre commun ; la publication refuse désormais de remplacer le Gold si l'archive Camme manque ou n'est pas valide, y compris en mode de réutilisation hors réseau. La préparation manuelle (`make prepare-data`) reste permissive pour les sources absentes : lancer la récupération de `insee_camme` avant une reconstruction destinée au déploiement.
+Le déploiement ne nécessite pas de nouveau service : le dashboard continue à lire le même fichier gold monté en lecture seule. Le job de rafraîchissement existant télécharge Camme via le registre commun ; la publication refuse désormais de remplacer le Gold si l'archive Camme manque ou n'est pas valide, y compris en mode de réutilisation hors réseau. La préparation manuelle (`make prepare-data`) exige aussi une archive Camme valide avant d'écrire les sorties. Pour une exploration locale volontairement incomplète, `uv run --locked python scripts/prepare_data.py --allow-partial` conserve le mode permissif ; ne pas publier ces sorties.
 
 ### Étape 9 — deuxième incrément CEVIPOF
 

@@ -17,6 +17,7 @@ from .addiction_pipeline import load_addiction_series
 from .catalog import INDICATORS, REGIONS
 from .education_pipeline import load_pisa_series, load_taiwan_moe_completion, load_uis_series
 from .demography_pipeline import load_demography_series, parse_jsonstat_series
+from .drees_pipeline import load_drees_series
 from .international_pipeline import load_international_series
 from .labour_pipeline import load_ilostat_series
 from .quality import validate_international_observations, validate_observations
@@ -640,6 +641,7 @@ def prepare_data(
     silver_root: Path = Path("data/silver"),
     legacy_output_root: Path = Path("data/processed"),
     require_camme: bool = False,
+    require_drees: bool = False,
 ) -> pd.DataFrame:
     """Build and publish the silver and gold tables, skipping optional tracks.
 
@@ -668,6 +670,11 @@ def prepare_data(
             "Camme archive missing: fetch insee_camme before preparing gold data."
         )
     tables.extend(surveys)
+    drees = load_drees_series(raw_root)
+    if require_drees and not drees:
+        raise FileNotFoundError("DREES archive missing: fetch drees_barometer before preparing gold data.")
+    if drees:
+        tables.append(pd.DataFrame(drees))
 
     if not tables:
         raise FileNotFoundError(

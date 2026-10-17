@@ -184,6 +184,21 @@ INTERNATIONAL_DOWNLOADS["who_ghe_cause_mortality"] = {
 }
 
 
+DREES_SURVEY_DOWNLOAD = {
+    "drees_barometer": {
+        "url": (
+            "https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/"
+            "431_le-barometre-d-opinion/attachments/2025_barometre_drees_tap_complets_v2_xlsx"
+        ),
+        "dataset_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/431_le-barometre-d-opinion/",
+        "publisher": "Drees",
+        "license": "Licence Ouverte v2.0 (Etalab)",
+        "filename": "barometre_2025_tap.xlsx",
+        "release": "2025",
+    },
+}
+
+
 SURVEY_DOWNLOADS = {
     "insee_camme": {
         "url": (

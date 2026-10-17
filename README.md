@@ -17,7 +17,7 @@ make run
 `uv.lock` is the authoritative dependency lockfile. `make create-env` is an
 alias for `uv sync`; no manual activation or pip requirements file is needed.
 
-`make data` downloads the registered public releases, including Camme, and creates the medallion outputs under `data/silver/` and `data/gold/`. The app reads `data/gold/indicators.csv`; `data/processed/` remains a compatibility copy during migration. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
+`make data` downloads the registered public releases, including Camme and the DREES aggregate workbook, and creates the medallion outputs under `data/silver/` and `data/gold/`. The app reads `data/gold/indicators.csv`; `data/processed/` remains a compatibility copy during migration. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
 
 To rebuild charts from already downloaded files without fetching updates:
 
@@ -26,9 +26,9 @@ make prepare-data
 make run
 ```
 
-`make prepare-data` now requires a valid local Camme archive and preserves the
-previous Gold output if it is missing. Fetch it with
-`uv run --locked python scripts/fetch_data.py --source insee_camme` first. For
+`make prepare-data` requires valid local Camme and DREES aggregate archives and
+preserves the previous Gold output if either is missing. Fetch them with
+`uv run --locked python scripts/fetch_data.py --source insee_camme --source drees_barometer` first. For
 fixture exploration only, the following command still permits incomplete data;
 do not use that output for publication:
 
@@ -142,13 +142,21 @@ The **Opinions et confiance** tab shows three monthly INSEE Camme series for
 France métropolitaine: household confidence, expected price changes, and
 expected unemployment. They are seasonally adjusted opinion balances, not
 percentages or objective measures of prices and unemployment. Missing months
-break the chart line; source and methodology notes appear below the graph, and
-CSV exports include survey metadata.
+break the chart line.
 
-Fetch and prepare this source with:
+Four separate **DREES annual response shares** cover only the audited 2024 and
+2025 waves: perceptions that inequalities or poverty and exclusion have risen,
+and expectations that they will rise. These weighted percentages measure
+opinions, not actual poverty or inequalities. Earlier years in the retrospective
+workbook are intentionally excluded because question and method comparability
+has not been established for the entire period. The 2025 fieldwork information
+must not be applied to 2024. Source and scope notes accompany each chart, and
+CSV exports retain the question, selected answer, unit, raw question base, and source release.
+
+Fetch and prepare both sources with:
 
 ```bash
-uv run --locked python scripts/fetch_data.py --source insee_camme
+uv run --locked python scripts/fetch_data.py --source insee_camme --source drees_barometer
 make prepare-data
 ```
 

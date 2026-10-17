@@ -145,6 +145,38 @@ INDICATORS = {
         "source_url": "https://www.insee.fr/fr/metadonnees/source/serie/s1208",
         "note": "Série mensuelle CVS ; reflète les anticipations des ménages, pas le taux de chômage publié.",
     },
+    "survey_drees_inequality_past": {
+        "label": "Inégalités perçues en hausse depuis cinq ans",
+        "area": "Opinions et confiance", "unit": "% de réponses pondérées",
+        "description": "Part des répondants estimant que les inégalités en France ont plutôt augmenté depuis cinq ans.",
+        "source_id": "drees_barometer",
+        "source_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/431_le-barometre-d-opinion/",
+        "note": "Vagues 2024 et 2025 seulement ; opinion, pas mesure des inégalités. Source : Baromètre d'opinion Drees, 2024 - 2025.",
+    },
+    "survey_drees_inequality_future": {
+        "label": "Inégalités anticipées en hausse",
+        "area": "Opinions et confiance", "unit": "% de réponses pondérées",
+        "description": "Part des répondants estimant que les inégalités en France vont plutôt augmenter.",
+        "source_id": "drees_barometer",
+        "source_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/431_le-barometre-d-opinion/",
+        "note": "Vagues 2024 et 2025 seulement ; opinion, pas prévision statistique. Source : Baromètre d'opinion Drees, 2024 - 2025.",
+    },
+    "survey_drees_poverty_past": {
+        "label": "Pauvreté et exclusion perçues en hausse depuis cinq ans",
+        "area": "Opinions et confiance", "unit": "% de réponses pondérées",
+        "description": "Part des répondants estimant que la pauvreté et l’exclusion en France ont augmenté depuis cinq ans.",
+        "source_id": "drees_barometer",
+        "source_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/431_le-barometre-d-opinion/",
+        "note": "Vagues 2024 et 2025 seulement ; opinion, pas taux de pauvreté. Source : Baromètre d'opinion Drees, 2024 - 2025.",
+    },
+    "survey_drees_poverty_future": {
+        "label": "Pauvreté et exclusion anticipées en hausse",
+        "area": "Opinions et confiance", "unit": "% de réponses pondérées",
+        "description": "Part des répondants estimant que la pauvreté et l’exclusion en France vont plutôt augmenter.",
+        "source_id": "drees_barometer",
+        "source_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/431_le-barometre-d-opinion/",
+        "note": "Vagues 2024 et 2025 seulement ; opinion, pas prévision statistique. Source : Baromètre d'opinion Drees, 2024 - 2025.",
+    },
     "recorded_safety": {
         "label": "Délinquance enregistrée",
         "area": "Sécurité",
@@ -179,6 +211,10 @@ _INDICATOR_CONTRACT_ROWS = [
     ("survey_consumer_confidence", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour l’indicateur synthétique de confiance des ménages.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Perception subjective; couverture de chaque indicateur et méthode à interpréter selon la source."),
     ("survey_price_expectations", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour le solde d’opinion sur l’évolution future des prix.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Anticipations subjectives, distinctes de l’indice des prix mesuré."),
     ("survey_unemployment_expectations", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour le solde d’opinion sur l’évolution future du chômage.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Anticipations subjectives, distinctes du taux de chômage mesuré."),
+    ("survey_drees_inequality_past", "supporting", "weighted_response_share", "Pourcentage pondéré de la réponse « Ont plutôt augmenté » pour IN02.", "Base brute de la question DREES.", "France métropolitaine", "Annuel, 2024–2025 seulement", "Opinions sur les inégalités, pas une mesure objective."),
+    ("survey_drees_inequality_future", "supporting", "weighted_response_share", "Pourcentage pondéré de la réponse « Vont plutôt augmenter » pour IN03.", "Base brute de la question DREES.", "France métropolitaine", "Annuel, 2024–2025 seulement", "Anticipations subjectives, pas une prévision."),
+    ("survey_drees_poverty_past", "supporting", "weighted_response_share", "Pourcentage pondéré de la réponse « Ont augmenté » pour PE01.", "Base brute de la question DREES.", "France métropolitaine", "Annuel, 2024–2025 seulement", "Opinions sur la pauvreté, pas un taux de pauvreté ; 2020–2021 exclus du pilote."),
+    ("survey_drees_poverty_future", "supporting", "weighted_response_share", "Pourcentage pondéré de la réponse « Vont plutôt augmenter » pour PE02.", "Base brute de la question DREES.", "France métropolitaine", "Annuel, 2024–2025 seulement", "Anticipations subjectives, pas une prévision."),
 ]
 INDICATOR_CONTRACTS = {
     indicator_id: {

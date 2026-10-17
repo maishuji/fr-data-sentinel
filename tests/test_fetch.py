@@ -80,6 +80,7 @@ class FetchIdempotencyTests(unittest.TestCase):
                 patch("france_dashboard.fetch.DEMOGRAPHY_EUROSTAT_SERIES", {}),
                 patch("france_dashboard.fetch.INTERNATIONAL_DOWNLOADS", {}),
                 patch("france_dashboard.fetch.SURVEY_DOWNLOADS", {}),
+                patch("france_dashboard.fetch.DREES_SURVEY_DOWNLOAD", {}),
                 patch("france_dashboard.fetch.requests.Session", return_value=FakeSession(content)),
             ):
                 first = fetch_all(raw_root=raw_root, refresh=True)

@@ -15,7 +15,7 @@ class PrepareCliTests(unittest.TestCase):
             patch("scripts.prepare_data.prepare_data", return_value=pd.DataFrame({"indicator_id": ["fixture"]})) as prepare,
         ):
             self.assertEqual(main(), 0)
-        prepare.assert_called_once_with(require_camme=True)
+        prepare.assert_called_once_with(require_camme=True, require_drees=True)
 
     def test_missing_camme_archive_fails_the_command(self):
         with (
@@ -30,7 +30,7 @@ class PrepareCliTests(unittest.TestCase):
             patch("scripts.prepare_data.prepare_data", return_value=pd.DataFrame({"indicator_id": ["fixture"]})) as prepare,
         ):
             self.assertEqual(main(), 0)
-        prepare.assert_called_once_with(require_camme=False)
+        prepare.assert_called_once_with(require_camme=False, require_drees=False)
 
 
 if __name__ == "__main__":

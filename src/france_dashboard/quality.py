@@ -8,6 +8,7 @@ import re
 import pandas as pd
 
 from .countries import COUNTRIES, display_country_name
+from .drees_pipeline import DREES_QUESTIONS
 from .international import ADDICTION_INDICATORS, INTERNATIONAL_INDICATORS
 
 REQUIRED_COLUMNS = {
@@ -60,7 +61,7 @@ def validate_observations(frame: pd.DataFrame) -> None:
 
 
 def validate_survey_observations(frame: pd.DataFrame) -> None:
-    """Validate survey-specific lineage and monthly period semantics."""
+    """Validate source-specific survey lineage, periods, units and scope."""
     if "survey_id" not in frame:
         return
     rows = frame[frame["survey_id"].fillna("").astype(str).str.strip().ne("")]
@@ -70,22 +71,55 @@ def validate_survey_observations(frame: pd.DataFrame) -> None:
         "survey_id", "question_id", "question_wording", "collection_mode",
         "survey_institute", "commissioner", "response_basis", "unit",
     }
-    missing = sorted(required.difference(rows.columns))
+    drees_fields = {"fieldwork_start", "fieldwork_end", "sample_size"} if rows["survey_id"].eq("drees_barometer").any() else set()
+    missing = sorted((required | drees_fields).difference(rows.columns))
     if missing:
         raise ValueError("Survey observations are missing columns: " + ", ".join(missing))
-    for column in required:
+    for column in required - {"survey_institute"}:
         if rows[column].fillna("").astype(str).str.strip().eq("").any():
             raise ValueError(f"Survey observations contain an empty {column}.")
-    if not rows["survey_id"].eq("insee_camme").all() or not rows["geography_id"].eq("FR").all():
+    if not rows["survey_id"].isin({"insee_camme", "drees_barometer"}).all() or not rows["geography_id"].eq("FR").all():
         raise ValueError("Survey observations contain an unsupported survey or geography.")
-    if not rows["period"].astype(str).str.fullmatch(r"\d{4}-(0[1-9]|1[0-2])").all():
-        raise ValueError("Survey observations must use monthly period YYYY-MM.")
-    if not rows["response_basis"].eq("balance").all():
-        raise ValueError("Camme observations must retain the published opinion balance basis.")
-    if not rows["collection_mode"].eq("telephone").all():
-        raise ValueError("Camme observations must retain the documented telephone mode.")
-    if not rows["unit"].eq("solde d’opinion (points)").all():
-        raise ValueError("Camme observations contain an incompatible unit.")
+    camme = rows[rows["survey_id"].eq("insee_camme")]
+    if not camme.empty:
+        if camme["survey_institute"].fillna("").astype(str).str.strip().eq("").any():
+            raise ValueError("Survey observations contain an empty survey_institute.")
+        if not camme["period"].astype(str).str.fullmatch(r"\d{4}-(0[1-9]|1[0-2])").all():
+            raise ValueError("Survey observations must use monthly period YYYY-MM.")
+        if not camme["response_basis"].eq("balance").all():
+            raise ValueError("Camme observations must retain the published opinion balance basis.")
+        if not camme["collection_mode"].eq("telephone").all():
+            raise ValueError("Camme observations must retain the documented telephone mode.")
+        if not camme["unit"].eq("solde d’opinion (points)").all():
+            raise ValueError("Camme observations contain an incompatible unit.")
+    drees = rows[rows["survey_id"].eq("drees_barometer")]
+    if not drees.empty:
+        expected = (
+            drees["period"].astype(str).isin({"2024", "2025"}).all(),
+            drees["source_id"].eq("drees_barometer").all(),
+            drees["unit"].eq("% de réponses pondérées").all(),
+            drees["response_basis"].eq("weighted_percentage").all(),
+            drees["collection_mode"].eq("face_a_face").all(),
+            drees.apply(lambda row: row["indicator_id"] == DREES_QUESTIONS.get(
+                row["question_id"], (None,))[0], axis=1).all(),
+        )
+        if not all(expected):
+            raise ValueError("DREES observations have incompatible pilot metadata.")
+        numbers = pd.to_numeric(drees["value"], errors="coerce")
+        if numbers.isna().any() or not numbers.between(0, 100).all():
+            raise ValueError("DREES percentage is missing or out of range.")
+        bases = pd.to_numeric(drees["sample_size"], errors="coerce")
+        if bases.isna().any() or not bases.gt(0).all():
+            raise ValueError("DREES question base is missing or invalid.")
+        recent = drees["period"].eq("2025")
+        if (drees.loc[recent, "survey_institute"].ne("Ipsos bva").any()
+                or drees.loc[recent, "fieldwork_start"].ne("2025-10-13").any()
+                or drees.loc[recent, "fieldwork_end"].ne("2025-12-18").any()):
+            raise ValueError("DREES 2025 methodology is inconsistent with its source.")
+        if (drees.loc[~recent, "survey_institute"].fillna("").ne("").any()
+                or drees.loc[~recent, "fieldwork_start"].fillna("").ne("").any()
+                or drees.loc[~recent, "fieldwork_end"].fillna("").ne("").any()):
+            raise ValueError("DREES 2025 methodology must not be applied to 2024.")
 
 
 def validate_international_observations(frame: pd.DataFrame) -> None:

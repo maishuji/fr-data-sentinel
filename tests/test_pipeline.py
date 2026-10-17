@@ -33,7 +33,7 @@ class IndicatorCatalogTests(unittest.TestCase):
             "time_coverage",
             "limitations",
         }
-        self.assertEqual(len(INDICATORS), 21)
+        self.assertEqual(len(INDICATORS), 25)
         for indicator_id, indicator in INDICATORS.items():
             with self.subTest(indicator_id=indicator_id):
                 self.assertTrue(required.issubset(indicator))
@@ -56,6 +56,10 @@ class IndicatorCatalogTests(unittest.TestCase):
                 "survey_consumer_confidence",
                 "survey_price_expectations",
                 "survey_unemployment_expectations",
+                "survey_drees_inequality_past",
+                "survey_drees_inequality_future",
+                "survey_drees_poverty_past",
+                "survey_drees_poverty_future",
             },
         )
 

@@ -50,6 +50,24 @@ class SurveyUITests(unittest.TestCase):
         self.assertIn("taille d’échantillon", note)
         self.assertIn(INDICATORS["survey_consumer_confidence"]["source_url"], note)
 
+    def test_drees_chart_and_note_keep_annual_percentages_separate_from_camme(self):
+        rows = pd.DataFrame([
+            {"indicator_id": "survey_drees_poverty_past", "survey_id": "drees_barometer",
+             "period": year, "value": value, "sample_size": 4002, "category": "Ont augmenté",
+             "question_wording": "PE01. Selon vous, depuis 5 ans, la pauvreté et l’exclusion en France..."}
+            for year, value in (("2024", 89.51), ("2025", 92.08))
+        ])
+        figure = build_survey_figure(rows, "survey_drees_poverty_past", INDICATORS, COLORS)
+        self.assertEqual(list(figure.data[0].x), ["2024", "2025"])
+        self.assertEqual(list(figure.data[0].y), [89.51, 92.08])
+        self.assertEqual(figure.layout.yaxis.title.text, "% de réponses pondérées")
+        note = str(survey_source_note(rows, "survey_drees_poverty_past", INDICATORS))
+        self.assertIn("2024–2025", note)
+        self.assertIn("Pour 2025 seulement", note)
+        self.assertIn("Source : Baromètre d'opinion Drees", note)
+        empty = build_survey_figure(self.frame, "survey_drees_poverty_past", INDICATORS, COLORS)
+        self.assertIn("Données DREES absentes", empty.layout.annotations[0].text)
+
     def test_layout_has_survey_tab_controls_and_csv_download(self):
         client = app.server.test_client()
         layout = client.get("/_dash-layout").get_json()

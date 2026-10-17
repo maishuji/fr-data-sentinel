@@ -6,11 +6,17 @@ import pandas as pd
 import plotly.express as px
 from dash import dcc, html
 
+DREES_INDICATORS = (
+    "survey_drees_inequality_past",
+    "survey_drees_inequality_future",
+    "survey_drees_poverty_past",
+    "survey_drees_poverty_future",
+)
 SURVEY_INDICATORS = (
     "survey_consumer_confidence",
     "survey_price_expectations",
     "survey_unemployment_expectations",
-)
+) + DREES_INDICATORS
 
 
 def survey_layout(indicators: dict, colors: dict, button_style: dict):
@@ -26,12 +32,12 @@ def survey_layout(indicators: dict, colors: dict, button_style: dict):
                 [
                     html.H2("Opinions et confiance", style={"marginTop": 0}),
                     html.P(
-                        "Les soldes d’opinion décrivent les réponses des ménages ; ils ne sont ni des pourcentages "
-                        "ni des mesures objectives de l’inflation ou du chômage. Les séries affichées sont corrigées "
-                        "des variations saisonnières (CVS).",
+                        "Camme : soldes d’opinion mensuels CVS, pas des pourcentages. "
+                        "DREES : parts de réponses pondérées annuelles, 2024–2025 seulement ; "
+                        "elles ne mesurent pas objectivement la pauvreté ou les inégalités.",
                         style={"color": colors["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
                     ),
-                    html.Label("Série Camme de l’Insee"),
+                    html.Label("Série Camme (Insee) ou Baromètre DREES"),
                     dcc.Dropdown(
                         id="survey-indicator",
                         options=options,
@@ -57,7 +63,9 @@ def survey_layout(indicators: dict, colors: dict, button_style: dict):
 
 
 def build_survey_figure(data: pd.DataFrame, indicator_id: str, indicators: dict, colors: dict):
-    """Plot monthly balances as dates and break lines across missing months."""
+    """Plot the selected survey with its own period and unit semantics."""
+    if indicator_id in DREES_INDICATORS:
+        return build_drees_figure(data, indicator_id, indicators, colors)
     rows = data[
         data["indicator_id"].eq(indicator_id) & data["survey_id"].eq("insee_camme")
     ].copy() if not data.empty and "survey_id" in data else pd.DataFrame()
@@ -108,8 +116,37 @@ def build_survey_figure(data: pd.DataFrame, indicator_id: str, indicators: dict,
     return figure
 
 
+def build_drees_figure(data: pd.DataFrame, indicator_id: str, indicators: dict, colors: dict):
+    """Show only audited annual response shares, never Camme monthly balances."""
+    rows = data[
+        data["indicator_id"].eq(indicator_id) & data["survey_id"].eq("drees_barometer")
+    ].copy() if not data.empty and "survey_id" in data else pd.DataFrame()
+    indicator = indicators[indicator_id]
+    if rows.empty:
+        figure = px.line(title=indicator["label"])
+        figure.add_annotation(text="Données DREES absentes — récupérez le classeur agrégé puis régénérez les données.",
+                              x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False,
+                              font={"color": colors["muted"], "size": 15})
+        figure.update_xaxes(visible=False)
+        figure.update_yaxes(visible=False)
+    else:
+        rows = rows.sort_values("period")
+        figure = px.line(rows, x="period", y="value", markers=True, title=indicator["label"],
+                         hover_data={"question_wording": True, "category": True, "sample_size": True, "period": True},
+                         color_discrete_sequence=[colors["teal"]])
+        figure.update_traces(line={"width": 3}, marker={"size": 9})
+        figure.update_xaxes(title="Vague annuelle (2024–2025 uniquement)", type="category")
+        figure.update_yaxes(title=indicator["unit"], range=[0, 100])
+    figure.update_layout(template="plotly_white", margin={"l": 16, "r": 20, "t": 54, "b": 24},
+                         font={"family": "Arial, sans-serif", "color": colors["ink"]},
+                         showlegend=False)
+    return figure
+
+
 def survey_source_note(data: pd.DataFrame, indicator_id: str, indicators: dict):
     """Show survey label, population and method alongside a survey chart."""
+    if indicator_id in DREES_INDICATORS:
+        return drees_source_note(data, indicator_id, indicators)
 
     rows = data[
         data["indicator_id"].eq(indicator_id) & data["survey_id"].eq("insee_camme")
@@ -145,3 +182,38 @@ def survey_source_note(data: pd.DataFrame, indicator_id: str, indicators: dict):
         style={"background": "white", "border": "1px solid #d9e1e7", "borderRadius": "12px",
                "padding": "18px", "fontSize": "14px", "lineHeight": "1.5"},
     )
+
+
+def drees_source_note(data: pd.DataFrame, indicator_id: str, indicators: dict):
+    """Explain the audited scope and method limits of an annual DREES share."""
+    rows = data[
+        data["indicator_id"].eq(indicator_id) & data["survey_id"].eq("drees_barometer")
+    ] if not data.empty and "survey_id" in data else pd.DataFrame()
+    indicator = indicators[indicator_id]
+    if rows.empty:
+        details = (
+            "Aucune observation DREES préparée localement. Exécutez "
+            "« uv run --locked python scripts/fetch_data.py --source drees_barometer », "
+            "puis « make prepare-data », et redémarrez l’application."
+        )
+    else:
+        latest = rows.sort_values("period").iloc[-1]
+        details = (
+            f"Question DREES : {latest['question_wording']} "
+            "Vagues affichées : 2024–2025 uniquement ; les années historiques ne sont pas auditées "
+            "pour ce pilote. Base brute par question indiquée dans le CSV ; "
+            "le pourcentage est pondéré et n’est pas un taux de pauvreté. "
+            "Enquête par quotas, en face à face, en France métropolitaine (description générale DREES). "
+            "Pour 2025 seulement : Ipsos bva, 4 002 personnes de 18 ans ou plus, "
+            "terrain du 13 octobre au 18 décembre. "
+            "Institut, dates de terrain et âge détaillé de 2024 : non renseignés par la note 2025. "
+            "Source : Baromètre d'opinion Drees, 2024 - 2025."
+        )
+    return html.Div([
+        html.P(indicator["description"], style={"margin": "0 0 6px"}),
+        html.P(indicator["note"], style={"margin": "0 0 8px"}),
+        html.P(details, style={"margin": "0 0 8px", "fontSize": "13px"}),
+        html.A("Ouvrir le catalogue officiel ↗", href=indicator["source_url"], target="_blank",
+               rel="noreferrer", style={"fontWeight": 600}),
+    ], style={"background": "white", "border": "1px solid #d9e1e7", "borderRadius": "12px",
+              "padding": "18px", "fontSize": "14px", "lineHeight": "1.5"})

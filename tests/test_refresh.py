@@ -31,6 +31,7 @@ class RefreshRunnerTests(unittest.TestCase):
             with (
                 patch("france_dashboard.refresh.fetch_all", return_value=(3, 0)) as fetch_mock,
                 patch("france_dashboard.refresh.load_survey_series", return_value=[frame]),
+                patch("france_dashboard.refresh.load_drees_series", return_value=[{"period": "2025"}]),
                 patch("france_dashboard.refresh.prepare_data", return_value=frame) as prepare_mock,
             ):
                 result = run_refresh(data_root, refresh=True)
@@ -80,6 +81,46 @@ class RefreshRunnerTests(unittest.TestCase):
             self.assertEqual(events[-2]["event"], "publication_failed")
             self.assertEqual(events[-1]["event"], "refresh_failed")
 
+    def test_missing_drees_archive_does_not_replace_existing_gold(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_root = Path(temporary)
+            gold_root = data_root / "gold"
+            gold_root.mkdir()
+            previous = gold_root / "indicators.csv"
+            previous.write_text("previous gold snapshot\n", encoding="utf-8")
+            with (
+                patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
+                patch("france_dashboard.refresh.load_survey_series", return_value=[pd.DataFrame()]),
+                patch("france_dashboard.refresh.prepare_data") as prepare_mock,
+            ):
+                with self.assertRaisesRegex(RefreshError, "DREES archive missing"):
+                    run_refresh(data_root)
+            prepare_mock.assert_not_called()
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
+
+    def test_invalid_drees_archive_does_not_replace_existing_gold(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_root = Path(temporary)
+            gold_root = data_root / "gold"
+            gold_root.mkdir()
+            previous = gold_root / "indicators.csv"
+            previous.write_text("previous gold snapshot\n", encoding="utf-8")
+            bronze_root = data_root / "bronze"
+            (bronze_root / "drees_barometer").mkdir(parents=True)
+            (bronze_root / "drees_barometer" / "invalid.xlsx").write_bytes(b"<html>not XLSX</html>")
+            (bronze_root / "manifest.json").write_text(json.dumps({"sources": {
+                "drees_barometer": {"path": "drees_barometer/invalid.xlsx"}
+            }}))
+            with (
+                patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
+                patch("france_dashboard.refresh.load_survey_series", return_value=[pd.DataFrame()]),
+                patch("france_dashboard.refresh.prepare_data") as prepare_mock,
+            ):
+                with self.assertRaisesRegex(ValueError, "Invalid DREES aggregate XLSX"):
+                    run_refresh(data_root)
+            prepare_mock.assert_not_called()
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
+
     def test_invalid_camme_archive_does_not_replace_existing_gold(self):
         with tempfile.TemporaryDirectory() as temporary:
             data_root = Path(temporary)
@@ -111,6 +152,7 @@ class RefreshRunnerTests(unittest.TestCase):
             with (
                 patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
                 patch("france_dashboard.refresh.load_survey_series", return_value=[pd.DataFrame()]),
+                patch("france_dashboard.refresh.load_drees_series", return_value=[{"period": "2025"}]),
                 patch("france_dashboard.refresh.prepare_data", side_effect=ValueError("schema changed")),
             ):
                 with self.assertRaisesRegex(ValueError, "schema changed"):

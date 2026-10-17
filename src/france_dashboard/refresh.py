@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .drees_pipeline import load_drees_series
 from .fetch import fetch_all
 from .pipeline import prepare_data
 from .survey_pipeline import load_survey_series
@@ -89,12 +90,17 @@ def publish_silver_and_gold(
             raise RefreshError(
                 "Camme archive missing: fetch insee_camme before publishing gold data."
             )
+        if not load_drees_series(data_root / "bronze"):
+            raise RefreshError(
+                "DREES archive missing: fetch drees_barometer before publishing gold data."
+            )
         frame = prepare_data(
             raw_root=data_root / "bronze",
             fallback_root=data_root,
             silver_root=data_root / "silver",
             output_root=data_root / "gold",
             legacy_output_root=data_root / "processed",
+            require_drees=True,
         )
     except Exception as error:
         _event(resolved_log_path, "publication_failed", error=str(error))

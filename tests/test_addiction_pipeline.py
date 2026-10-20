@@ -391,12 +391,12 @@ class AddictionPipelineTests(unittest.TestCase):
             self.assertTrue(taiwan["denominator_value"].isna().all())
             for layer in ("gold", "silver"):
                 manifest = json.loads((root / layer / "manifest.json").read_text())
-                self.assertEqual(manifest["schema"], "common-observation-v3")
-                self.assertEqual(manifest["compatible_schemas"], ["common-observation-v2", "common-observation-v1"])
+                self.assertEqual(manifest["schema"], "common-observation-v4")
+                self.assertEqual(manifest["compatible_schemas"], [
+                    "common-observation-v3", "common-observation-v2", "common-observation-v1"
+                ])
                 self.assertEqual(manifest["added_columns"], [
-                    "survey_id", "question_id", "question_wording", "fieldwork_start",
-                    "fieldwork_end", "sample_size", "collection_mode", "survey_institute",
-                    "commissioner", "response_basis",
+                    "profile_dimension", "reference_date", "license",
                 ])
             exported = pd.read_csv(root / "gold" / "indicators.csv")
             self.assertEqual(exported["measure_type"].tolist(), gold["measure_type"].tolist())

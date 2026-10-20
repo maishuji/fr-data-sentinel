@@ -25,7 +25,10 @@ REQUIRED_COLUMNS = {
     "break_id",
     "notes",
 }
-KEY_COLUMNS = ["indicator_id", "period", "geography_id", "category", "population_group", "nationality", "question_id"]
+KEY_COLUMNS = [
+    "indicator_id", "period", "geography_id", "category", "profile_dimension",
+    "population_group", "nationality", "question_id",
+]
 
 
 def validate_observations(frame: pd.DataFrame) -> None:

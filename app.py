@@ -24,14 +24,15 @@ from france_dashboard.analysis import build_comparison_frame  # noqa: E402
 from france_dashboard.availability import availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
+from france_dashboard.social_assistance_page import build_rsa_covered_figure, build_rsa_profile_figure, rsa_covered_summary, rsa_source_note, social_assistance_layout, social_assistance_rows  # noqa: E402
 
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
 COMMON_DOWNLOAD_COLUMNS = [
-    "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "measure_type", "value", "value_lower", "value_upper", "unit",
+    "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "reference_date", "measure_type", "value", "value_lower", "value_upper", "unit",
     "denominator", "denominator_year", "denominator_value", "population_group",
-    "category", "count_unit", "count", "source_id", "source_release",
-    "retrieved_at", "status", "break_id", "notes", "survey_id", "question_id",
+    "profile_dimension", "category", "count_unit", "count", "source_id", "source_release",
+    "retrieved_at", "status", "break_id", "notes", "license", "survey_id", "question_id",
     "question_wording", "fieldwork_start", "fieldwork_end", "sample_size",
     "collection_mode", "survey_institute", "commissioner", "response_basis",
 ]
@@ -484,6 +485,10 @@ def _availability_page():
     return availability_layout(_panel, BUTTON_STYLE, COLORS)
 
 
+def _social_assistance_page():
+    return social_assistance_layout(DATA, _panel, BUTTON_STYLE, COLORS)
+
+
 def _comparison_page():
     geography_options = [{"label": "France (somme des régions)", "value": "FR", "title": "France (somme des régions)"}]
     if not DATA.empty:
@@ -639,6 +644,7 @@ app.layout = html.Div(
                     dcc.Tab(label="Vue d’ensemble", value="overview", children=[_overview_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Économie", value="economy", children=[_economy_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Opinions et confiance", value="surveys", children=[survey_layout(INDICATORS, COLORS, BUTTON_STYLE)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Aides sociales", value="social-assistance", children=[_social_assistance_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Population et immigration", value="migration", children=[_migration_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Sécurité", value="crime", children=[_crime_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Comparaisons", value="comparison", children=[_comparison_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
@@ -669,6 +675,23 @@ def update_economy_chart(indicator_id):
 def update_survey_chart(indicator_id):
     figure = build_survey_figure(DATA, indicator_id, INDICATORS, COLORS)
     return figure, survey_source_note(DATA, indicator_id, INDICATORS)
+
+
+@app.callback(
+    Output("rsa-covered-chart", "figure"),
+    Output("rsa-covered-summary", "children"),
+    Output("rsa-profile-chart", "figure"),
+    Output("rsa-source-note", "children"),
+    Input("rsa-profile-dimension", "value"),
+)
+def update_social_assistance(profile_dimension):
+    profile_dimension = profile_dimension or "sex"
+    return (
+        build_rsa_covered_figure(DATA, INDICATORS, COLORS),
+        rsa_covered_summary(DATA, COLORS),
+        build_rsa_profile_figure(DATA, profile_dimension, INDICATORS, COLORS),
+        rsa_source_note(DATA, profile_dimension, INDICATORS, COLORS),
+    )
 
 
 @app.callback(Output("migration-chart", "figure"), Output("migration-source-note", "children"), Input("migration-indicator", "value"))
@@ -755,6 +778,18 @@ def download_survey(_clicks, indicator_id):
         f"{indicator_id}.csv",
         index=False,
     )
+
+
+@app.callback(
+    Output("rsa-download", "data"),
+    Input("rsa-download-button", "n_clicks"),
+    State("rsa-profile-dimension", "value"),
+    prevent_initial_call=True,
+)
+def download_social_assistance(_clicks, profile_dimension):
+    rows = social_assistance_rows(DATA, profile_dimension or "sex")
+    keep = [column for column in COMMON_DOWNLOAD_COLUMNS if column in rows]
+    return dcc.send_data_frame(rows[keep].to_csv, "rsa_france.csv", index=False)
 
 
 @app.callback(Output("migration-download", "data"), Input("migration-download-button", "n_clicks"), State("migration-indicator", "value"), prevent_initial_call=True)

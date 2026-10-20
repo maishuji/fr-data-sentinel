@@ -18,7 +18,7 @@ from .sources import (
 )
 from .demography_pipeline import parse_wdi
 from .drees_pipeline import extract_drees_percentages
-from .rsa_pipeline import validate_rsa_workbook
+from .rsa_pipeline import validate_rsa_content
 from .addiction_pipeline import addiction_release_description, validate_addiction_content
 
 USER_AGENT = "fr-data-vigilante/0.1 (open-data research dashboard)"
@@ -277,7 +277,7 @@ def fetch_all(
         try:
             response = _get_with_retries(session, spec["url"], timeout=120)
             content = response.content
-            validate_rsa_workbook(content, source_id)
+            validate_rsa_content(content, source_id)
             if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
                 print(f"Unchanged: {source_id} ({old_path.name})")
                 continue
@@ -297,7 +297,7 @@ def fetch_all(
             _save_manifest(raw_root, manifest)
             fetched += 1
             print(f"Fetched: {source_id} -> {record['path']}")
-        except (requests.RequestException, ValueError, OSError) as error:
+        except (requests.RequestException, TypeError, ValueError, OSError) as error:
             failed += 1
             print(f"Failed: {source_id}: {error}")
 

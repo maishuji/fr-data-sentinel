@@ -256,6 +256,16 @@ def extract_rsa_profiles(content: bytes) -> list[dict]:
         workbook.close()
 
 
+def validate_rsa_content(content: bytes, source_id: str) -> None:
+    """Run the complete source-specific semantic validation before archival."""
+    if source_id == DREES_RSA_NATIONAL_SOURCE_ID:
+        extract_rsa_covered_counts(content)
+    elif source_id == DREES_RSA_PROFILE_SOURCE_ID:
+        extract_rsa_profiles(content)
+    else:
+        raise ValueError(f"Unknown DREES RSA source: {source_id}")
+
+
 def _manifest_record(raw_root: Path, manifest: dict, source_id: str) -> tuple[Path, dict]:
     record = manifest["sources"][source_id]
     relative_path = record.get("path")

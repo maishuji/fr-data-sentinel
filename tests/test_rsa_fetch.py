@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from openpyxl import Workbook
+from openpyxl import load_workbook
+from test_rsa_pipeline import national_workbook_bytes, profile_workbook_bytes
 
 from france_dashboard.fetch import fetch_all
 from france_dashboard.rsa_pipeline import (
@@ -17,62 +18,28 @@ from france_dashboard.rsa_pipeline import (
 )
 from france_dashboard.sources import DREES_RSA_DOWNLOADS
 
-
-WORKBOOKS = {
-    DREES_RSA_NATIONAL_SOURCE_ID: {
-        "title": "RSA et prime d'activité : Données nationales",
-        "tables": {
-            "Tableau 1": "Tableau 1 Nombre d'allocataires du RSA et de la prime d'activité au 31 décembre de chaque année en France depuis 2009",
-            "Tableau 2": "Tableau 2 Nombre d'adultes bénéficiaires (allocataires+conjoints) du RSA et de la prime d'activité au 31 décembre de chaque année en France depuis 2009",
-            "Tableau 3": "Tableau 3 Nombre de personnes couvertes* par le RSA et la prime d'activité au 31 décembre de chaque année en France depuis 2009",
-        },
-        "markers": {
-            "Tableau 1": (2024, "RSA (socle)", "Champ : France métropolitaine."),
-            "Tableau 2": (2024, "RSA (socle)", "Champ : France métropolitaine."),
-            "Tableau 3": (
-                2024,
-                "RSA (socle)",
-                'La "population couverte par le RSA" désigne l\'allocataire, le conjoint et les personnes à charge.',
-                "Champ : France métropolitaine.",
-            ),
-        },
-    },
-    DREES_RSA_PROFILE_SOURCE_ID: {
-        "title": "RSA et prime d'activité : Données par sexe et configuration familiale",
-        "tables": {
-            "Tableau 1": "Tableau 1 Répartition par sexe et situation familiale des bénéficiaires du RSA (socle) au 31 décembre de chaque année depuis 2009",
-            "Tableau 2": "Tableau 2 Répartition par sexe et situation familiale des bénéficiaires de la prime d'activité au 31 décembre de chaque année depuis 2016",
-        },
-        "markers": {
-            "Tableau 1": (2024, "Effectif", "%", "Femmes", "Hommes", "Total", "Champ : France. "),
-            "Tableau 2": (2024, "Effectifs", "%", "Femmes", "Hommes", "Total", "Champ : France. "),
-        },
-    },
+WORKBOOK_BUILDERS = {
+    DREES_RSA_NATIONAL_SOURCE_ID: national_workbook_bytes,
+    DREES_RSA_PROFILE_SOURCE_ID: profile_workbook_bytes,
 }
 
 
 def workbook_bytes(source_id, title_override=None):
-    """Create a minimal workbook preserving the audited semantic labels."""
-    contract = WORKBOOKS[source_id]
-    book = Workbook()
-    summary = book.active
-    summary.title = "Sommaire"
-    summary.append([title_override or contract["title"]])
-    summary.append([])
-    for sheet_name, title in contract["tables"].items():
-        summary.append([sheet_name, title])
-        sheet = book.create_sheet(sheet_name)
-        sheet.append([title])
-        for marker in contract["markers"][sheet_name]:
-            sheet.append([None, marker])
+    """Create a semantically valid workbook, optionally with a changed title."""
+    content = WORKBOOK_BUILDERS[source_id]()
+    if title_override is None:
+        return content
+    book = load_workbook(io.BytesIO(content))
+    book["Sommaire"]["A1"] = title_override
     output = io.BytesIO()
     book.save(output)
+    book.close()
     return output.getvalue()
 
 
 class RsaFetchTests(unittest.TestCase):
     def test_validators_distinguish_national_and_profile_workbooks(self):
-        for source_id in WORKBOOKS:
+        for source_id in WORKBOOK_BUILDERS:
             with self.subTest(source_id=source_id):
                 validate_rsa_workbook(workbook_bytes(source_id), source_id)
 
@@ -85,7 +52,7 @@ class RsaFetchTests(unittest.TestCase):
             validate_rsa_workbook(b"<html>not a workbook</html>", DREES_RSA_PROFILE_SOURCE_ID)
 
     def test_fetch_archives_each_valid_workbook_with_provenance(self):
-        for source_id in WORKBOOKS:
+        for source_id in WORKBOOK_BUILDERS:
             with self.subTest(source_id=source_id), tempfile.TemporaryDirectory() as directory, patch(
                 "requests.Session.get"
             ) as get:
@@ -123,6 +90,7 @@ class RsaFetchTests(unittest.TestCase):
                 b"<html>bad response</html>",
                 workbook_bytes(DREES_RSA_PROFILE_SOURCE_ID),
                 workbook_bytes(source_id, title_override="Changed workbook"),
+                national_workbook_bytes(inconsistent_total=True),
             ):
                 get.return_value.content = invalid
                 self.assertEqual(fetch_all(root, refresh=True, source_ids=[source_id]), (0, 1))

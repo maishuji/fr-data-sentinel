@@ -21,6 +21,7 @@ from .drees_pipeline import load_drees_series
 from .international_pipeline import load_international_series
 from .labour_pipeline import load_ilostat_series
 from .quality import validate_international_observations, validate_observations
+from .rsa_pipeline import load_rsa_series
 from .sources import EUROSTAT_SERIES, RAW_DOWNLOADS
 from .survey_pipeline import load_survey_series
 
@@ -62,6 +63,9 @@ COMMON_COLUMNS = [
     "survey_institute",
     "commissioner",
     "response_basis",
+    "profile_dimension",
+    "reference_date",
+    "license",
 ]
 DEFAULT_BRONZE_ROOT = Path("data/bronze")
 LEGACY_BRONZE_ROOT = Path("data/raw")
@@ -675,6 +679,9 @@ def prepare_data(
         raise FileNotFoundError("DREES archive missing: fetch drees_barometer before preparing gold data.")
     if drees:
         tables.append(pd.DataFrame(drees))
+    rsa = load_rsa_series(raw_root)
+    if rsa:
+        tables.append(pd.DataFrame(rsa))
 
     if not tables:
         raise FileNotFoundError(
@@ -695,13 +702,11 @@ def prepare_data(
         "built_at": now_utc_iso(),
         "rows": len(normalized),
         "indicators": int(normalized["indicator_id"].nunique()),
-        "schema": "common-observation-v3",
-        "compatible_schemas": ["common-observation-v2", "common-observation-v1"],
-        "added_columns": [
-            "survey_id", "question_id", "question_wording", "fieldwork_start",
-            "fieldwork_end", "sample_size", "collection_mode", "survey_institute",
-            "commissioner", "response_basis",
+        "schema": "common-observation-v4",
+        "compatible_schemas": [
+            "common-observation-v3", "common-observation-v2", "common-observation-v1"
         ],
+        "added_columns": ["profile_dimension", "reference_date", "license"],
     }
     for layer_root, filename in ((silver_root, "observations.csv"), (output_root, "indicators.csv")):
         layer_root.mkdir(parents=True, exist_ok=True)

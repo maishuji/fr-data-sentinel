@@ -33,7 +33,7 @@ class IndicatorCatalogTests(unittest.TestCase):
             "time_coverage",
             "limitations",
         }
-        self.assertEqual(len(INDICATORS), 25)
+        self.assertEqual(len(INDICATORS), 27)
         for indicator_id, indicator in INDICATORS.items():
             with self.subTest(indicator_id=indicator_id):
                 self.assertTrue(required.issubset(indicator))
@@ -52,6 +52,8 @@ class IndicatorCatalogTests(unittest.TestCase):
                 "immigrant_population_count",
                 "foreign_population_count",
                 "recorded_safety_nationality",
+                "rsa_covered_population_count",
+                "rsa_recipient_profile_share",
                 "addiction_taiwan_current_cigarette_smoking_share",
                 "survey_consumer_confidence",
                 "survey_price_expectations",

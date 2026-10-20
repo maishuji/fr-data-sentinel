@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import io
+import json
+import math
+import re
+from pathlib import Path
 from zipfile import BadZipFile
 
 from openpyxl import load_workbook
 
 DREES_RSA_NATIONAL_SOURCE_ID = "drees_rsa_national"
 DREES_RSA_PROFILE_SOURCE_ID = "drees_rsa_profiles"
+RSA_YEARS = tuple(str(year) for year in range(2017, 2025))
 
 _RSA_WORKBOOKS = {
     DREES_RSA_NATIONAL_SOURCE_ID: {
@@ -94,3 +99,241 @@ def validate_rsa_workbook(content: bytes, source_id: str) -> None:
                     raise ValueError(f"DREES RSA {table_name} is missing marker {marker!r}.")
     finally:
         workbook.close()
+
+
+def _number(value, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"DREES RSA {label} is not numeric.")
+    number = float(value)
+    if not math.isfinite(number) or number < 0:
+        raise ValueError(f"DREES RSA {label} is invalid.")
+    return number
+
+
+def _year(value) -> str | None:
+    match = re.fullmatch(r"((?:19|20)\d{2})(?: \(\d+\))?", _text(value))
+    return match.group(1) if match else None
+
+
+def _find_unique_row(sheet, label: str, start: int = 1) -> int:
+    rows = [row for row in range(start, sheet.max_row + 1)
+            if _text(sheet.cell(row, 2).value) == _text(label)]
+    if len(rows) != 1:
+        raise ValueError(f"DREES RSA expected one row labelled {label!r}.")
+    return rows[0]
+
+
+def _post_break_columns(sheet, header_row: int, unit_row: int | None = None) -> dict[str, int]:
+    columns = {}
+    for column in range(1, sheet.max_column + 1):
+        year = _year(sheet.cell(header_row, column).value)
+        if year not in RSA_YEARS:
+            continue
+        if unit_row is not None:
+            if _text(sheet.cell(unit_row, column).value) not in {"Effectif", "Effectifs"}:
+                raise ValueError(f"DREES RSA {year} count column changed.")
+            if _text(sheet.cell(unit_row, column + 1).value) != "%":
+                raise ValueError(f"DREES RSA {year} percentage column changed.")
+        columns[year] = column
+    if set(columns) != set(RSA_YEARS):
+        raise ValueError("DREES RSA workbook is missing a post-break year.")
+    return columns
+
+
+def extract_rsa_covered_counts(content: bytes) -> list[dict]:
+    """Extract France-wide covered-person counts from the post-break series."""
+    validate_rsa_workbook(content, DREES_RSA_NATIONAL_SOURCE_ID)
+    workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    try:
+        sheet = workbook["Tableau 3"]
+        block_title = (
+            "Nombre de personnes couvertes par le RSA et la prime d'activité au 31 décembre "
+            "de chaque année en France depuis 2011"
+        )
+        title_row = _find_unique_row(sheet, block_title)
+        header_rows = [row for row in range(title_row + 1, min(title_row + 7, sheet.max_row) + 1)
+                       if any(_year(sheet.cell(row, column).value) == "2024"
+                              for column in range(1, sheet.max_column + 1))]
+        if len(header_rows) != 1:
+            raise ValueError("DREES RSA France header row changed.")
+        header_row = header_rows[0]
+        columns = _post_break_columns(sheet, header_row)
+        row_numbers = {
+            label: _find_unique_row(sheet, label, header_row + 1)
+            for label in ("RSA seul", "RSA + prime d'activité", "RSA (socle)")
+        }
+        total_row = row_numbers["RSA (socle)"]
+        if (_text(sheet.cell(total_row + 1, 2).value) != "dont majoré"
+                or _text(sheet.cell(total_row + 2, 2).value) != 'dont RSA "jeune"'):
+            raise ValueError("DREES RSA total subcategory order changed.")
+        row_numbers["dont majoré"] = total_row + 1
+        row_numbers['dont RSA "jeune"'] = total_row + 2
+        rows = []
+        for year in RSA_YEARS:
+            column = columns[year]
+            total = _number(sheet.cell(row_numbers["RSA (socle)"], column).value, f"total {year}")
+            rsa_only = _number(sheet.cell(row_numbers["RSA seul"], column).value, f"RSA seul {year}")
+            combined = _number(
+                sheet.cell(row_numbers["RSA + prime d'activité"], column).value,
+                f"RSA avec prime d'activité {year}",
+            )
+            majorated = _number(sheet.cell(row_numbers["dont majoré"], column).value, f"RSA majoré {year}")
+            young = _number(sheet.cell(row_numbers['dont RSA "jeune"'], column).value, f"RSA jeune {year}")
+            if abs(rsa_only + combined - total) > 200 or majorated > total or young > total:
+                raise ValueError(f"DREES RSA covered-person subtotals are inconsistent for {year}.")
+            rows.append({
+                "indicator_id": "rsa_covered_population_count",
+                "period": year,
+                "value": total,
+                "population_group": "Allocataire, conjoint et personnes à charge couverts par le RSA",
+            })
+        return rows
+    finally:
+        workbook.close()
+
+
+def extract_rsa_profiles(content: bytes) -> list[dict]:
+    """Extract adult-beneficiary profile shares with explicit profile dimensions."""
+    validate_rsa_workbook(content, DREES_RSA_PROFILE_SOURCE_ID)
+    workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    try:
+        sheet = workbook["Tableau 1"]
+        header_rows = [row for row in range(1, min(sheet.max_row, 12) + 1)
+                       if any(_year(sheet.cell(row, column).value) == "2024"
+                              for column in range(1, sheet.max_column + 1))]
+        if len(header_rows) != 1:
+            raise ValueError("DREES RSA profile header row changed.")
+        header_row = header_rows[0]
+        columns = _post_break_columns(sheet, header_row, header_row + 1)
+        women_row = _find_unique_row(sheet, "Femmes", header_row + 2)
+        men_row = _find_unique_row(sheet, "Hommes", women_row + 1)
+        total_row = _find_unique_row(sheet, "Total", men_row + 1)
+        if not women_row < men_row < total_row:
+            raise ValueError("DREES RSA profile category order changed.")
+        dimension_rows = {
+            "sex": (women_row, men_row),
+            "sex_and_family_configuration": tuple(
+                list(range(women_row + 1, men_row)) + list(range(men_row + 1, total_row))
+            ),
+        }
+        if not dimension_rows["sex_and_family_configuration"]:
+            raise ValueError("DREES RSA profile workbook has no family configurations.")
+
+        observations = []
+        for year in RSA_YEARS:
+            column = columns[year]
+            total = _number(sheet.cell(total_row, column).value, f"profile total {year}")
+            total_share = _number(sheet.cell(total_row, column + 1).value, f"profile total share {year}")
+            if total <= 0 or abs(total_share - 100) > 0.05:
+                raise ValueError(f"DREES RSA profile total is invalid for {year}.")
+            for dimension, rows in dimension_rows.items():
+                dimension_count = 0.0
+                dimension_share = 0.0
+                for row in rows:
+                    category = str(sheet.cell(row, 2).value or "").strip()
+                    if not category:
+                        raise ValueError(f"DREES RSA profile category is empty for {year}.")
+                    count = _number(sheet.cell(row, column).value, f"{category} count {year}")
+                    share = _number(sheet.cell(row, column + 1).value, f"{category} share {year}")
+                    if share > 100 or abs(count / total * 100 - share) > 0.05:
+                        raise ValueError(f"DREES RSA profile percentage is inconsistent for {category}, {year}.")
+                    dimension_count += count
+                    dimension_share += share
+                    observations.append({
+                        "indicator_id": "rsa_recipient_profile_share",
+                        "period": year,
+                        "value": share,
+                        "count": count,
+                        "denominator_value": total,
+                        "profile_dimension": dimension,
+                        "category": category,
+                        "population_group": "Adultes bénéficiaires du RSA (allocataires et conjoints)",
+                    })
+                if abs(dimension_count - total) > 1000 or abs(dimension_share - 100) > 0.05:
+                    raise ValueError(f"DREES RSA {dimension} categories do not total 100 for {year}.")
+        return observations
+    finally:
+        workbook.close()
+
+
+def _manifest_record(raw_root: Path, manifest: dict, source_id: str) -> tuple[Path, dict]:
+    record = manifest["sources"][source_id]
+    relative_path = record.get("path")
+    path = raw_root / relative_path if relative_path else None
+    if path is None or not path.is_file():
+        raise FileNotFoundError(f"Archived DREES RSA workbook is missing for {source_id}.")
+    return path, record
+
+
+def _with_provenance(rows: list[dict], record: dict, source_id: str) -> list[dict]:
+    for row in rows:
+        year = row["period"]
+        is_profile = row["indicator_id"] == "rsa_recipient_profile_share"
+        row.update({
+            "geography_id": "FR",
+            "geography_name": "France",
+            "comparison_group": "france",
+            "source_entity": "France",
+            "comparability": "national",
+            "reference_type": "stock_31_december",
+            "reference_date": f"{year}-12-31",
+            "unit": "% des adultes bénéficiaires du RSA" if is_profile else "personnes couvertes",
+            "denominator": (
+                "Adultes bénéficiaires du RSA (allocataires et conjoints)" if is_profile
+                else "Aucun; dénombrement de personnes couvertes"
+            ),
+            "denominator_year": year if is_profile else "",
+            "nationality": "all",
+            "source_id": source_id,
+            "source_release": record.get("source_release", "2024"),
+            "retrieved_at": record.get("retrieved_at", "not recorded"),
+            "status": "published",
+            "break_id": "rsa_cnaf_2016_production_change" if year == "2017" else "",
+            "notes": (
+                "Parts publiées des adultes bénéficiaires; couples comptés pour chaque adulte. "
+                "Rupture CNAF en 2016; série publiée ici à partir de 2017."
+                if is_profile else
+                "Population couverte = allocataire, conjoint et personnes à charge. "
+                "Rupture CNAF en 2016; série France publiée ici à partir de 2017."
+            ),
+            "count_unit": "personnes",
+            "count": row.get("count", row["value"]),
+            "denominator_value": row.get("denominator_value"),
+            "measure_type": "percentage" if is_profile else "count",
+            "profile_dimension": row.get("profile_dimension", ""),
+            "license": record.get("license", "Licence Ouverte v2.0 (Etalab)"),
+            "category": row.get("category", ""),
+        })
+    return rows
+
+
+def load_rsa_series(raw_root: Path = Path("data/bronze")) -> list[dict]:
+    """Load both archived RSA workbooks, or skip the wholly absent optional track."""
+    manifest_path = raw_root / "manifest.json"
+    if not manifest_path.exists():
+        return []
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    sources = manifest.get("sources", {})
+    required = {DREES_RSA_NATIONAL_SOURCE_ID, DREES_RSA_PROFILE_SOURCE_ID}
+    present = required.intersection(sources)
+    if not present:
+        return []
+    if present != required:
+        raise FileNotFoundError("Both DREES RSA workbooks are required when the RSA track is present.")
+    national_path, national_record = _manifest_record(
+        raw_root, manifest, DREES_RSA_NATIONAL_SOURCE_ID
+    )
+    profile_path, profile_record = _manifest_record(
+        raw_root, manifest, DREES_RSA_PROFILE_SOURCE_ID
+    )
+    rows = _with_provenance(
+        extract_rsa_covered_counts(national_path.read_bytes()),
+        national_record,
+        DREES_RSA_NATIONAL_SOURCE_ID,
+    )
+    rows.extend(_with_provenance(
+        extract_rsa_profiles(profile_path.read_bytes()),
+        profile_record,
+        DREES_RSA_PROFILE_SOURCE_ID,
+    ))
+    return rows

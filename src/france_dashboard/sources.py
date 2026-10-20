@@ -184,6 +184,40 @@ INTERNATIONAL_DOWNLOADS["who_ghe_cause_mortality"] = {
 }
 
 
+DREES_RSA_DOWNLOADS = {
+    "drees_rsa_national": {
+        "url": (
+            "https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/"
+            "336_minima-sociaux-rsa-et-prime-d-activite/attachments/"
+            "rsa_et_prime_d_activite_donnees_nationales_xlsx"
+        ),
+        "dataset_url": (
+            "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/"
+            "336_minima-sociaux-rsa-et-prime-d-activite/"
+        ),
+        "publisher": "Drees",
+        "license": "Licence Ouverte v2.0 (Etalab)",
+        "filename": "rsa_donnees_nationales_2024.xlsx",
+        "release": "2024",
+    },
+    "drees_rsa_profiles": {
+        "url": (
+            "https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/"
+            "336_minima-sociaux-rsa-et-prime-d-activite/attachments/"
+            "rsa_et_prime_d_activite_donnees_par_sexe_et_configuration_familiale_xlsx"
+        ),
+        "dataset_url": (
+            "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/"
+            "336_minima-sociaux-rsa-et-prime-d-activite/"
+        ),
+        "publisher": "Drees",
+        "license": "Licence Ouverte v2.0 (Etalab)",
+        "filename": "rsa_sexe_configuration_familiale_2024.xlsx",
+        "release": "2024",
+    },
+}
+
+
 DREES_SURVEY_DOWNLOAD = {
     "drees_barometer": {
         "url": (

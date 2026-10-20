@@ -13,12 +13,12 @@ import requests
 
 from .sources import (
     DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_SERIES,
-    DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, INTERNATIONAL_DOWNLOADS,
-    RAW_DOWNLOADS, SURVEY_DOWNLOADS,
+    DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, INSEE_RSA_POPULATION_DOWNLOADS,
+    INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS, SURVEY_DOWNLOADS,
 )
 from .demography_pipeline import parse_wdi
 from .drees_pipeline import extract_drees_percentages
-from .rsa_pipeline import validate_rsa_content
+from .rsa_pipeline import parse_insee_population, validate_rsa_content
 from .addiction_pipeline import addiction_release_description, validate_addiction_content
 
 USER_AGENT = "fr-data-vigilante/0.1 (open-data research dashboard)"
@@ -133,6 +133,7 @@ def fetch_all(
     selected = set(source_ids) if source_ids is not None else None
     registered = (set(RAW_DOWNLOADS) | set(INTERNATIONAL_DOWNLOADS) | set(SURVEY_DOWNLOADS)
                       | set(DREES_SURVEY_DOWNLOAD) | set(DREES_RSA_DOWNLOADS)
+                      | set(INSEE_RSA_POPULATION_DOWNLOADS)
                       | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES))
     if selected is not None and selected - registered:
         raise ValueError("Unknown source IDs: " + ", ".join(sorted(selected - registered)))
@@ -250,6 +251,41 @@ def fetch_all(
                 "source_id": source_id, "publisher": spec["publisher"],
                 "source_url": spec["url"], "dataset_url": spec["dataset_url"],
                 "license": spec["license"], "source_release": spec["release"],
+                "http_status": response.status_code,
+                "content_type": response.headers.get("content-type", ""),
+                "final_url": response.url,
+            }
+            filename = spec["filename"]
+            if refresh:
+                filename = f"{Path(filename).stem}_{_version_stamp()}{Path(filename).suffix}"
+            record = _write_release(raw_root, source_id, filename, content, metadata)
+            manifest["sources"][source_id] = record
+            _save_manifest(raw_root, manifest)
+            fetched += 1
+            print(f"Fetched: {source_id} -> {record['path']}")
+        except (requests.RequestException, ValueError, OSError) as error:
+            failed += 1
+            print(f"Failed: {source_id}: {error}")
+
+    for source_id, spec in INSEE_RSA_POPULATION_DOWNLOADS.items():
+        if selected is not None and source_id not in selected:
+            continue
+        existing = manifest["sources"].get(source_id, {})
+        old_path = raw_root / existing.get("path", "") if existing.get("path") else None
+        if old_path and old_path.is_file() and not refresh:
+            print(f"Already present: {source_id} ({old_path.name})")
+            continue
+        try:
+            response = _get_with_retries(session, spec["url"], timeout=120)
+            content = response.content
+            rows = parse_insee_population(content)
+            if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+                print(f"Unchanged: {source_id} ({old_path.name})")
+                continue
+            metadata = {
+                "source_id": source_id, "publisher": spec["publisher"],
+                "source_url": spec["url"], "dataset_url": spec["dataset_url"],
+                "license": spec["license"], "source_release": rows[0]["last_update"],
                 "http_status": response.status_code,
                 "content_type": response.headers.get("content-type", ""),
                 "final_url": response.url,

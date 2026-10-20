@@ -13,11 +13,29 @@ from france_dashboard.pipeline import prepare_data
 from france_dashboard.rsa_pipeline import (
     DREES_RSA_NATIONAL_SOURCE_ID,
     DREES_RSA_PROFILE_SOURCE_ID,
+    INSEE_POPULATION_SOURCE_ID,
+    calculate_rsa_population_shares,
     extract_rsa_covered_counts,
     extract_rsa_profiles,
+    load_rsa_population_denominators,
     load_rsa_series,
+    parse_insee_population,
 )
-from france_dashboard.sources import DREES_RSA_DOWNLOADS
+from france_dashboard.sources import DREES_RSA_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS
+
+
+def population_xml():
+    observations = "".join(
+        f'<Obs TIME_PERIOD="{year}-01" OBS_VALUE="{68_000 + year - 2018}" OBS_STATUS="A" />'
+        for year in range(2018, 2026)
+    )
+    return (
+        '<GenericData><Series IDBANK="001641607" FREQ="M" REF_AREA="FE" '
+        'UNIT_MEASURE="INDIVIDUS" UNIT_MULT="3" '
+        'TITLE="Population au début du mois - France y compris Mayotte à partir de 2014" '
+        'LAST_UPDATE="2026-01-15">'
+        f"{observations}</Series></GenericData>"
+    ).encode()
 
 NATIONAL_TITLE = "RSA et prime d'activité : Données nationales"
 NATIONAL_TABLES = {
@@ -177,6 +195,62 @@ def archived_rsa_sources(root):
 
 
 class RsaPipelineTests(unittest.TestCase):
+    def test_parses_required_january_population_and_converts_thousands_once(self):
+        rows = parse_insee_population(population_xml())
+        self.assertEqual([row["period"] for row in rows], [f"{year}-01" for year in range(2018, 2026)])
+        self.assertEqual(rows[0]["value"], 68_000_000.0)
+        self.assertEqual(rows[0]["status"], "A")
+        self.assertEqual(rows[0]["last_update"], "2026-01-15")
+
+    def test_loads_population_manifest_with_integrity_and_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            content = population_xml()
+            path = root / INSEE_POPULATION_SOURCE_ID / "population.xml"
+            path.parent.mkdir()
+            path.write_bytes(content)
+            spec = INSEE_RSA_POPULATION_DOWNLOADS[INSEE_POPULATION_SOURCE_ID]
+            record = {
+                "path": str(path.relative_to(root)), "source_id": INSEE_POPULATION_SOURCE_ID,
+                "publisher": spec["publisher"], "source_url": spec["url"],
+                "dataset_url": spec["dataset_url"], "license": spec["license"],
+                "source_release": "2026-01-15", "retrieved_at": "2026-10-20T00:00:00+00:00",
+                "sha256": hashlib.sha256(content).hexdigest(), "size_bytes": len(content),
+            }
+            (root / "manifest.json").write_text(json.dumps({"sources": {INSEE_POPULATION_SOURCE_ID: record}}))
+            rows = load_rsa_population_denominators(root)
+            self.assertEqual(rows[0]["source_id"], INSEE_POPULATION_SOURCE_ID)
+            self.assertEqual(rows[0]["source_release"], "2026-01-15")
+            self.assertEqual(rows[0]["retrieved_at"], record["retrieved_at"])
+
+            path.write_bytes(content + b" ")
+            with self.assertRaisesRegex(ValueError, "archive size changed"):
+                load_rsa_population_denominators(root)
+
+    def test_calculates_year_n_share_against_january_n_plus_one_with_lineage(self):
+        denominators = [{
+            "period": "2025-01", "value": 70_000_000.0, "status": "A",
+            "source_id": INSEE_POPULATION_SOURCE_ID, "source_release": "2026-01-15",
+            "retrieved_at": "2026-10-20T00:00:00+00:00",
+        }]
+        rows = calculate_rsa_population_shares(
+            [{"period": "2024", "value": 3_500_000.0}], denominators
+        )
+        self.assertEqual(rows[0]["value"], 5.0)
+        self.assertEqual(rows[0]["denominator_reference_date"], "2025-01-01")
+        self.assertEqual(rows[0]["denominator_status"], "A")
+        self.assertEqual(rows[0]["denominator_source_id"], INSEE_POPULATION_SOURCE_ID)
+        self.assertEqual(rows[0]["denominator_source_release"], "2026-01-15")
+        self.assertEqual(rows[0]["denominator_retrieved_at"], "2026-10-20T00:00:00+00:00")
+
+        for invalid_denominators in ([], denominators * 2, [{**denominators[0], "value": 0}]):
+            with self.assertRaises(ValueError):
+                calculate_rsa_population_shares([{"period": "2024", "value": 1}], invalid_denominators)
+        with self.assertRaises(ValueError):
+            calculate_rsa_population_shares(
+                [{"period": "2024", "value": 70_000_001}], denominators
+            )
+
     def test_extracts_post_break_france_covered_population(self):
         rows = extract_rsa_covered_counts(national_workbook_bytes())
         self.assertEqual([row["period"] for row in rows], [str(year) for year in YEARS])

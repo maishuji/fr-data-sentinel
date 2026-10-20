@@ -14,6 +14,7 @@ and recorded offenses are not all crime.
 | Economy and public finances | Real GDP per capita; employment; unemployment; public debt/GDP | None |
 | Population and migration | Immigrant share; foreign-national share; first residence titles; valid-title stock | Immigrant and foreign-national counts |
 | Safety | SSMSI recorded-offense categories with counts and compatible rates | Victims and persons “mis en cause” by French/foreign nationality |
+| Social assistance — RSA | None until a compatible population denominator is audited | Covered-person count; adult-beneficiary profiles by sex and family configuration |
 
 The count series remain available because they answer a different question from
 shares. They are supporting views, not additional headline judgements.
@@ -32,31 +33,31 @@ denominator is nevertheless now planned specifically for the RSA coverage rate;
 it must pass its own geography and vintage audit before use and does not make a
 general-purpose population product available.
 
-## Planned social assistance indicators
+## Social assistance indicators
 
-A France-only **Social assistance — RSA** section is planned but not implemented.
-No RSA source is currently archived, normalized, exported, or displayed. The
-first increment proposes:
+The France-only **Social assistance — RSA** section is implemented from two
+audited DREES workbooks. Strict preparation requires both sources, validates
+their contents before Bronze replacement, and publishes:
 
 - `rsa_covered_population_count`: people covered by an RSA recipient household
   at 31 December, including the recipient, partner and dependants;
-- `rsa_covered_population_share`: that count divided by an Insee resident
-  population denominator with the same geography and vintage;
-- `rsa_recipient_profile_share`: documented profile distributions by household
-  configuration, sex or RSA type, with the population of reference retained.
+- `rsa_recipient_profile_share`: adult-beneficiary distributions by sex and by
+  sex and family configuration, retaining category counts and the adult
+  beneficiary denominator.
 
-The wording "share of the population receiving RSA" must not be calculated from
-recipient households alone. The count of recipients, adult beneficiaries and
-covered people are distinct concepts. The national DREES workbooks and a
-compatible Insee denominator require a source and schema audit before the first
-two measures can be published.
+`rsa_covered_population_share` remains blocked. It must divide the covered-person
+count by an Insee resident population denominator with the same geography and
+vintage; no compatible denominator has yet completed that audit. The wording
+"share of the population receiving RSA" must not be calculated from recipient
+households alone. Recipients, adult beneficiaries and covered people are
+distinct concepts.
 
 A national mean duration on RSA and a distribution by "reason" are not available
 in the public aggregates checked for this plan. Orientation delay, orientation
 body and CER action categories must not be relabelled as duration or reason for
 entering RSA. They may later support a separate, explicitly scoped accompaniment
-view. See the [RSA feasibility assessment and implementation plan](social-assistance.md)
-for sources, definitions, breaks, quality gates and the staged delivery plan.
+view. See the [RSA source and implementation notes](social-assistance.md) for
+sources, definitions, breaks, quality gates and remaining work.
 
 ## Machine-readable contract
 

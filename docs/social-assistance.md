@@ -115,17 +115,29 @@ précise. Chaque indicateur futur devra conserver ce champ exact au lieu d'être
 
 ### Population totale
 
-Le dénominateur du taux de couverture doit provenir d'une série annuelle Insee
-encore à sélectionner. Elle devra correspondre au même territoire et au même
-millésime que le stock RSA. Le projet possède des séries de population utilisées
-par certains indicateurs, mais ne possède pas encore de produit standardisé de
-population totale dont le contrat a été validé pour ce calcul.
+Un candidat officiel a été identifié : le tableau Insee
+[Population par sexe et groupe d'âges — données annuelles 2026](https://www.insee.fr/fr/statistiques/2381474)
+publie un effectif total pour le champ « France », au 1er janvier, à partir des
+recensements et estimations de population. Sa date est naturellement adjacente
+au stock RSA DREES au 31 décembre : le dénominateur du stock de fin d'année `N`
+pourrait donc être la population au 1er janvier `N+1`, sans interpolation ni
+inversion de pourcentages arrondis. La page consultée fournit notamment un total
+au 1er janvier 2026, provisoire et arrêté à fin 2025 ; elle ne suffit pas, à elle
+seule, à établir toute la série historique 2017–2024.
 
-Le choix entre France métropolitaine et France entière doit être explicite. Les
-DROM et Mayotte ne doivent pas être ajoutés ou retirés implicitement. Si aucune
-population strictement compatible n'est disponible pour une année, le taux doit
-rester manquant ; aucun dénominateur voisin ni aucune interpolation ne sera
-utilisé.
+La faisabilité est donc **prometteuse mais non encore validée**. Aucun classeur
+Insee n'est archivé dans le répertoire local `data/` au moment de l'audit. Il
+reste à récupérer les millésimes couvrant les 1ers janvier 2018–2025, à conserver
+leurs métadonnées et leurs empreintes, et à vérifier dans les publications
+Insee les territoires effectivement inclus sous le libellé « France » ainsi que
+les éventuelles révisions et ruptures. Ces éléments doivent être comparés au
+champ exact du bloc France DREES avant de joindre les séries.
+
+Le choix entre France métropolitaine et France entière doit rester explicite.
+Les DROM et Mayotte ne doivent pas être ajoutés ou retirés implicitement. Si
+l'inclusion territoriale, le millésime ou le statut d'une observation n'est pas
+établi, le taux de cette année doit rester manquant ; aucun dénominateur voisin
+ni aucune interpolation ne sera utilisé.
 
 ## KPI suivis
 
@@ -203,13 +215,21 @@ contrôles du fichier source.
 4. Le pipeline conserve les notes et libellés nécessaires à l'interprétation et
    n'ingère pas l'export vide du catalogue comme des observations.
 
-### Étape 2 — standardiser le dénominateur Insee — bloqué
+### Étape 2 — auditer et standardiser le dénominateur Insee — faisabilité conditionnelle
 
-1. Archiver une série annuelle officielle de population totale.
-2. Produire une clé géographie–millésime compatible avec le stock au 31 décembre.
-3. Conserver la définition territoriale, le statut provisoire et les ruptures.
-4. Échouer ou laisser la part manquante quand le dénominateur n'est pas
-   strictement compatible.
+1. Partir du candidat Insee de population totale au 1er janvier, documenté dans
+   la section précédente ; récupérer et archiver les millésimes nécessaires pour
+   les dates du 1er janvier 2018–2025.
+2. Pour le stock RSA du 31 décembre `N`, tester explicitement la jointure avec la
+   population au 1er janvier `N+1` ; ne pas joindre les observations par simple
+   égalité de l'année civile.
+3. Vérifier le périmètre géographique de chaque millésime (dont DROM et Mayotte),
+   le caractère définitif ou provisoire, les révisions et les ruptures face au
+   bloc France DREES.
+4. Conserver fichiers bruts, URL, date de récupération, millésime, licence,
+   métadonnées et empreinte SHA-256.
+5. Ne publier la part qu'après validation documentée de cette compatibilité ;
+   laisser les années non vérifiées manquantes, sans dénominateur de substitution.
 
 ### Étape 3 — effectif implémenté, taux de couverture bloqué
 

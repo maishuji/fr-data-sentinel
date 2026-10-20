@@ -1,16 +1,23 @@
-# Aides sociales en France : faisabilité des indicateurs RSA
+# Aides sociales en France : indicateurs RSA et limites
 
 ## Objectif et statut
 
-Ce document évalue l'ajout d'indicateurs sur le revenu de solidarité active
-(RSA) au dashboard France. Il décrit des **fonctionnalités planifiées** : aucun
-fichier RSA n'est encore archivé dans le dépôt, aucun pipeline ne les prépare et
-aucun de ces indicateurs n'est affiché par l'application.
+Ce document décrit la faisabilité, l'implémentation et les limites des
+indicateurs sur le revenu de solidarité active (RSA) dans le dashboard France.
+Deux mesures sont **implémentées** : le nombre de personnes couvertes et les
+profils des adultes bénéficiaires par sexe et configuration familiale. Les deux
+classeurs DREES sont archivés en Bronze lors de la récupération, normalisés en
+Silver et Gold, contrôlés avant publication et affichés dans l'onglet
+**Aides sociales**.
 
-Dernier contrôle : **19 octobre 2026**.
+La part de la population couverte reste bloquée tant qu'un dénominateur Insee de
+même champ géographique et de même millésime n'est pas sélectionné et audité.
+Aucune durée moyenne ni raison d'entrée n'est reconstruite.
 
-Le premier incrément doit répondre aux questions publiques avec les termes
-statistiques exacts. Il ne doit pas confondre allocataires, bénéficiaires
+Dernier contrôle : **20 octobre 2026**.
+
+L'implémentation répond aux questions publiques avec les termes statistiques
+exacts. Elle ne confond pas allocataires, bénéficiaires
 adultes, personnes couvertes, personnes soumises aux droits et devoirs,
 personnes orientées et personnes ayant un contrat d'engagement réciproque
 (CER).
@@ -21,7 +28,7 @@ personnes orientées et personnes ayant un contrat d'engagement réciproque
 | --- | --- | --- |
 | Pourcentage de la population au RSA | **Faisable sous condition** | Publier la **part de la population couverte par le RSA au 31 décembre** : personnes couvertes divisées par la population résidente du même champ géographique et du même millésime. Une série Insee de population compatible reste à sélectionner et auditer. |
 | Durée moyenne passée au RSA | **Non disponible dans les agrégats publics contrôlés** | Ne pas calculer de moyenne à partir de classes d'ancienneté ou d'un délai d'orientation. Préparer séparément des indicateurs officiels de trajectoire ou d'ancienneté lorsque leur champ et leur dénominateur sont disponibles. |
-| Répartition du RSA « par raison » | **Notion non identifiée dans les données administratives contrôlées** | Remplacer cette formulation par **profil des bénéficiaires du RSA** : configuration familiale, sexe et type de RSA. Les orientations et actions de CER appartiennent à une vue distincte sur l'accompagnement ; elles ne décrivent pas les raisons d'entrée au RSA. |
+| Répartition du RSA « par raison » | **Notion non identifiée dans les données administratives contrôlées** | Remplacer cette formulation par **profil des bénéficiaires du RSA**. L'incrément actuel publie le sexe et la configuration familiale ; les orientations et actions de CER appartiennent à une vue distincte sur l'accompagnement et ne décrivent pas les raisons d'entrée au RSA. |
 
 ## Définitions à conserver
 
@@ -44,8 +51,9 @@ part de la population couverte par le RSA (%)
 
 Cette part mesure la population couverte par un foyer allocataire. Elle n'est
 ni la part d'allocataires, ni la part d'adultes bénéficiaires, ni un taux de
-pauvreté. L'interface et le CSV doivent afficher le numérateur, le dénominateur,
-la date de stock et le champ géographique.
+pauvreté. Avant sa publication, cette part devra afficher le numérateur, le
+dénominateur, la date de stock et le champ géographique dans l'interface et le
+CSV.
 
 ## Sources officielles contrôlées
 
@@ -59,18 +67,20 @@ Le jeu annonce une mise à jour annuelle et une diffusion sous **Licence Ouverte
 v2.0 (Etalab)**. Le catalogue Opendatasoft ne contient pas de lignes : les
 données sont distribuées dans des pièces jointes XLSX.
 
-Pièces jointes retenues comme candidates :
+Pièces jointes retenues et intégrées :
 
 - [données nationales RSA et prime d'activité](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/336_minima-sociaux-rsa-et-prime-d-activite/attachments/rsa_et_prime_d_activite_donnees_nationales_xlsx) ;
-- [données par sexe et configuration familiale](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/336_minima-sociaux-rsa-et-prime-d-activite/attachments/rsa_et_prime_d_activite_donnees_par_sexe_et_configuration_familiale_xlsx) ;
-- [données départementales](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/336_minima-sociaux-rsa-et-prime-d-activite/attachments/rsa_et_prime_d_activite_donnees_departementales_xlsx).
+- [données par sexe et configuration familiale](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/336_minima-sociaux-rsa-et-prime-d-activite/attachments/rsa_et_prime_d_activite_donnees_par_sexe_et_configuration_familiale_xlsx).
 
-Les classeurs ont été inspectés en mémoire pendant cette étude, mais ils n'ont
-pas été archivés dans le dépôt. Le classeur national contrôlé va jusqu'à 2024.
-Il fournit notamment les nombres d'allocataires, d'adultes bénéficiaires et de
-personnes couvertes, ainsi que des ventilations telles que RSA seul, RSA avec
-prime d'activité, RSA majoré et RSA jeune. Le classeur de profils fournit des
-effectifs et pourcentages par sexe et configuration familiale.
+Les données départementales ne sont pas intégrées dans cet incrément national.
+Les classeurs retenus ne sont pas versionnés dans Git : la commande de
+récupération les archive sous `data/bronze/` avec URL, date, millésime, licence,
+taille et empreinte
+SHA-256. Le classeur national contrôlé va jusqu'à 2024. Le pipeline publie le
+bloc France des personnes couvertes ; il ne substitue pas les nombres
+d'allocataires ou d'adultes bénéficiaires. Le classeur de profils fournit les
+effectifs et pourcentages des adultes bénéficiaires par sexe et configuration
+familiale.
 
 ### Orientation et accompagnement
 
@@ -117,21 +127,21 @@ population strictement compatible n'est disponible pour une année, le taux doit
 rester manquant ; aucun dénominateur voisin ni aucune interpolation ne sera
 utilisé.
 
-## KPI proposés
+## KPI suivis
 
 ### Premier incrément
 
-| ID proposé | Libellé | Mesure | Statut |
+| ID | Libellé | Mesure | Statut |
 | --- | --- | --- | --- |
-| `rsa_covered_population_count` | Population couverte par le RSA au 31 décembre | Nombre de personnes couvertes | Planifié, source DREES identifiée |
-| `rsa_covered_population_share` | Part de la population couverte par le RSA au 31 décembre | Pourcentage calculé avec une population Insee compatible | Planifié, bloqué par l'audit du dénominateur |
-| `rsa_recipient_profile_share` | Profil des allocataires ou bénéficiaires du RSA | Pourcentage par configuration familiale, sexe ou type de RSA ; population de référence obligatoire | Planifié, dimensions finales à verrouiller |
+| `rsa_covered_population_count` | Population couverte par le RSA au 31 décembre | Nombre de personnes couvertes | **Implémenté**, France, 2017–2024 |
+| `rsa_covered_population_share` | Part de la population couverte par le RSA au 31 décembre | Pourcentage calculé avec une population Insee compatible | **Bloqué** par l'audit du dénominateur |
+| `rsa_recipient_profile_share` | Profil des adultes bénéficiaires du RSA | Pourcentage par sexe ou sexe et configuration familiale, avec effectif et dénominateur | **Implémenté**, France, 2017–2024 |
 
-Le premier affichage de profil doit privilégier les configurations familiales
-et les types RSA majoré, non majoré et jeune. Chaque graphique doit préciser si
-le dénominateur porte sur les allocataires, les adultes bénéficiaires ou les
-personnes couvertes. Une catégorie ne doit pas être publiée si les sous-totaux
-ne suivent pas les règles du fichier source.
+L'affichage sépare les deux dimensions de profil et précise que leur
+dénominateur porte sur les adultes bénéficiaires — allocataires et conjoints —,
+pas sur toutes les personnes couvertes. Une catégorie n'est publiée que si les
+effectifs, pourcentages, sous-totaux et distributions complètes passent les
+contrôles du fichier source.
 
 ### Indicateurs séparés ou différés
 
@@ -157,9 +167,9 @@ ne suivent pas les règles du fichier source.
 - Avant 2016, les publications distinguent notamment RSA socle et RSA activité ;
   le RSA activité a été remplacé par la prime d'activité en 2016. Cette réforme
   interdit de relier automatiquement les catégories avant et après 2016.
-- Une rupture de production CNAF est signalée autour de 2016–2017. Le premier
-  pipeline doit privilégier une série homogène à partir de 2017, sauf si l'audit
-  colonne par colonne justifie explicitement un autre point de départ.
+- Une rupture de production CNAF est signalée autour de 2016–2017. Le pipeline
+  publie uniquement la série homogène 2017–2024 issue du nouveau système de
+  production.
 - Les feuilles contiennent plusieurs blocs géographiques et des notes de
   rupture. Un parseur ne doit pas sélectionner une colonne uniquement par sa
   position.
@@ -174,28 +184,26 @@ ne suivent pas les règles du fichier source.
 
 ## Plan technique mis à jour
 
-### Étape 0 — verrouiller le contrat statistique
+### Étape 0 — contrat statistique verrouillé pour les mesures publiées
 
-1. Choisir France métropolitaine ou France entière selon le champ commun
-   réellement disponible.
-2. Valider les concepts, unités, dates de stock, catégories et ruptures dans les
-   notes des classeurs.
-3. Fixer le début de série comparable ; 2017 est l'hypothèse prudente, pas une
-   décision acquise avant l'audit détaillé.
-4. Identifier la série Insee de population totale compatible et documenter ses
-   éventuelles valeurs provisoires ou ruptures.
+1. Utiliser le bloc **France** commun aux deux classeurs DREES.
+2. Conserver les concepts, unités, dates de stock, catégories et ruptures des
+   classeurs.
+3. Publier uniquement 2017–2024 après la rupture de production CNAF de 2016.
+4. Identifier encore la série Insee de population totale compatible avant tout
+   calcul de part de population.
 
-### Étape 1 — archiver les sources DREES
+### Étape 1 — sources DREES archivées
 
-1. Ajouter au registre des sources le classeur national et celui des profils.
-2. Télécharger par HTTPS et archiver les fichiers bruts inchangés avec URL,
-   date de récupération, millésime, licence, taille et empreinte SHA-256.
-3. Refuser les réponses HTML, les classeurs illisibles et les pièces jointes
-   dont le titre ou la structure attendue a changé.
-4. Conserver les notes et libellés nécessaires à l'interprétation ; ne pas
-   ingérer l'export vide du catalogue comme s'il contenait les observations.
+1. Le registre contient le classeur national et celui des profils.
+2. La récupération HTTPS archive les fichiers bruts inchangés avec URL, date de
+   récupération, millésime, licence, taille et empreinte SHA-256.
+3. La validation refuse les réponses HTML, les classeurs illisibles et les
+   pièces jointes dont le titre, la structure ou les totaux attendus ont changé.
+4. Le pipeline conserve les notes et libellés nécessaires à l'interprétation et
+   n'ingère pas l'export vide du catalogue comme des observations.
 
-### Étape 2 — standardiser le dénominateur Insee
+### Étape 2 — standardiser le dénominateur Insee — bloqué
 
 1. Archiver une série annuelle officielle de population totale.
 2. Produire une clé géographie–millésime compatible avec le stock au 31 décembre.
@@ -203,27 +211,27 @@ ne suivent pas les règles du fichier source.
 4. Échouer ou laisser la part manquante quand le dénominateur n'est pas
    strictement compatible.
 
-### Étape 3 — produire les effectifs et le taux de couverture
+### Étape 3 — effectif implémenté, taux de couverture bloqué
 
-1. Parser par libellé, territoire, concept et année, jamais seulement par numéro
-   de feuille ou position de colonne.
-2. Produire `rsa_covered_population_count` sans changer son concept.
-3. Joindre le dénominateur compatible et calculer
-   `rsa_covered_population_share`.
-4. Conserver les numérateur, dénominateur, source, version, notes et identifiant
-   de rupture dans Silver, Gold et les exports.
+1. Le parseur sélectionne les libellés, le territoire, le concept et l'année,
+   jamais seulement un numéro de feuille ou une position de colonne.
+2. `rsa_covered_population_count` est publié sans changer son concept.
+3. La jointure au dénominateur et `rsa_covered_population_share` restent à faire
+   après l'audit Insee.
+4. Silver, Gold et les exports conservent source, version, notes, date de stock,
+   licence et identifiant de rupture ; le dénominateur reste vide pour le compte.
 
-### Étape 4 — produire les profils
+### Étape 4 — profils implémentés
 
-1. Extraire les effectifs par configuration familiale, sexe et type de RSA.
-2. Recalculer les parts à partir des effectifs lorsque le contrat le prévoit et
-   comparer le résultat aux pourcentages publiés.
-3. Séparer les dimensions et leurs dénominateurs ; ne pas additionner des
-   catégories qui se chevauchent.
-4. Exposer `rsa_recipient_profile_share` uniquement pour les ventilations dont
-   la somme et le champ ont été validés.
+1. Les effectifs sont extraits par sexe et par sexe et configuration familiale.
+2. Les parts publiées sont contrôlées contre les effectifs et le dénominateur
+   avec la tolérance d'arrondi documentée.
+3. Les dimensions et leurs dénominateurs restent séparés ; les catégories qui se
+   chevauchent ne sont pas additionnées.
+4. `rsa_recipient_profile_share` est exposé uniquement pour les distributions
+   dont la somme, les catégories et le champ sont complets.
 
-### Étape 5 — étudier les trajectoires et l'accompagnement
+### Étape 5 — trajectoires et accompagnement différés
 
 1. Traiter OARSA comme une source distincte avec sa population de référence.
 2. Privilégier les tableaux à champ constant recommandés par la DREES.
@@ -232,25 +240,25 @@ ne suivent pas les règles du fichier source.
 4. N'ajouter un indicateur d'ancienneté ou de trajectoire que si ses effectifs,
    classes, exclusions et dénominateur sont explicitement disponibles.
 
-### Étape 6 — intégrer l'interface et les exports
+### Étape 6 — interface et exports implémentés pour les mesures disponibles
 
-1. Créer une section France « Aides sociales — RSA » ; ne pas placer ces séries
-   dans la comparaison internationale.
-2. Afficher la date de stock, la population mesurée et les limites près de chaque
-   graphique.
-3. Fournir effectif et part ensemble lorsque cela aide à comprendre le
-   dénominateur.
-4. Inclure provenance, licence, statut, rupture, numérateur et dénominateur dans
-   le CSV.
-5. Ne pas publier la nouvelle section dans les préparations strictes tant que
-   les sources nécessaires et les contrôles qualité ne sont pas présents.
+1. La section France « Aides sociales — RSA » reste hors comparaison
+   internationale.
+2. La date de stock, la population mesurée et les limites sont affichées près
+   des graphiques.
+3. Le profil affiche le pourcentage et conserve son effectif et son dénominateur.
+4. Le CSV inclut notamment dimension de profil, date de référence, licence,
+   effectif et dénominateur.
+5. Les préparations strictes exigent les deux classeurs et conservent la
+   publication Gold précédente si une archive manque ou est invalide.
 
-## Contrôles qualité et tests requis
+## Contrôles qualité
 
-- vérifier que les personnes couvertes sont inférieures ou égales à la
-  population totale compatible et que le taux reste entre 0 et 100 % ;
-- vérifier les relations attendues entre total, RSA majoré, RSA non majoré et
-  RSA jeune selon les règles exactes du classeur ;
+- avant de publier la part, vérifier que les personnes couvertes sont
+  inférieures ou égales à la population totale compatible et que le taux reste
+  entre 0 et 100 % ;
+- vérifier la cohérence du total national de personnes couvertes avec ses
+  sous-totaux RSA seul et RSA avec prime d'activité ;
 - comparer les pourcentages publiés aux effectifs et au dénominateur, avec une
   tolérance d'arrondi documentée ;
 - détecter la réforme et les ruptures autour de 2016–2017 et interdire une ligne
@@ -267,23 +275,22 @@ ne suivent pas les règles du fichier source.
 - interdire explicitement de mapper le délai de primo-orientation sur un
   indicateur de durée au RSA.
 
-## Critères de sortie du premier incrément
+## Critères de publication et reste à faire
 
-Le premier incrément est publiable seulement si :
+Le dénombrement et les profils satisfont les critères actuels :
 
-1. les deux classeurs DREES retenus et la série Insee sont archivés avec leur
-   provenance et leur licence ;
-2. le territoire, le millésime et le concept du numérateur correspondent au
-   dénominateur ;
-3. les ruptures autour de 2016–2017 sont représentées ou le périmètre les exclut ;
-4. les contrôles de total, sous-total et pourcentage passent sur les années
-   publiées ;
-5. l'interface et l'export nomment « population couverte » et affichent le
-   dénominateur ;
+1. les deux classeurs DREES sont archivés avec provenance et licence ;
+2. les séries utilisent le champ France et les stocks au 31 décembre ;
+3. le périmètre commence en 2017 après la rupture de production CNAF ;
+4. les contrôles de total, sous-total, pourcentage et distribution complète
+   passent sur toutes les années publiées ;
+5. l'interface et l'export distinguent personnes couvertes et adultes
+   bénéficiaires et conservent le dénominateur des profils ;
 6. aucune durée moyenne ni raison d'entrée n'est dérivée des données
    d'orientation ou de CER.
 
-Le résultat attendu est un indicateur national honnête sur la couverture du RSA
-et une description documentée des profils. Une mesure de durée ou de causalité
-reste hors périmètre tant qu'une source officielle directement adaptée n'a pas
-été contrôlée.
+`rsa_covered_population_share` ne pourra être publié qu'après archivage et audit
+d'une série Insee compatible, validation territoire–millésime et ajout des
+contrôles numérateur–dénominateur. Une mesure de durée ou de causalité reste hors
+périmètre tant qu'une source officielle directement adaptée n'a pas été
+contrôlée.

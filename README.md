@@ -17,7 +17,13 @@ make run
 `uv.lock` is the authoritative dependency lockfile. `make create-env` is an
 alias for `uv sync`; no manual activation or pip requirements file is needed.
 
-`make data` downloads the registered public releases, including Camme and the DREES aggregate workbook, and creates the medallion outputs under `data/silver/` and `data/gold/`. The app reads `data/gold/indicators.csv`; `data/processed/` remains a compatibility copy during migration. `make run` starts the Dash app at the local URL printed in the terminal. The `data/` directory is ignored by Git because it contains downloaded source files and generated tables.
+`make data` downloads the registered public releases, including Camme, the
+DREES opinion aggregate, and the two audited DREES RSA workbooks, then creates
+the medallion outputs under `data/silver/` and `data/gold/`. The app reads
+`data/gold/indicators.csv`; `data/processed/` remains a compatibility copy during
+migration. `make run` starts the Dash app at the local URL printed in the
+terminal. The `data/` directory is ignored by Git because it contains downloaded
+source files and generated tables.
 
 To rebuild charts from already downloaded files without fetching updates:
 
@@ -26,11 +32,20 @@ make prepare-data
 make run
 ```
 
-`make prepare-data` requires valid local Camme and DREES aggregate archives and
-preserves the previous Gold output if either is missing. Fetch them with
-`uv run --locked python scripts/fetch_data.py --source insee_camme --source drees_barometer` first. For
-fixture exploration only, the following command still permits incomplete data;
-do not use that output for publication:
+`make prepare-data` requires valid local Camme and DREES opinion archives plus
+both audited RSA workbooks. It preserves the previous Gold output if any strict
+publication input is missing or invalid. Fetch these four sources first:
+
+```bash
+uv run --locked python scripts/fetch_data.py \
+  --source insee_camme \
+  --source drees_barometer \
+  --source drees_rsa_national \
+  --source drees_rsa_profiles
+```
+
+For fixture exploration only, the following command still permits incomplete
+data; do not use that output for publication:
 
 ```bash
 uv run --locked python scripts/prepare_data.py --allow-partial
@@ -90,6 +105,7 @@ make prepare-data
 - Insee annual immigrant and foreign-national population counts and shares. Immigrant status is based on birthplace and nationality at birth; foreign-national status is based on current nationality. The source marks 2024 as a series break and the latest figure as provisional. Historical geographic coverage also changes before 2014.
 - Interior Ministry first residence-title flows and valid-title stocks from the June 2024 publication. These are administrative measures for defined groups and are not counts of all immigrants or net migration.
 - SSMSI annual regional recorded-crime indicators from 2016 through 2025. Categories use different count units; the source's per-thousand denominator can be residents or dwellings, depending on the indicator. Its reference year can vary by region.
+- DREES annual RSA counts and adult-beneficiary profiles for France from 2017 through 2024. The count covers recipients, partners and dependants; profile shares cover adult beneficiaries only. No population share, mean duration or reason for entering RSA is inferred.
 
 Downloaded releases, their retrieval metadata, and SHA-256 hashes are stored under `data/bronze/`. Normalized observations are written to `data/silver/`, and the app-facing gold table is written to `data/gold/` with a content-derived dataset version. Processed observations include source IDs, release details, units, denominators, and caveat notes. Source definitions and limitations are documented in the app, the public [indicator catalogue](docs/indicator-catalog.md), and the generated `data/gold/indicator_catalog.json`.
 
@@ -126,7 +142,8 @@ are excluded. The table uses a common year across selected countries, or an
 explicit period with missing-country rows. Consumption is not dependence;
 drug-use, mortality and gambling indicators remain future audited extensions.
 
-To fetch only these three sources before preparing the dashboard:
+To refresh only these three sources when the strict Camme, DREES opinion and RSA
+archives are already present:
 
 ```bash
 uv run --locked python scripts/fetch_data.py --source who_gho_smoking --source who_gho_recorded_alcohol --source taiwan_hpa_smoking
@@ -153,7 +170,7 @@ has not been established for the entire period. The 2025 fieldwork information
 must not be applied to 2024. Source and scope notes accompany each chart, and
 CSV exports retain the question, selected answer, unit, raw question base, and source release.
 
-Fetch and prepare both sources with:
+Refresh both opinion sources with the required RSA archives already present:
 
 ```bash
 uv run --locked python scripts/fetch_data.py --source insee_camme --source drees_barometer
@@ -162,3 +179,28 @@ make prepare-data
 
 See the [survey research and implementation notes](docs/surveys.md) for the
 series identifiers, coverage, methodology, and deferred survey candidates.
+
+## Social assistance — RSA
+
+The France-only **Aides sociales** tab displays the number of people covered by
+RSA recipient households at 31 December and profile shares for adult
+beneficiaries by sex or sex and family configuration. The CSV export retains the
+profile dimension, reference date, licence, count and denominator. The two
+populations are not interchangeable: covered people include recipients,
+partners and dependants, while profile denominators include recipients and
+partners only.
+
+The dashboard does not yet publish a share of the total population because a
+same-geography, same-vintage Insee denominator has not been audited. The checked
+aggregates also do not provide a national mean duration on RSA or a distribution
+by reason for entering RSA. See the [RSA source, feasibility and implementation
+notes](docs/social-assistance.md) for the exact limits.
+
+Refresh only the implemented RSA sources when Camme and the DREES opinion
+archive are already present:
+
+```bash
+uv run --locked python scripts/fetch_data.py \
+  --source drees_rsa_national \
+  --source drees_rsa_profiles
+```

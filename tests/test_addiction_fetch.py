@@ -23,7 +23,10 @@ class AddictionFetchTests(unittest.TestCase):
         session = Mock(headers={})
         session.get.side_effect = [requests.ConnectionError("transient")] * failures + [response]
         with ExitStack() as stack:
-            for name in ("RAW_DOWNLOADS", "EUROSTAT_SERIES", "DEMOGRAPHY_EUROSTAT_SERIES", "SURVEY_DOWNLOADS", "DREES_SURVEY_DOWNLOAD"):
+            for name in (
+                "RAW_DOWNLOADS", "EUROSTAT_SERIES", "DEMOGRAPHY_EUROSTAT_SERIES",
+                "SURVEY_DOWNLOADS", "DREES_SURVEY_DOWNLOAD", "DREES_RSA_DOWNLOADS",
+            ):
                 stack.enter_context(patch("france_dashboard.fetch." + name, {}))
             stack.enter_context(patch("france_dashboard.fetch.INTERNATIONAL_DOWNLOADS", {source_id: spec}))
             stack.enter_context(patch("france_dashboard.fetch.requests.Session", return_value=session))

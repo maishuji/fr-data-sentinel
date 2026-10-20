@@ -14,11 +14,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--allow-partial", action="store_true",
-        help="Build incomplete local data without Camme or DREES (not for publishing).",
+        help="Build incomplete local data without Camme, DREES barometer, or RSA (not for publishing).",
     )
     args = parser.parse_args()
     try:
-        frame = prepare_data(require_camme=not args.allow_partial, require_drees=not args.allow_partial)
+        frame = prepare_data(
+            require_camme=not args.allow_partial,
+            require_drees=not args.allow_partial,
+            require_rsa=not args.allow_partial,
+        )
     except (FileNotFoundError, ValueError) as error:
         print(f"Unable to prepare data: {error}")
         return 1

@@ -207,6 +207,27 @@ class RsaPipelineTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 load_rsa_series(root)
 
+    def test_strict_preparation_keeps_previous_gold_without_rsa(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            gold_root = root / "gold"
+            gold_root.mkdir()
+            previous = gold_root / "indicators.csv"
+            previous.write_text("previous gold snapshot\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(FileNotFoundError, "drees_rsa_national.*drees_rsa_profiles"):
+                prepare_data(
+                    raw_root=root / "bronze",
+                    fallback_root=root / "fallback",
+                    output_root=gold_root,
+                    silver_root=root / "silver",
+                    legacy_output_root=root / "processed",
+                    require_rsa=True,
+                )
+
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
+            self.assertFalse((root / "silver").exists())
+
     def test_prepare_data_publishes_rsa_schema_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -218,6 +239,7 @@ class RsaPipelineTests(unittest.TestCase):
                 output_root=root / "gold",
                 silver_root=root / "silver",
                 legacy_output_root=root / "processed",
+                require_rsa=True,
             )
             metadata = json.loads((root / "gold" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(set(frame["indicator_id"]), {

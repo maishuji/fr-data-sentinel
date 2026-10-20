@@ -10,6 +10,7 @@ import pandas as pd
 from .countries import COUNTRIES, display_country_name
 from .drees_pipeline import DREES_QUESTIONS
 from .international import ADDICTION_INDICATORS, INTERNATIONAL_INDICATORS
+from .rsa_pipeline import RSA_YEARS
 
 REQUIRED_COLUMNS = {
     "indicator_id",
@@ -61,6 +62,115 @@ def validate_observations(frame: pd.DataFrame) -> None:
             raise ValueError(f"Observation table contains a negative {column}.")
 
     validate_survey_observations(frame)
+    validate_rsa_observations(frame)
+
+
+def validate_rsa_observations(frame: pd.DataFrame) -> None:
+    """Validate France-only RSA counts, profile dimensions, and provenance."""
+    indicator_ids = {"rsa_covered_population_count", "rsa_recipient_profile_share"}
+    rows = frame[frame["indicator_id"].isin(indicator_ids)].copy()
+    if rows.empty:
+        return
+    required = {
+        "comparison_group", "source_entity", "comparability", "reference_type",
+        "reference_date", "license", "measure_type", "population_group",
+        "denominator", "denominator_year", "nationality", "count", "count_unit",
+        "denominator_value", "profile_dimension", "category",
+    }
+    missing = sorted(required.difference(rows.columns))
+    if missing:
+        raise ValueError("RSA observations are missing columns: " + ", ".join(missing))
+
+    expected_common = (
+        rows["geography_id"].eq("FR").all(),
+        rows["geography_name"].eq("France").all(),
+        rows["comparison_group"].eq("france").all(),
+        rows["source_entity"].eq("France").all(),
+        rows["comparability"].eq("national").all(),
+        rows["reference_type"].eq("stock_31_december").all(),
+        rows["nationality"].eq("all").all(),
+        rows["status"].eq("published").all(),
+        rows["license"].eq("Licence Ouverte v2.0 (Etalab)").all(),
+        rows["period"].astype(str).isin(RSA_YEARS).all(),
+        rows.apply(lambda row: row["reference_date"] == f"{row['period']}-12-31", axis=1).all(),
+    )
+    if not all(expected_common):
+        raise ValueError("RSA observations have incompatible scope or provenance.")
+    first_year = rows["period"].astype(str).eq("2017")
+    if (rows.loc[first_year, "break_id"].ne("rsa_cnaf_2016_production_change").any()
+            or rows.loc[~first_year, "break_id"].fillna("").ne("").any()):
+        raise ValueError("RSA observations do not preserve the 2016 CNAF break.")
+
+    counts = rows[rows["indicator_id"].eq("rsa_covered_population_count")]
+    expected_counts = (
+        set(counts["period"].astype(str)) == set(RSA_YEARS),
+        len(counts) == len(RSA_YEARS),
+        counts["source_id"].eq("drees_rsa_national").all(),
+        counts["unit"].eq("personnes couvertes").all(),
+        counts["measure_type"].eq("count").all(),
+        counts["population_group"].eq(
+            "Allocataire, conjoint et personnes à charge couverts par le RSA"
+        ).all(),
+        counts["denominator"].eq("Aucun; dénombrement de personnes couvertes").all(),
+        counts["denominator_value"].isna().all(),
+        counts["profile_dimension"].fillna("").eq("").all(),
+        counts["category"].fillna("").eq("").all(),
+        counts["count_unit"].eq("personnes").all(),
+    )
+    count_values = pd.to_numeric(counts["value"], errors="coerce")
+    count_copy = pd.to_numeric(counts["count"], errors="coerce")
+    if (not all(expected_counts) or count_values.isna().any()
+            or count_copy.isna().any() or not count_values.eq(count_copy).all()):
+        raise ValueError("RSA covered-population observations have incompatible semantics.")
+
+    profiles = rows[rows["indicator_id"].eq("rsa_recipient_profile_share")]
+    expected_profiles = (
+        set(profiles["period"].astype(str)) == set(RSA_YEARS),
+        profiles["source_id"].eq("drees_rsa_profiles").all(),
+        profiles["unit"].eq("% des adultes bénéficiaires du RSA").all(),
+        profiles["measure_type"].eq("percentage").all(),
+        profiles["population_group"].eq(
+            "Adultes bénéficiaires du RSA (allocataires et conjoints)"
+        ).all(),
+        profiles["denominator"].eq(
+            "Adultes bénéficiaires du RSA (allocataires et conjoints)"
+        ).all(),
+        profiles["denominator_year"].astype(str).eq(profiles["period"].astype(str)).all(),
+        profiles["profile_dimension"].isin({"sex", "sex_and_family_configuration"}).all(),
+        profiles["category"].fillna("").astype(str).str.strip().ne("").all(),
+        profiles["count_unit"].eq("personnes").all(),
+    )
+    values = pd.to_numeric(profiles["value"], errors="coerce")
+    profile_counts = pd.to_numeric(profiles["count"], errors="coerce")
+    denominators = pd.to_numeric(profiles["denominator_value"], errors="coerce")
+    numbers_invalid = (
+        values.isna().any()
+        or profile_counts.isna().any()
+        or denominators.isna().any()
+    )
+    ranges_invalid = (
+        not values.between(0, 100).all()
+        or not denominators.gt(0).all()
+    )
+    ratios_invalid = (
+        (profile_counts / denominators * 100 - values).abs() > 0.05
+    ).any()
+    if not all(expected_profiles) or numbers_invalid or ranges_invalid or ratios_invalid:
+        raise ValueError("RSA profile observations have incompatible semantics.")
+
+    expected_groups = {(year, dimension) for year in RSA_YEARS
+                       for dimension in ("sex", "sex_and_family_configuration")}
+    actual_groups = set()
+    for (period, dimension), group in profiles.groupby(["period", "profile_dimension"]):
+        actual_groups.add((str(period), str(dimension)))
+        group_values = pd.to_numeric(group["value"], errors="coerce")
+        group_counts = pd.to_numeric(group["count"], errors="coerce")
+        group_denominators = pd.to_numeric(group["denominator_value"], errors="coerce")
+        if (group_denominators.nunique() != 1 or abs(group_values.sum() - 100) > 0.05
+                or abs(group_counts.sum() - group_denominators.iloc[0]) > 1000):
+            raise ValueError("RSA profile categories do not form a complete distribution.")
+    if actual_groups != expected_groups:
+        raise ValueError("RSA profile observations are missing a year or dimension.")
 
 
 def validate_survey_observations(frame: pd.DataFrame) -> None:

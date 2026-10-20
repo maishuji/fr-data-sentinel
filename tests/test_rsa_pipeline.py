@@ -1,5 +1,6 @@
 """Normalize the audited post-break DREES RSA series from Bronze."""
 
+import hashlib
 import io
 import json
 import tempfile
@@ -16,6 +17,7 @@ from france_dashboard.rsa_pipeline import (
     extract_rsa_profiles,
     load_rsa_series,
 )
+from france_dashboard.sources import DREES_RSA_DOWNLOADS
 
 NATIONAL_TITLE = "RSA et prime d'activité : Données nationales"
 NATIONAL_TABLES = {
@@ -37,7 +39,7 @@ def _save(book):
     return output.getvalue()
 
 
-def national_workbook_bytes(inconsistent_total=False):
+def national_workbook_bytes(inconsistent_total=False, scope="Champ : France."):
     book = Workbook()
     summary = book.active
     summary.title = "Sommaire"
@@ -81,12 +83,12 @@ def national_workbook_bytes(inconsistent_total=False):
         sheet.cell(46, column, total // 100)
     sheet["B29"] = "Champ : France métropolitaine."
     sheet["B58"] = 'La "population couverte par le RSA" désigne l\'allocataire, le conjoint et les personnes à charge.'
-    sheet["B60"] = "Champ : France."
+    sheet["B60"] = scope
     sheet["B61"] = "Sources : CNAF ; MSA."
     return _save(book)
 
 
-def profile_workbook_bytes(inconsistent_percentage=False):
+def profile_workbook_bytes(inconsistent_percentage=False, scope="Champ : France. "):
     book = Workbook()
     summary = book.active
     summary.title = "Sommaire"
@@ -124,7 +126,9 @@ def profile_workbook_bytes(inconsistent_percentage=False):
                 percentage += 1
             sheet.cell(row, column + 1, percentage)
     sheet["B30"] = "Attention, rupture de série."
-    sheet["B35"] = "Champ : France. "
+    sheet["B35"] = scope
+    if scope.strip() != "Champ : France.":
+        sheet["B2"] = "Champ : France."
     sheet["B36"] = "Sources : CNAF ; MSA."
 
     activity = book["Tableau 2"]
@@ -133,27 +137,40 @@ def profile_workbook_bytes(inconsistent_percentage=False):
     return _save(book)
 
 
+def rsa_manifest_record(source_id, path, content, root):
+    """Build the complete provenance record produced by the Bronze fetcher."""
+    spec = DREES_RSA_DOWNLOADS[source_id]
+    return {
+        "path": str(path.relative_to(root)),
+        "source_id": source_id,
+        "publisher": spec["publisher"],
+        "source_url": spec["url"],
+        "dataset_url": spec["dataset_url"],
+        "license": spec["license"],
+        "source_release": spec["release"],
+        "retrieved_at": "2026-10-20T00:00:00+00:00",
+        "sha256": hashlib.sha256(content).hexdigest(),
+        "size_bytes": len(content),
+    }
+
+
 def archived_rsa_sources(root):
     national_path = root / DREES_RSA_NATIONAL_SOURCE_ID / "national.xlsx"
     profile_path = root / DREES_RSA_PROFILE_SOURCE_ID / "profiles.xlsx"
     national_path.parent.mkdir(parents=True)
     profile_path.parent.mkdir(parents=True)
-    national_path.write_bytes(national_workbook_bytes())
-    profile_path.write_bytes(profile_workbook_bytes())
+    national_content = national_workbook_bytes()
+    profile_content = profile_workbook_bytes()
+    national_path.write_bytes(national_content)
+    profile_path.write_bytes(profile_content)
     manifest = {
         "sources": {
-            DREES_RSA_NATIONAL_SOURCE_ID: {
-                "path": str(national_path.relative_to(root)),
-                "source_release": "2024",
-                "retrieved_at": "2026-10-20T00:00:00+00:00",
-                "license": "Licence Ouverte v2.0 (Etalab)",
-            },
-            DREES_RSA_PROFILE_SOURCE_ID: {
-                "path": str(profile_path.relative_to(root)),
-                "source_release": "2024",
-                "retrieved_at": "2026-10-20T00:00:00+00:00",
-                "license": "Licence Ouverte v2.0 (Etalab)",
-            },
+            DREES_RSA_NATIONAL_SOURCE_ID: rsa_manifest_record(
+                DREES_RSA_NATIONAL_SOURCE_ID, national_path, national_content, root
+            ),
+            DREES_RSA_PROFILE_SOURCE_ID: rsa_manifest_record(
+                DREES_RSA_PROFILE_SOURCE_ID, profile_path, profile_content, root
+            ),
         }
     }
     (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -170,6 +187,16 @@ class RsaPipelineTests(unittest.TestCase):
         })
         with self.assertRaises(ValueError):
             extract_rsa_covered_counts(national_workbook_bytes(inconsistent_total=True))
+
+    def test_rejects_changed_scope_in_the_selected_france_blocks(self):
+        with self.assertRaisesRegex(ValueError, "selected block.*Champ : France"):
+            extract_rsa_covered_counts(
+                national_workbook_bytes(scope="Champ : France métropolitaine.")
+            )
+        with self.assertRaisesRegex(ValueError, "selected block.*Champ : France"):
+            extract_rsa_profiles(
+                profile_workbook_bytes(scope="Champ : France métropolitaine. ")
+            )
 
     def test_extracts_separate_sex_and_family_profile_dimensions(self):
         rows = extract_rsa_profiles(profile_workbook_bytes())
@@ -227,6 +254,31 @@ class RsaPipelineTests(unittest.TestCase):
 
             self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
             self.assertFalse((root / "silver").exists())
+
+    def test_missing_or_changed_bronze_provenance_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archived_rsa_sources(root)
+            manifest_path = root / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            record = manifest["sources"][DREES_RSA_NATIONAL_SOURCE_ID]
+            manifest["sources"][DREES_RSA_NATIONAL_SOURCE_ID] = {"path": record["path"]}
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "manifest provenance is missing"):
+                load_rsa_series(root)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archived_rsa_sources(root)
+            manifest_path = root / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            record = manifest["sources"][DREES_RSA_NATIONAL_SOURCE_ID]
+            national_path = root / record["path"]
+            national_path.write_bytes(national_path.read_bytes() + b"tampered")
+            record["size_bytes"] = national_path.stat().st_size
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "archive checksum changed"):
+                load_rsa_series(root)
 
     def test_prepare_data_publishes_rsa_schema_fields(self):
         with tempfile.TemporaryDirectory() as directory:

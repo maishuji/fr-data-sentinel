@@ -646,6 +646,7 @@ def prepare_data(
     legacy_output_root: Path = Path("data/processed"),
     require_camme: bool = False,
     require_drees: bool = False,
+    require_rsa: bool = False,
 ) -> pd.DataFrame:
     """Build and publish the silver and gold tables, skipping optional tracks.
 
@@ -680,6 +681,11 @@ def prepare_data(
     if drees:
         tables.append(pd.DataFrame(drees))
     rsa = load_rsa_series(raw_root)
+    if require_rsa and not rsa:
+        raise FileNotFoundError(
+            "RSA archives missing: fetch drees_rsa_national and drees_rsa_profiles "
+            "before preparing gold data."
+        )
     if rsa:
         tables.append(pd.DataFrame(rsa))
 

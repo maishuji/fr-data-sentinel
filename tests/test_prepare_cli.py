@@ -9,13 +9,13 @@ from scripts.prepare_data import main
 
 
 class PrepareCliTests(unittest.TestCase):
-    def test_requires_camme_by_default(self):
+    def test_requires_complete_publication_sources_by_default(self):
         with (
             patch("sys.argv", ["prepare_data.py"]),
             patch("scripts.prepare_data.prepare_data", return_value=pd.DataFrame({"indicator_id": ["fixture"]})) as prepare,
         ):
             self.assertEqual(main(), 0)
-        prepare.assert_called_once_with(require_camme=True, require_drees=True)
+        prepare.assert_called_once_with(require_camme=True, require_drees=True, require_rsa=True)
 
     def test_missing_camme_archive_fails_the_command(self):
         with (
@@ -30,7 +30,7 @@ class PrepareCliTests(unittest.TestCase):
             patch("scripts.prepare_data.prepare_data", return_value=pd.DataFrame({"indicator_id": ["fixture"]})) as prepare,
         ):
             self.assertEqual(main(), 0)
-        prepare.assert_called_once_with(require_camme=False, require_drees=False)
+        prepare.assert_called_once_with(require_camme=False, require_drees=False, require_rsa=False)
 
 
 if __name__ == "__main__":

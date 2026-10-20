@@ -7,6 +7,10 @@ from unittest.mock import patch
 import pandas as pd
 
 from france_dashboard.refresh import RefreshError, run_refresh
+from france_dashboard.rsa_pipeline import (
+    DREES_RSA_NATIONAL_SOURCE_ID,
+    DREES_RSA_PROFILE_SOURCE_ID,
+)
 
 
 class RefreshRunnerTests(unittest.TestCase):
@@ -32,12 +36,22 @@ class RefreshRunnerTests(unittest.TestCase):
                 patch("france_dashboard.refresh.fetch_all", return_value=(3, 0)) as fetch_mock,
                 patch("france_dashboard.refresh.load_survey_series", return_value=[frame]),
                 patch("france_dashboard.refresh.load_drees_series", return_value=[{"period": "2025"}]),
+                patch("france_dashboard.refresh.load_rsa_series", return_value=[{"period": "2025"}]),
                 patch("france_dashboard.refresh.prepare_data", return_value=frame) as prepare_mock,
             ):
                 result = run_refresh(data_root, refresh=True)
 
             fetch_mock.assert_called_once_with(raw_root=data_root / "bronze", refresh=True)
-            prepare_mock.assert_called_once()
+            prepare_mock.assert_called_once_with(
+                raw_root=data_root / "bronze",
+                fallback_root=data_root,
+                silver_root=data_root / "silver",
+                output_root=data_root / "gold",
+                legacy_output_root=data_root / "processed",
+                require_camme=True,
+                require_drees=True,
+                require_rsa=True,
+            )
             self.assertEqual(result.fetched, 3)
             self.assertEqual(result.rows, 3)
             self.assertEqual(result.indicators, 2)
@@ -98,6 +112,57 @@ class RefreshRunnerTests(unittest.TestCase):
             prepare_mock.assert_not_called()
             self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
 
+    def test_missing_rsa_archives_do_not_replace_existing_gold(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_root = Path(temporary)
+            gold_root = data_root / "gold"
+            gold_root.mkdir()
+            previous = gold_root / "indicators.csv"
+            previous.write_text("previous gold snapshot\n", encoding="utf-8")
+            with (
+                patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
+                patch("france_dashboard.refresh.load_survey_series", return_value=[pd.DataFrame()]),
+                patch("france_dashboard.refresh.load_drees_series", return_value=[{"period": "2025"}]),
+                patch("france_dashboard.refresh.prepare_data") as prepare_mock,
+            ):
+                with self.assertRaisesRegex(RefreshError, "drees_rsa_national.*drees_rsa_profiles"):
+                    run_refresh(data_root)
+            prepare_mock.assert_not_called()
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
+
+    def test_invalid_rsa_archive_does_not_replace_existing_gold(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_root = Path(temporary)
+            gold_root = data_root / "gold"
+            gold_root.mkdir()
+            previous = gold_root / "indicators.csv"
+            previous.write_text("previous gold snapshot\n", encoding="utf-8")
+            bronze_root = data_root / "bronze"
+            national_path = bronze_root / DREES_RSA_NATIONAL_SOURCE_ID / "invalid.xlsx"
+            profile_path = bronze_root / DREES_RSA_PROFILE_SOURCE_ID / "invalid.xlsx"
+            national_path.parent.mkdir(parents=True)
+            profile_path.parent.mkdir(parents=True)
+            national_path.write_bytes(b"<html>not XLSX</html>")
+            profile_path.write_bytes(b"<html>not XLSX</html>")
+            (bronze_root / "manifest.json").write_text(json.dumps({"sources": {
+                DREES_RSA_NATIONAL_SOURCE_ID: {
+                    "path": str(national_path.relative_to(bronze_root)),
+                },
+                DREES_RSA_PROFILE_SOURCE_ID: {
+                    "path": str(profile_path.relative_to(bronze_root)),
+                },
+            }}), encoding="utf-8")
+            with (
+                patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
+                patch("france_dashboard.refresh.load_survey_series", return_value=[pd.DataFrame()]),
+                patch("france_dashboard.refresh.load_drees_series", return_value=[{"period": "2025"}]),
+                patch("france_dashboard.refresh.prepare_data") as prepare_mock,
+            ):
+                with self.assertRaisesRegex(ValueError, "Invalid DREES RSA XLSX"):
+                    run_refresh(data_root)
+            prepare_mock.assert_not_called()
+            self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
+
     def test_invalid_drees_archive_does_not_replace_existing_gold(self):
         with tempfile.TemporaryDirectory() as temporary:
             data_root = Path(temporary)
@@ -153,6 +218,7 @@ class RefreshRunnerTests(unittest.TestCase):
                 patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),
                 patch("france_dashboard.refresh.load_survey_series", return_value=[pd.DataFrame()]),
                 patch("france_dashboard.refresh.load_drees_series", return_value=[{"period": "2025"}]),
+                patch("france_dashboard.refresh.load_rsa_series", return_value=[{"period": "2025"}]),
                 patch("france_dashboard.refresh.prepare_data", side_effect=ValueError("schema changed")),
             ):
                 with self.assertRaisesRegex(ValueError, "schema changed"):

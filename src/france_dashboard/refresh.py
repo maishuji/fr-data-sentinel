@@ -11,6 +11,7 @@ from typing import Any
 from .drees_pipeline import load_drees_series
 from .fetch import fetch_all
 from .pipeline import prepare_data
+from .rsa_pipeline import load_rsa_series
 from .survey_pipeline import load_survey_series
 
 DEFAULT_LOG_NAME = "refresh.jsonl"
@@ -94,13 +95,20 @@ def publish_silver_and_gold(
             raise RefreshError(
                 "DREES archive missing: fetch drees_barometer before publishing gold data."
             )
+        if not load_rsa_series(data_root / "bronze"):
+            raise RefreshError(
+                "RSA archives missing: fetch drees_rsa_national and drees_rsa_profiles "
+                "before publishing gold data."
+            )
         frame = prepare_data(
             raw_root=data_root / "bronze",
             fallback_root=data_root,
             silver_root=data_root / "silver",
             output_root=data_root / "gold",
             legacy_output_root=data_root / "processed",
+            require_camme=True,
             require_drees=True,
+            require_rsa=True,
         )
     except Exception as error:
         _event(resolved_log_path, "publication_failed", error=str(error))

@@ -6,6 +6,8 @@ import csv
 import hashlib
 import json
 import re
+import shutil
+import tempfile
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -638,6 +640,74 @@ def load_eurostat_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFr
     return frames
 
 
+def _remove_snapshot_path(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    elif path.exists() or path.is_symlink():
+        path.unlink()
+
+
+def _discard_snapshot_path(path: Path) -> None:
+    try:
+        _remove_snapshot_path(path)
+    except OSError:
+        pass
+
+
+def _stage_snapshot(target: Path, files: dict[str, str]) -> Path:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{target.name}.staging-", dir=target.parent))
+    try:
+        if target.is_dir():
+            shutil.copytree(target, staging, dirs_exist_ok=True)
+        elif target.exists():
+            raise OSError(f"Publication target is not a directory: {target}")
+        for relative_path, content in files.items():
+            destination = staging / relative_path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(content, encoding="utf-8")
+    except Exception:
+        _discard_snapshot_path(staging)
+        raise
+    return staging
+
+
+def _publish_snapshots(snapshots: dict[Path, dict[str, str]]) -> None:
+    staged: list[tuple[Path, Path]] = []
+    published: list[tuple[Path, Path | None]] = []
+    try:
+        for target, files in snapshots.items():
+            staged.append((target, _stage_snapshot(target, files)))
+        for target, staging in staged:
+            backup = None
+            if target.exists():
+                backup = Path(tempfile.mkdtemp(
+                    prefix=f".{target.name}.backup-", dir=target.parent
+                ))
+                backup.rmdir()
+                target.replace(backup)
+            try:
+                staging.replace(target)
+            except Exception:
+                if backup is not None:
+                    backup.replace(target)
+                raise
+            published.append((target, backup))
+    except Exception:
+        for target, backup in reversed(published):
+            _remove_snapshot_path(target)
+            if backup is not None:
+                backup.replace(target)
+        raise
+    else:
+        for _target, backup in published:
+            if backup is not None:
+                _discard_snapshot_path(backup)
+    finally:
+        for _target, staging in staged:
+            _discard_snapshot_path(staging)
+
+
 def prepare_data(
     raw_root: Path = DEFAULT_BRONZE_ROOT,
     fallback_root: Path = Path("data"),
@@ -714,21 +784,25 @@ def prepare_data(
         ],
         "added_columns": ["profile_dimension", "reference_date", "license"],
     }
-    for layer_root, filename in ((silver_root, "observations.csv"), (output_root, "indicators.csv")):
-        layer_root.mkdir(parents=True, exist_ok=True)
-        normalized.to_csv(layer_root / filename, index=False, encoding="utf-8")
-        (layer_root / "manifest.json").write_text(
-            json.dumps(build_metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
-    (output_root / "indicator_catalog.json").write_text(
-        json.dumps(INDICATORS, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    # Keep the old path available until all local and deployed consumers migrate.
-    legacy_output_root.mkdir(parents=True, exist_ok=True)
-    normalized.to_csv(legacy_output_root / "indicators.csv", index=False, encoding="utf-8")
-    (legacy_output_root / "indicator_catalog.json").write_text(
-        json.dumps(INDICATORS, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    csv_content = serialized.decode("utf-8")
+    manifest_content = json.dumps(build_metadata, ensure_ascii=False, indent=2) + "\n"
+    catalog_content = json.dumps(INDICATORS, ensure_ascii=False, indent=2)
+    _publish_snapshots({
+        silver_root: {
+            "observations.csv": csv_content,
+            "manifest.json": manifest_content,
+        },
+        output_root: {
+            "indicators.csv": csv_content,
+            "manifest.json": manifest_content,
+            "indicator_catalog.json": catalog_content,
+        },
+        # Keep the old path available until all local and deployed consumers migrate.
+        legacy_output_root: {
+            "indicators.csv": csv_content,
+            "indicator_catalog.json": catalog_content,
+        },
+    })
     return normalized
 
 

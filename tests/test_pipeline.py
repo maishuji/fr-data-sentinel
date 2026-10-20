@@ -9,6 +9,7 @@ import pandas as pd
 from france_dashboard.analysis import build_comparison_frame
 from france_dashboard.catalog import INDICATORS
 from france_dashboard.pipeline import (
+    _publish_snapshots,
     prepare_data,
     load_insee_population_series,
     load_recorded_safety,
@@ -367,6 +368,97 @@ class MedallionPublishTests(unittest.TestCase):
 
             self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
             self.assertFalse((root / "silver").exists())
+
+    def test_write_failure_keeps_all_previous_publication_snapshots(self):
+        source_frame = pd.DataFrame([{
+            "indicator_id": "fixture", "period": "2020", "geography_id": "FR",
+            "value": 1.0, "source_id": "fixture_source", "source_release": "fixture",
+            "retrieved_at": "2026-01-01",
+        }])
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            previous_files = {
+                root / "silver" / "observations.csv": "previous silver\n",
+                root / "silver" / "manifest.json": "previous silver manifest\n",
+                root / "gold" / "indicators.csv": "previous gold\n",
+                root / "gold" / "manifest.json": "previous gold manifest\n",
+                root / "gold" / "indicator_catalog.json": "previous gold catalog\n",
+                root / "processed" / "indicators.csv": "previous legacy\n",
+                root / "processed" / "indicator_catalog.json": "previous legacy catalog\n",
+            }
+            for path, content in previous_files.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+
+            original_write_text = Path.write_text
+
+            def fail_during_gold_staging(path, content, *args, **kwargs):
+                if path.name == "manifest.json" and path.parent.name.startswith(".gold.staging-"):
+                    raise OSError("simulated gold manifest write failure")
+                return original_write_text(path, content, *args, **kwargs)
+
+            with patch("france_dashboard.pipeline.load_residence_title_series", return_value=[source_frame]), \
+                    patch("france_dashboard.pipeline.load_insee_population_series", return_value=[]), \
+                    patch("france_dashboard.pipeline.load_recorded_safety", return_value=pd.DataFrame()), \
+                    patch("france_dashboard.pipeline.load_eurostat_series", return_value=[]), \
+                    patch.object(Path, "write_text", autospec=True,
+                                 side_effect=fail_during_gold_staging):
+                with self.assertRaisesRegex(OSError, "simulated gold manifest write failure"):
+                    prepare_data(
+                        raw_root=root / "raw",
+                        fallback_root=root / "fallback",
+                        output_root=root / "gold",
+                        silver_root=root / "silver",
+                        legacy_output_root=root / "processed",
+                    )
+
+            for path, content in previous_files.items():
+                self.assertEqual(path.read_text(encoding="utf-8"), content)
+            temporary_outputs = [
+                path.name for path in root.iterdir()
+                if ".staging-" in path.name or ".backup-" in path.name
+            ]
+            self.assertEqual(temporary_outputs, [])
+
+    def test_snapshot_swap_failure_rolls_back_already_published_layers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            targets = [root / "silver", root / "gold", root / "processed"]
+            for target in targets:
+                target.mkdir()
+                (target / "snapshot.txt").write_text(
+                    f"previous {target.name}\n", encoding="utf-8"
+                )
+            snapshots = {
+                target: {"snapshot.txt": f"new {target.name}\n"}
+                for target in targets
+            }
+            original_replace = Path.replace
+            failure_injected = False
+
+            def fail_legacy_swap(path, target):
+                nonlocal failure_injected
+                if (not failure_injected
+                        and path.name.startswith(".processed.staging-")
+                        and Path(target) == root / "processed"):
+                    failure_injected = True
+                    raise OSError("simulated legacy snapshot swap failure")
+                return original_replace(path, target)
+
+            with patch.object(Path, "replace", autospec=True, side_effect=fail_legacy_swap):
+                with self.assertRaisesRegex(OSError, "simulated legacy snapshot swap failure"):
+                    _publish_snapshots(snapshots)
+
+            for target in targets:
+                self.assertEqual(
+                    (target / "snapshot.txt").read_text(encoding="utf-8"),
+                    f"previous {target.name}\n",
+                )
+            temporary_outputs = [
+                path.name for path in root.iterdir()
+                if ".staging-" in path.name or ".backup-" in path.name
+            ]
+            self.assertEqual(temporary_outputs, [])
 
     def test_publishes_silver_gold_and_legacy_compatibility_outputs(self):
         source_frame = pd.DataFrame(

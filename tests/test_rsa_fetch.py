@@ -14,9 +14,25 @@ from france_dashboard.fetch import fetch_all
 from france_dashboard.rsa_pipeline import (
     DREES_RSA_NATIONAL_SOURCE_ID,
     DREES_RSA_PROFILE_SOURCE_ID,
+    INSEE_POPULATION_SOURCE_ID,
     validate_rsa_workbook,
 )
-from france_dashboard.sources import DREES_RSA_DOWNLOADS
+from france_dashboard.sources import DREES_RSA_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS
+
+def population_xml(*, unit_mult="3", missing_period=None):
+    observations = "".join(
+        f'<Obs TIME_PERIOD="{year}-01" OBS_VALUE="{68_000 + year - 2018}" OBS_STATUS="A" />'
+        for year in range(2018, 2026)
+        if f"{year}-01" != missing_period
+    )
+    return (
+        '<GenericData><Series IDBANK="001641607" FREQ="M" REF_AREA="FE" '
+        f'UNIT_MEASURE="INDIVIDUS" UNIT_MULT="{unit_mult}" '
+        'TITLE="Population au début du mois - France y compris Mayotte à partir de 2014" '
+        'LAST_UPDATE="2026-01-15">'
+        f"{observations}</Series></GenericData>"
+    ).encode()
+
 
 WORKBOOK_BUILDERS = {
     DREES_RSA_NATIONAL_SOURCE_ID: national_workbook_bytes,
@@ -38,6 +54,33 @@ def workbook_bytes(source_id, title_override=None):
 
 
 class RsaFetchTests(unittest.TestCase):
+    def test_fetches_only_strictly_valid_insee_population_series(self):
+        source_id = INSEE_POPULATION_SOURCE_ID
+        spec = INSEE_RSA_POPULATION_DOWNLOADS[source_id]
+        with tempfile.TemporaryDirectory() as directory, patch("requests.Session.get") as get:
+            root = Path(directory)
+            get.return_value.status_code = 200
+            get.return_value.raise_for_status.return_value = None
+            get.return_value.headers = {"content-type": "application/xml"}
+            get.return_value.url = spec["url"]
+            get.return_value.content = population_xml()
+
+            self.assertEqual(fetch_all(root, source_ids=[source_id]), (1, 0))
+            record = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["sources"][source_id]
+            self.assertEqual(record["source_id"], source_id)
+            self.assertEqual(record["source_url"], spec["url"])
+            self.assertEqual(record["dataset_url"], spec["dataset_url"])
+            self.assertEqual(record["source_release"], "2026-01-15")
+            self.assertEqual(record["sha256"], __import__("hashlib").sha256(population_xml()).hexdigest())
+            self.assertEqual(record["size_bytes"], len(population_xml()))
+
+            first = record.copy()
+            for invalid in (population_xml(unit_mult="0"), population_xml(missing_period="2025-01")):
+                get.return_value.content = invalid
+                self.assertEqual(fetch_all(root, refresh=True, source_ids=[source_id]), (0, 1))
+                current = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["sources"][source_id]
+                self.assertEqual(current, first)
+
     def test_validators_distinguish_national_and_profile_workbooks(self):
         for source_id in WORKBOOK_BUILDERS:
             with self.subTest(source_id=source_id):

@@ -8,16 +8,19 @@ import io
 import json
 import math
 import re
+import xml.etree.ElementTree as element_tree
 from pathlib import Path
 from zipfile import BadZipFile
 
 from openpyxl import load_workbook
 
-from .sources import DREES_RSA_DOWNLOADS
+from .sources import DREES_RSA_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS
 
 DREES_RSA_NATIONAL_SOURCE_ID = "drees_rsa_national"
 DREES_RSA_PROFILE_SOURCE_ID = "drees_rsa_profiles"
+INSEE_POPULATION_SOURCE_ID = "insee_population_monthly_rsa"
 RSA_YEARS = tuple(str(year) for year in range(2017, 2025))
+_REQUIRED_POPULATION_PERIODS = tuple(f"{year}-01" for year in range(2018, 2026))
 
 _RSA_WORKBOOKS = {
     DREES_RSA_NATIONAL_SOURCE_ID: {
@@ -275,12 +278,83 @@ def extract_rsa_profiles(content: bytes) -> list[dict]:
         workbook.close()
 
 
+def _sdmx_values(element) -> dict[str, str]:
+    values = dict(element.attrib)
+    for child in element.iter():
+        key = child.attrib.get("id") or child.attrib.get("concept")
+        value = child.attrib.get("value")
+        if key and value is not None:
+            values[key] = value
+    return values
+
+
+def parse_insee_population(content: bytes) -> list[dict]:
+    """Validate and parse the required Insee monthly population denominators."""
+    try:
+        root = element_tree.fromstring(content)
+    except element_tree.ParseError as error:
+        raise ValueError("Invalid Insee population SDMX XML.") from error
+    series_elements = [item for item in root.iter() if item.tag.rsplit("}", 1)[-1] == "Series"]
+    if len(series_elements) != 1:
+        raise ValueError("Insee population response must contain exactly one series.")
+    series = series_elements[0]
+    contract = _sdmx_values(series)
+    expected = {
+        "IDBANK": "001641607", "FREQ": "M", "REF_AREA": "FE",
+        "UNIT_MEASURE": "INDIVIDUS", "UNIT_MULT": "3",
+    }
+    if any(contract.get(key) != value for key, value in expected.items()):
+        raise ValueError("Insee population series contract changed.")
+    title = contract.get("TITLE") or contract.get("TITLE_FR") or ""
+    title_words = title.casefold()
+    if not all(fragment in title_words for fragment in (
+        "population au début du mois", "france", "mayotte", "2014"
+    )):
+        raise ValueError("Insee population series title changed.")
+    last_update = contract.get("LAST_UPDATE")
+    if not last_update:
+        raise ValueError("Insee population series has no LAST_UPDATE.")
+
+    observations = []
+    seen = set()
+    for observation in series.iter():
+        if observation.tag.rsplit("}", 1)[-1] != "Obs":
+            continue
+        values = _sdmx_values(observation)
+        period = values.get("TIME_PERIOD") or values.get("TIME_PERIOD_START")
+        if period not in _REQUIRED_POPULATION_PERIODS:
+            continue
+        if period in seen:
+            raise ValueError(f"Duplicate Insee population observation for {period}.")
+        seen.add(period)
+        raw_value = values.get("OBS_VALUE")
+        try:
+            if raw_value is None:
+                raise ValueError("missing value")
+            value = float(raw_value) * 1000
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"Invalid Insee population value for {period}.") from error
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"Invalid Insee population value for {period}.")
+        observations.append({
+            "period": period,
+            "value": value,
+            "status": values.get("OBS_STATUS", ""),
+            "last_update": values.get("LAST_UPDATE", last_update),
+        })
+    if seen != set(_REQUIRED_POPULATION_PERIODS):
+        raise ValueError("Insee population response is missing a required January period.")
+    return sorted(observations, key=lambda row: row["period"])
+
+
 def validate_rsa_content(content: bytes, source_id: str) -> None:
     """Run the complete source-specific semantic validation before archival."""
     if source_id == DREES_RSA_NATIONAL_SOURCE_ID:
         extract_rsa_covered_counts(content)
     elif source_id == DREES_RSA_PROFILE_SOURCE_ID:
         extract_rsa_profiles(content)
+    elif source_id == INSEE_POPULATION_SOURCE_ID:
+        parse_insee_population(content)
     else:
         raise ValueError(f"Unknown DREES RSA source: {source_id}")
 
@@ -378,6 +452,107 @@ def _with_provenance(rows: list[dict], record: dict, source_id: str) -> list[dic
             "category": row.get("category", ""),
         })
     return rows
+
+
+def load_rsa_population_denominators(raw_root: Path = Path("data/bronze")) -> list[dict]:
+    """Load the archived Insee denominator series with verified provenance."""
+    manifest_path = raw_root / "manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError("Insee RSA population manifest is missing.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    record = manifest.get("sources", {}).get(INSEE_POPULATION_SOURCE_ID)
+    if not isinstance(record, dict):
+        raise FileNotFoundError("Insee RSA population manifest record is missing.")
+    required = {
+        "path", "source_id", "publisher", "source_url", "dataset_url", "license",
+        "source_release", "retrieved_at", "sha256", "size_bytes",
+    }
+    missing = sorted(required.difference(record))
+    if missing:
+        raise ValueError("Insee population manifest provenance is missing: " + ", ".join(missing))
+    spec = INSEE_RSA_POPULATION_DOWNLOADS[INSEE_POPULATION_SOURCE_ID]
+    expected = {
+        "source_id": INSEE_POPULATION_SOURCE_ID, "publisher": spec["publisher"],
+        "source_url": spec["url"], "dataset_url": spec["dataset_url"],
+        "license": spec["license"],
+    }
+    if any(record[field] != value for field, value in expected.items()):
+        raise ValueError("Insee population manifest provenance changed.")
+    try:
+        retrieved_at = datetime.fromisoformat(str(record["retrieved_at"]).replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("Insee population retrieval timestamp is invalid.") from error
+    if retrieved_at.tzinfo is None:
+        raise ValueError("Insee population retrieval timestamp has no timezone.")
+    relative_path = Path(str(record["path"]))
+    if relative_path.is_absolute() or ".." in relative_path.parts:
+        raise ValueError("Insee population archive path is unsafe.")
+    path = raw_root / relative_path
+    if not path.is_file() or not path.resolve().is_relative_to(raw_root.resolve()):
+        raise FileNotFoundError("Archived Insee population series is missing.")
+    content = path.read_bytes()
+    if (isinstance(record["size_bytes"], bool) or not isinstance(record["size_bytes"], int)
+            or record["size_bytes"] != len(content)):
+        raise ValueError("Insee population archive size changed.")
+    if record["sha256"] != hashlib.sha256(content).hexdigest():
+        raise ValueError("Insee population archive checksum changed.")
+    rows = parse_insee_population(content)
+    if record["source_release"] != rows[0]["last_update"]:
+        raise ValueError("Insee population source release changed.")
+    for row in rows:
+        row.update({
+            "source_id": INSEE_POPULATION_SOURCE_ID,
+            "source_release": record["source_release"],
+            "retrieved_at": record["retrieved_at"],
+        })
+    return rows
+
+
+def calculate_rsa_population_shares(
+    rsa_counts: list[dict], population_denominators: list[dict]
+) -> list[dict]:
+    """Calculate RSA population shares using year N's count and January N+1 population."""
+    denominators = {}
+    for denominator in population_denominators:
+        period = denominator.get("period")
+        if period in denominators:
+            raise ValueError(f"Duplicate population denominator for {period}.")
+        value = denominator.get("value")
+        if (not isinstance(period, str) or isinstance(value, bool)
+                or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0):
+            raise ValueError("Invalid population denominator.")
+        denominators[period] = denominator
+
+    output = []
+    seen_years = set()
+    for count_row in rsa_counts:
+        year = count_row.get("period")
+        value = count_row.get("value")
+        if not isinstance(year, str) or not re.fullmatch(r"\d{4}", year) or year in seen_years:
+            raise ValueError("Invalid or duplicate RSA year.")
+        seen_years.add(year)
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value < 0):
+            raise ValueError(f"Invalid RSA count for {year}.")
+        reference_period = f"{int(year) + 1}-01"
+        denominator = denominators.get(reference_period)
+        if denominator is None:
+            raise ValueError(f"Missing population denominator for {reference_period}.")
+        if value > denominator["value"]:
+            raise ValueError(f"RSA count exceeds population for {year}.")
+        row = dict(count_row)
+        row.update({
+            "indicator_id": "rsa_covered_population_share",
+            "value": value / denominator["value"] * 100,
+            "denominator_value": denominator["value"],
+            "denominator_source_id": denominator.get("source_id", ""),
+            "denominator_source_release": denominator.get("source_release", ""),
+            "denominator_retrieved_at": denominator.get("retrieved_at", ""),
+            "denominator_reference_date": f"{reference_period}-01",
+            "denominator_status": denominator.get("status", ""),
+        })
+        output.append(row)
+    return output
 
 
 def load_rsa_series(raw_root: Path = Path("data/bronze")) -> list[dict]:

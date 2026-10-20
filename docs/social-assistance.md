@@ -125,13 +125,24 @@ inversion de pourcentages arrondis. La page consultée fournit notamment un tota
 au 1er janvier 2026, provisoire et arrêté à fin 2025 ; elle ne suffit pas, à elle
 seule, à établir toute la série historique 2017–2024.
 
+Le champ historique est mieux documenté par le [bilan démographique 2019 de
+l'Insee](https://www.insee.fr/fr/statistiques/series/001641607) : il
+indique que Mayotte est incluse dans le champ « France » à partir de 2014, tandis
+que Saint-Martin et Saint-Barthélemy sont exclues de toutes les années diffusées
+depuis leur changement de statut en 2007. Ce périmètre rend le candidat
+territorialement plausible pour 2018–2025, mais la correspondance exacte avec le
+bloc France DREES doit encore être confirmée à partir des notes des classeurs
+RSA.
+
 La faisabilité est donc **prometteuse mais non encore validée**. Aucun classeur
 Insee n'est archivé dans le répertoire local `data/` au moment de l'audit. Il
-reste à récupérer les millésimes couvrant les 1ers janvier 2018–2025, à conserver
-leurs métadonnées et leurs empreintes, et à vérifier dans les publications
-Insee les territoires effectivement inclus sous le libellé « France » ainsi que
-les éventuelles révisions et ruptures. Ces éléments doivent être comparés au
-champ exact du bloc France DREES avant de joindre les séries.
+reste à récupérer une série cohérente, idéalement un même millésime révisé
+couvrant les 1ers janvier 2018–2025, puis à conserver ses métadonnées et ses
+empreintes. Il faut vérifier la définition territoriale et les révisions de
+cette série et les comparer au champ exact du bloc France DREES avant la jointure.
+Les publications annuelles de millésimes différents ne doivent pas être
+concaténées sans contrôle : elles peuvent réviser rétrospectivement les
+estimations.
 
 Le choix entre France métropolitaine et France entière doit rester explicite.
 Les DROM et Mayotte ne doivent pas être ajoutés ou retirés implicitement. Si

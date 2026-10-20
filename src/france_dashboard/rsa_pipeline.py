@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+import hashlib
 import io
 import json
 import math
@@ -10,6 +12,8 @@ from pathlib import Path
 from zipfile import BadZipFile
 
 from openpyxl import load_workbook
+
+from .sources import DREES_RSA_DOWNLOADS
 
 DREES_RSA_NATIONAL_SOURCE_ID = "drees_rsa_national"
 DREES_RSA_PROFILE_SOURCE_ID = "drees_rsa_profiles"
@@ -140,6 +144,19 @@ def _post_break_columns(sheet, header_row: int, unit_row: int | None = None) -> 
     return columns
 
 
+def _validate_block_scope(sheet, start_row: int, expected_scope: str) -> None:
+    scope_markers = [
+        _text(sheet.cell(row, column).value)
+        for row in range(start_row, sheet.max_row + 1)
+        for column in range(1, sheet.max_column + 1)
+        if _text(sheet.cell(row, column).value).startswith("Champ :")
+    ]
+    if scope_markers != [expected_scope]:
+        raise ValueError(
+            f"DREES RSA selected block must contain exactly {expected_scope!r}."
+        )
+
+
 def extract_rsa_covered_counts(content: bytes) -> list[dict]:
     """Extract France-wide covered-person counts from the post-break series."""
     validate_rsa_workbook(content, DREES_RSA_NATIONAL_SOURCE_ID)
@@ -168,6 +185,7 @@ def extract_rsa_covered_counts(content: bytes) -> list[dict]:
             raise ValueError("DREES RSA total subcategory order changed.")
         row_numbers["dont majoré"] = total_row + 1
         row_numbers['dont RSA "jeune"'] = total_row + 2
+        _validate_block_scope(sheet, max(row_numbers.values()) + 1, "Champ : France.")
         rows = []
         for year in RSA_YEARS:
             column = columns[year]
@@ -218,6 +236,7 @@ def extract_rsa_profiles(content: bytes) -> list[dict]:
         }
         if not dimension_rows["sex_and_family_configuration"]:
             raise ValueError("DREES RSA profile workbook has no family configurations.")
+        _validate_block_scope(sheet, total_row + 1, "Champ : France.")
 
         observations = []
         for year in RSA_YEARS:
@@ -267,11 +286,55 @@ def validate_rsa_content(content: bytes, source_id: str) -> None:
 
 
 def _manifest_record(raw_root: Path, manifest: dict, source_id: str) -> tuple[Path, dict]:
-    record = manifest["sources"][source_id]
-    relative_path = record.get("path")
-    path = raw_root / relative_path if relative_path else None
-    if path is None or not path.is_file():
+    record = manifest["sources"].get(source_id)
+    if not isinstance(record, dict):
+        raise ValueError(f"DREES RSA manifest record is invalid for {source_id}.")
+    required = {
+        "path", "source_id", "publisher", "source_url", "dataset_url", "license",
+        "source_release", "retrieved_at", "sha256", "size_bytes",
+    }
+    missing = sorted(required.difference(record))
+    if missing:
+        raise ValueError(
+            f"DREES RSA manifest provenance is missing for {source_id}: "
+            + ", ".join(missing)
+        )
+
+    spec = DREES_RSA_DOWNLOADS[source_id]
+    expected = {
+        "source_id": source_id,
+        "publisher": spec["publisher"],
+        "source_url": spec["url"],
+        "dataset_url": spec["dataset_url"],
+        "license": spec["license"],
+        "source_release": spec["release"],
+    }
+    if any(record[field] != value for field, value in expected.items()):
+        raise ValueError(f"DREES RSA manifest provenance changed for {source_id}.")
+
+    try:
+        retrieved_at = datetime.fromisoformat(
+            str(record["retrieved_at"]).replace("Z", "+00:00")
+        )
+    except ValueError as error:
+        raise ValueError(f"DREES RSA retrieval timestamp is invalid for {source_id}.") from error
+    if retrieved_at.tzinfo is None:
+        raise ValueError(f"DREES RSA retrieval timestamp has no timezone for {source_id}.")
+
+    relative_path = Path(str(record["path"]))
+    if relative_path.is_absolute() or ".." in relative_path.parts:
+        raise ValueError(f"DREES RSA archive path is unsafe for {source_id}.")
+    path = raw_root / relative_path
+    if not path.is_file() or not path.resolve().is_relative_to(raw_root.resolve()):
         raise FileNotFoundError(f"Archived DREES RSA workbook is missing for {source_id}.")
+
+    content = path.read_bytes()
+    size_bytes = record["size_bytes"]
+    if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or size_bytes != len(content):
+        raise ValueError(f"DREES RSA archive size changed for {source_id}.")
+    digest = hashlib.sha256(content).hexdigest()
+    if record["sha256"] != digest:
+        raise ValueError(f"DREES RSA archive checksum changed for {source_id}.")
     return path, record
 
 
@@ -295,8 +358,8 @@ def _with_provenance(rows: list[dict], record: dict, source_id: str) -> list[dic
             "denominator_year": year if is_profile else "",
             "nationality": "all",
             "source_id": source_id,
-            "source_release": record.get("source_release", "2024"),
-            "retrieved_at": record.get("retrieved_at", "not recorded"),
+            "source_release": record["source_release"],
+            "retrieved_at": record["retrieved_at"],
             "status": "published",
             "break_id": "rsa_cnaf_2016_production_change" if year == "2017" else "",
             "notes": (
@@ -311,7 +374,7 @@ def _with_provenance(rows: list[dict], record: dict, source_id: str) -> list[dic
             "denominator_value": row.get("denominator_value"),
             "measure_type": "percentage" if is_profile else "count",
             "profile_dimension": row.get("profile_dimension", ""),
-            "license": record.get("license", "Licence Ouverte v2.0 (Etalab)"),
+            "license": record["license"],
             "category": row.get("category", ""),
         })
     return rows

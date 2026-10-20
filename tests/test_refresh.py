@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
+from test_rsa_pipeline import rsa_manifest_record
 
 from france_dashboard.refresh import RefreshError, run_refresh
 from france_dashboard.rsa_pipeline import (
@@ -142,15 +143,22 @@ class RefreshRunnerTests(unittest.TestCase):
             profile_path = bronze_root / DREES_RSA_PROFILE_SOURCE_ID / "invalid.xlsx"
             national_path.parent.mkdir(parents=True)
             profile_path.parent.mkdir(parents=True)
-            national_path.write_bytes(b"<html>not XLSX</html>")
-            profile_path.write_bytes(b"<html>not XLSX</html>")
+            invalid_content = b"<html>not XLSX</html>"
+            national_path.write_bytes(invalid_content)
+            profile_path.write_bytes(invalid_content)
             (bronze_root / "manifest.json").write_text(json.dumps({"sources": {
-                DREES_RSA_NATIONAL_SOURCE_ID: {
-                    "path": str(national_path.relative_to(bronze_root)),
-                },
-                DREES_RSA_PROFILE_SOURCE_ID: {
-                    "path": str(profile_path.relative_to(bronze_root)),
-                },
+                DREES_RSA_NATIONAL_SOURCE_ID: rsa_manifest_record(
+                    DREES_RSA_NATIONAL_SOURCE_ID,
+                    national_path,
+                    invalid_content,
+                    bronze_root,
+                ),
+                DREES_RSA_PROFILE_SOURCE_ID: rsa_manifest_record(
+                    DREES_RSA_PROFILE_SOURCE_ID,
+                    profile_path,
+                    invalid_content,
+                    bronze_root,
+                ),
             }}), encoding="utf-8")
             with (
                 patch("france_dashboard.refresh.fetch_all", return_value=(0, 0)),

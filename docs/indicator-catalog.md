@@ -22,12 +22,41 @@ shares. They are supporting views, not additional headline judgements.
 
 - Household median disposable income and poverty rate.
 - Victimization survey measures.
-- Total population and age structure as standardized products.
+- Age structure and a general-purpose total-population product.
 - Net migration and annual immigration entries; residence permits are not used
   as substitutes for these concepts.
 
 These items remain deferred until an official source, calculation, comparable
-time series, and presentation are selected.
+time series, and presentation are selected. A bounded annual total-population
+denominator is nevertheless now planned specifically for the RSA coverage rate;
+it must pass its own geography and vintage audit before use and does not make a
+general-purpose population product available.
+
+## Planned social assistance indicators
+
+A France-only **Social assistance — RSA** section is planned but not implemented.
+No RSA source is currently archived, normalized, exported, or displayed. The
+first increment proposes:
+
+- `rsa_covered_population_count`: people covered by an RSA recipient household
+  at 31 December, including the recipient, partner and dependants;
+- `rsa_covered_population_share`: that count divided by an Insee resident
+  population denominator with the same geography and vintage;
+- `rsa_recipient_profile_share`: documented profile distributions by household
+  configuration, sex or RSA type, with the population of reference retained.
+
+The wording "share of the population receiving RSA" must not be calculated from
+recipient households alone. The count of recipients, adult beneficiaries and
+covered people are distinct concepts. The national DREES workbooks and a
+compatible Insee denominator require a source and schema audit before the first
+two measures can be published.
+
+A national mean duration on RSA and a distribution by "reason" are not available
+in the public aggregates checked for this plan. Orientation delay, orientation
+body and CER action categories must not be relabelled as duration or reason for
+entering RSA. They may later support a separate, explicitly scoped accompaniment
+view. See the [RSA feasibility assessment and implementation plan](social-assistance.md)
+for sources, definitions, breaks, quality gates and the staged delivery plan.
 
 ## Machine-readable contract
 

@@ -10,11 +10,11 @@ classeurs DREES sont archivés en Bronze lors de la récupération, normalisés 
 Silver et Gold, contrôlés avant publication et affichés dans l'onglet
 **Aides sociales**.
 
-La part de la population couverte reste bloquée tant qu'un dénominateur Insee de
-même champ géographique et de même millésime n'est pas sélectionné et audité.
+La part de la population couverte est calculée avec la série BDM Insee auditée,
+en alignant le stock RSA au 31 décembre sur la population au 1er janvier suivant.
 Aucune durée moyenne ni raison d'entrée n'est reconstruite.
 
-Dernier contrôle : **20 octobre 2026**.
+Dernier contrôle : **21 octobre 2026**.
 
 L'implémentation répond aux questions publiques avec les termes statistiques
 exacts. Elle ne confond pas allocataires, bénéficiaires

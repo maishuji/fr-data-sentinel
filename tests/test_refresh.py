@@ -5,10 +5,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
-from test_rsa_pipeline import population_xml, rsa_manifest_record
+from test_rsa_pipeline import eniacrams_csv_bytes, population_xml, rsa_manifest_record
 
 from france_dashboard.refresh import RefreshError, run_refresh
 from france_dashboard.rsa_pipeline import (
+    DREES_RSA_ENIACRAMS_SOURCE_ID,
     DREES_RSA_NATIONAL_SOURCE_ID,
     DREES_RSA_PROFILE_SOURCE_ID,
     INSEE_POPULATION_SOURCE_ID,
@@ -127,7 +128,10 @@ class RefreshRunnerTests(unittest.TestCase):
                 patch("france_dashboard.refresh.load_drees_series", return_value=[{"period": "2025"}]),
                 patch("france_dashboard.refresh.prepare_data") as prepare_mock,
             ):
-                with self.assertRaisesRegex(RefreshError, "drees_rsa_national.*drees_rsa_profiles"):
+                with self.assertRaisesRegex(
+                    RefreshError,
+                    "drees_rsa_eniacrams_trajectories.*drees_rsa_national.*drees_rsa_profiles",
+                ):
                     run_refresh(data_root)
             prepare_mock.assert_not_called()
             self.assertEqual(previous.read_text(encoding="utf-8"), "previous gold snapshot\n")
@@ -140,18 +144,30 @@ class RefreshRunnerTests(unittest.TestCase):
             previous = gold_root / "indicators.csv"
             previous.write_text("previous gold snapshot\n", encoding="utf-8")
             bronze_root = data_root / "bronze"
+            trajectories_path = (
+                bronze_root / DREES_RSA_ENIACRAMS_SOURCE_ID / "trajectories.csv"
+            )
             national_path = bronze_root / DREES_RSA_NATIONAL_SOURCE_ID / "invalid.xlsx"
             profile_path = bronze_root / DREES_RSA_PROFILE_SOURCE_ID / "invalid.xlsx"
+            trajectories_path.parent.mkdir(parents=True)
             national_path.parent.mkdir(parents=True)
             profile_path.parent.mkdir(parents=True)
             population_path = bronze_root / INSEE_POPULATION_SOURCE_ID / "population.xml"
             population_path.parent.mkdir(parents=True)
+            trajectories_content = eniacrams_csv_bytes(delimiter=",")
             invalid_content = b"<html>not XLSX</html>"
             population_content = population_xml()
+            trajectories_path.write_bytes(trajectories_content)
             national_path.write_bytes(invalid_content)
             profile_path.write_bytes(invalid_content)
             population_path.write_bytes(population_content)
             (bronze_root / "manifest.json").write_text(json.dumps({"sources": {
+                DREES_RSA_ENIACRAMS_SOURCE_ID: rsa_manifest_record(
+                    DREES_RSA_ENIACRAMS_SOURCE_ID,
+                    trajectories_path,
+                    trajectories_content,
+                    bronze_root,
+                ),
                 DREES_RSA_NATIONAL_SOURCE_ID: rsa_manifest_record(
                     DREES_RSA_NATIONAL_SOURCE_ID,
                     national_path,

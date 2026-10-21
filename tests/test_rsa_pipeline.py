@@ -1,5 +1,6 @@
 """Normalize the audited post-break DREES RSA series from Bronze."""
 
+import csv
 import hashlib
 import io
 import json
@@ -11,6 +12,7 @@ from openpyxl import Workbook
 
 from france_dashboard.pipeline import prepare_data
 from france_dashboard.rsa_pipeline import (
+    DREES_RSA_ENIACRAMS_SOURCE_ID,
     DREES_RSA_NATIONAL_SOURCE_ID,
     DREES_RSA_PROFILE_SOURCE_ID,
     INSEE_POPULATION_SOURCE_ID,
@@ -20,6 +22,8 @@ from france_dashboard.rsa_pipeline import (
     load_rsa_population_denominators,
     load_rsa_series,
     parse_insee_population,
+    parse_rsa_eniacrams_csv,
+    validate_rsa_content,
 )
 from france_dashboard.sources import DREES_RSA_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS
 
@@ -49,6 +53,60 @@ PROFILE_TABLES = {
     "Tableau 2": "Tableau 2 Répartition par sexe et situation familiale des bénéficiaires de la prime d'activité au 31 décembre de chaque année depuis 2016",
 }
 YEARS = tuple(range(2017, 2025))
+ENIACRAMS_COLUMNS = (
+    "serie_id", "serie_label", "age", "prestation", "annee", "maturite",
+    "maturite_a_privilegier", "modalite", "unite", "valeur", "statut_diffusion",
+)
+ENIACRAMS_CONTRACTS = (
+    (
+        "traj05",
+        "Nombre cumulé d'années de présence dans les minima sociaux au 31/12 des années n-10 à n-1 selon le dispositif",
+        "35-64 ans",
+        "Moyenne",
+        range(2016, 2025),
+        "rsa_minima_presence_years_10y_mean",
+    ),
+    (
+        "traj06",
+        "Ancienneté dans les minima sociaux sur la période n-10 à n-1 selon le dispositif",
+        "35-64 ans",
+        "Moyenne",
+        range(2016, 2025),
+        "rsa_minima_continuous_seniority_10y_mean",
+    ),
+    (
+        "sor02",
+        "Taux de sortie du dispositif au cours de l’année n",
+        "17 ans et plus",
+        "Pourcentage",
+        range(2018, 2025),
+        "rsa_exit_share_1y",
+    ),
+)
+
+
+def eniacrams_csv_bytes(*, bom=True, delimiter=";"):
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=ENIACRAMS_COLUMNS, delimiter=delimiter)
+    writer.writeheader()
+    for series_id, label, age, unit, years, _indicator_id in ENIACRAMS_CONTRACTS:
+        for index, year in enumerate(years):
+            value = float(20 + index if unit == "Pourcentage" else index + 1)
+            writer.writerow({
+                "serie_id": series_id,
+                "serie_label": label,
+                "age": age,
+                "prestation": "RSA",
+                "annee": year,
+                "maturite": "fr6" if series_id == "sor02" else "fr2_fr6",
+                "maturite_a_privilegier": 1,
+                "modalite": "",
+                "unite": unit,
+                "valeur": value,
+                "statut_diffusion": "Diffusée",
+            })
+    content = output.getvalue().encode("utf-8")
+    return b"\xef\xbb\xbf" + content if bom else content
 
 
 def _save(book):
@@ -208,6 +266,67 @@ def archived_rsa_sources(root):
 
 
 class RsaPipelineTests(unittest.TestCase):
+    def test_parses_only_three_audited_eniacrams_kpis(self):
+        rows = parse_rsa_eniacrams_csv(eniacrams_csv_bytes())
+        source = DREES_RSA_DOWNLOADS[DREES_RSA_ENIACRAMS_SOURCE_ID]
+
+        self.assertTrue(source["url"].endswith("/attachments/donnees_csv"))
+        self.assertEqual(source["license"], "Licence Ouverte v2.0 (Etalab)")
+        self.assertEqual(source["release"], "2024")
+        self.assertEqual(len(rows), 25)
+        self.assertEqual(
+            {row["indicator_id"] for row in rows},
+            {
+                "rsa_minima_presence_years_10y_mean",
+                "rsa_minima_continuous_seniority_10y_mean",
+                "rsa_exit_share_1y",
+            },
+        )
+        self.assertEqual(
+            [row["period"] for row in rows if row["indicator_id"] == "rsa_exit_share_1y"],
+            [str(year) for year in range(2018, 2025)],
+        )
+        mean_row = next(
+            row for row in rows
+            if row["indicator_id"] == "rsa_minima_presence_years_10y_mean"
+        )
+        self.assertEqual(mean_row["age"], "35-64 ans")
+        self.assertEqual(mean_row["unit"], "années moyennes de présence dans les minima sociaux sur n-10 à n-1")
+        self.assertNotIn("durée complète RSA", mean_row.get("notes", ""))
+        exit_row = next(row for row in rows if row["indicator_id"] == "rsa_exit_share_1y")
+        self.assertEqual(exit_row["age"], "17 ans et plus")
+        self.assertEqual(exit_row["unit"], "% des bénéficiaires du RSA")
+
+        self.assertEqual(parse_rsa_eniacrams_csv(eniacrams_csv_bytes(bom=False)), rows)
+        self.assertEqual(
+            parse_rsa_eniacrams_csv(eniacrams_csv_bytes(bom=False, delimiter=",")),
+            rows,
+        )
+        validate_rsa_content(eniacrams_csv_bytes(), DREES_RSA_ENIACRAMS_SOURCE_ID)
+
+    def test_rejects_changed_eniacrams_schema_and_contract_rows(self):
+        valid = eniacrams_csv_bytes(bom=False).decode("utf-8")
+        header, first, remainder = valid.split("\r\n", 2)
+        mutations = {
+            "separator": valid.replace(";", "|"),
+            "schema": valid.replace(header, header + ";unexpected", 1),
+            "series": valid.replace("traj05", "traj99", 1),
+            "label": valid.replace("Nombre cumulé", "Nombre total", 1),
+            "age": valid.replace("35-64 ans", "18-64 ans", 1),
+            "benefit": valid.replace(";RSA;", ";AAH;", 1),
+            "status": valid.replace(";Diffusée", ";Provisoire", 1),
+            "maturity": valid.replace(";1;;Moyenne;", ";0;;Moyenne;", 1),
+            "unit": valid.replace(";Moyenne;", ";Pourcentage;", 1),
+            "missing_year": header + "\r\n" + remainder,
+            "duplicate": header + "\r\n" + first + "\r\n" + first + "\r\n" + remainder,
+            "non_finite": valid.replace(";1.0;Diffusée", ";NaN;Diffusée", 1),
+            "mean_out_of_range": valid.replace(";1.0;Diffusée", ";10.1;Diffusée", 1),
+            "percentage_out_of_range": valid.replace(";20.0;Diffusée", ";100.1;Diffusée", 1),
+        }
+        for case, content in mutations.items():
+            with self.subTest(case=case), self.assertRaises((TypeError, ValueError)):
+                parse_rsa_eniacrams_csv(content.encode("utf-8"))
+
     def test_parses_required_january_population_and_converts_thousands_once(self):
         rows = parse_insee_population(population_xml())
         self.assertEqual([row["period"] for row in rows], [f"{year}-01" for year in range(2018, 2026)])

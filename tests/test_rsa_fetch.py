@@ -1,4 +1,4 @@
-"""Validate and archive the two audited DREES RSA workbooks."""
+"""Validate and archive the audited DREES and Insee RSA sources."""
 
 import io
 import json
@@ -8,10 +8,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from openpyxl import load_workbook
-from test_rsa_pipeline import national_workbook_bytes, profile_workbook_bytes
+from test_rsa_pipeline import eniacrams_csv_bytes, national_workbook_bytes, profile_workbook_bytes
 
 from france_dashboard.fetch import fetch_all
 from france_dashboard.rsa_pipeline import (
+    DREES_RSA_ENIACRAMS_SOURCE_ID,
     DREES_RSA_NATIONAL_SOURCE_ID,
     DREES_RSA_PROFILE_SOURCE_ID,
     INSEE_POPULATION_SOURCE_ID,
@@ -80,6 +81,27 @@ class RsaFetchTests(unittest.TestCase):
                 self.assertEqual(fetch_all(root, refresh=True, source_ids=[source_id]), (0, 1))
                 current = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["sources"][source_id]
                 self.assertEqual(current, first)
+
+    def test_fetch_archives_valid_eniacrams_csv_with_provenance(self):
+        source_id = DREES_RSA_ENIACRAMS_SOURCE_ID
+        spec = DREES_RSA_DOWNLOADS[source_id]
+        content = eniacrams_csv_bytes(delimiter=",")
+        with tempfile.TemporaryDirectory() as directory, patch("requests.Session.get") as get:
+            root = Path(directory)
+            get.return_value.status_code = 200
+            get.return_value.raise_for_status.return_value = None
+            get.return_value.headers = {"content-type": "text/csv; charset=utf-8"}
+            get.return_value.url = spec["url"]
+            get.return_value.content = content
+
+            self.assertEqual(fetch_all(root, source_ids=[source_id]), (1, 0))
+            record = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["sources"][source_id]
+            self.assertEqual(record["source_id"], source_id)
+            self.assertEqual(record["source_url"], spec["url"])
+            self.assertEqual(record["dataset_url"], spec["dataset_url"])
+            self.assertEqual(record["source_release"], "2024")
+            self.assertEqual(record["content_type"], "text/csv; charset=utf-8")
+            self.assertTrue((root / record["path"]).is_file())
 
     def test_validators_distinguish_national_and_profile_workbooks(self):
         for source_id in WORKBOOK_BUILDERS:

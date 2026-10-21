@@ -14,7 +14,7 @@ and recorded offenses are not all crime.
 | Economy and public finances | Real GDP per capita; employment; unemployment; public debt/GDP | None |
 | Population and migration | Immigrant share; foreign-national share; first residence titles; valid-title stock | Immigrant and foreign-national counts |
 | Safety | SSMSI recorded-offense categories with counts and compatible rates | Victims and persons “mis en cause” by French/foreign nationality |
-| Social assistance — RSA | None until a compatible population denominator is audited | Covered-person count; adult-beneficiary profiles by sex and family configuration |
+| Social assistance — RSA | Share of the resident population covered by RSA | Covered-person count; adult-beneficiary profiles; ten-year year-end presence and seniority; annual RSA exit share |
 
 The count series remain available because they answer a different question from
 shares. They are supporting views, not additional headline judgements.
@@ -28,17 +28,16 @@ shares. They are supporting views, not additional headline judgements.
   as substitutes for these concepts.
 
 These items remain deferred until an official source, calculation, comparable
-time series, and presentation are selected. A bounded annual total-population
-denominator is nevertheless now planned specifically for the RSA coverage rate;
-it must pass its own geography and vintage audit before use and does not make a
-general-purpose population product available.
+time series, and presentation are selected. The audited Insee population series
+used for the RSA coverage rate is deliberately bounded to that calculation; it
+does not make a general-purpose population product available.
 
 ## Social assistance indicators
 
 The France-only **Social assistance — RSA** section is implemented from two
-audited DREES workbooks and Insee BDM population series `001641607`. Strict
-preparation requires all three sources, validates their contents before Bronze
-replacement, and publishes:
+audited DREES workbooks, the DREES ENIACRAMS trajectory CSV, and Insee BDM
+population series `001641607`. Strict preparation requires all four sources,
+validates their contents before Bronze replacement, and publishes:
 
 - `rsa_covered_population_share`: covered people at 31 December N divided by the
   Insee resident population at 1 January N+1, with separate denominator lineage;
@@ -46,19 +45,28 @@ replacement, and publishes:
   at 31 December, including the recipient, partner and dependants;
 - `rsa_recipient_profile_share`: adult-beneficiary distributions by sex and by
   sex and family configuration, retaining category counts and the adult
-  beneficiary denominator.
+  beneficiary denominator;
+- `rsa_minima_presence_years_10y_mean`: mean number of the previous ten year-ends
+  with any social minimum among RSA beneficiaries aged 35–64;
+- `rsa_minima_continuous_seniority_10y_mean`: mean number of immediately
+  preceding consecutive year-ends with any social minimum, capped at ten, among
+  RSA beneficiaries aged 35–64;
+- `rsa_exit_share_1y`: share of RSA beneficiaries aged 17+ who leave the scheme
+  between two 31 December observations.
 
 The share uses one Insee snapshot updated on 28 November 2025. January 2018–2022
 observations are definitive and January 2023–2025 observations are provisional.
 The wording remains "share of the population covered by RSA", not "receiving
 RSA": recipients, adult beneficiaries and covered people are distinct concepts.
 
-A national mean duration on RSA and a distribution by "reason" are not available
-in the public aggregates checked for this plan. Orientation delay, orientation
-body and CER action categories must not be relabelled as duration or reason for
-entering RSA. They may later support a separate, explicitly scoped accompaniment
-view. See the [RSA source and implementation notes](social-assistance.md) for
-sources, definitions, breaks, quality gates and remaining work.
+A complete monthly national mean duration on RSA and a distribution by
+"reason" are not available in the public aggregates checked for this plan. The
+two ten-year measures observe social-minimum presence only at year-end and may
+include a minimum other than RSA; the exit measure compares two year-ends.
+Orientation delay, orientation body and CER action categories must not be
+relabelled as duration or reason for entering RSA. See the
+[RSA source and implementation notes](social-assistance.md) for sources,
+definitions, breaks, quality gates and remaining work.
 
 ## Machine-readable contract
 

@@ -36,21 +36,22 @@ general-purpose population product available.
 ## Social assistance indicators
 
 The France-only **Social assistance — RSA** section is implemented from two
-audited DREES workbooks. Strict preparation requires both sources, validates
-their contents before Bronze replacement, and publishes:
+audited DREES workbooks and Insee BDM population series `001641607`. Strict
+preparation requires all three sources, validates their contents before Bronze
+replacement, and publishes:
 
+- `rsa_covered_population_share`: covered people at 31 December N divided by the
+  Insee resident population at 1 January N+1, with separate denominator lineage;
 - `rsa_covered_population_count`: people covered by an RSA recipient household
   at 31 December, including the recipient, partner and dependants;
 - `rsa_recipient_profile_share`: adult-beneficiary distributions by sex and by
   sex and family configuration, retaining category counts and the adult
   beneficiary denominator.
 
-`rsa_covered_population_share` remains blocked. It must divide the covered-person
-count by an Insee resident population denominator with the same geography and
-vintage; no compatible denominator has yet completed that audit. The wording
-"share of the population receiving RSA" must not be calculated from recipient
-households alone. Recipients, adult beneficiaries and covered people are
-distinct concepts.
+The share uses one Insee snapshot updated on 28 November 2025. January 2018–2022
+observations are definitive and January 2023–2025 observations are provisional.
+The wording remains "share of the population covered by RSA", not "receiving
+RSA": recipients, adult beneficiaries and covered people are distinct concepts.
 
 A national mean duration on RSA and a distribution by "reason" are not available
 in the public aggregates checked for this plan. Orientation delay, orientation

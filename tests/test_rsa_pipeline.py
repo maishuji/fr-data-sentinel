@@ -237,20 +237,30 @@ def rsa_manifest_record(source_id, path, content, root):
 
 
 def archived_rsa_sources(root):
+    trajectories_path = root / DREES_RSA_ENIACRAMS_SOURCE_ID / "trajectories.csv"
     national_path = root / DREES_RSA_NATIONAL_SOURCE_ID / "national.xlsx"
     profile_path = root / DREES_RSA_PROFILE_SOURCE_ID / "profiles.xlsx"
     population_path = root / INSEE_POPULATION_SOURCE_ID / "population.xml"
+    trajectories_path.parent.mkdir(parents=True)
     national_path.parent.mkdir(parents=True)
     profile_path.parent.mkdir(parents=True)
     population_path.parent.mkdir(parents=True)
+    trajectories_content = eniacrams_csv_bytes(delimiter=",")
     national_content = national_workbook_bytes()
     profile_content = profile_workbook_bytes()
     population_content = population_xml()
+    trajectories_path.write_bytes(trajectories_content)
     national_path.write_bytes(national_content)
     profile_path.write_bytes(profile_content)
     population_path.write_bytes(population_content)
     manifest = {
         "sources": {
+            DREES_RSA_ENIACRAMS_SOURCE_ID: rsa_manifest_record(
+                DREES_RSA_ENIACRAMS_SOURCE_ID,
+                trajectories_path,
+                trajectories_content,
+                root,
+            ),
             DREES_RSA_NATIONAL_SOURCE_ID: rsa_manifest_record(
                 DREES_RSA_NATIONAL_SOURCE_ID, national_path, national_content, root
             ),
@@ -291,11 +301,14 @@ class RsaPipelineTests(unittest.TestCase):
             if row["indicator_id"] == "rsa_minima_presence_years_10y_mean"
         )
         self.assertEqual(mean_row["age"], "35-64 ans")
-        self.assertEqual(mean_row["unit"], "années moyennes de présence dans les minima sociaux sur n-10 à n-1")
+        self.assertEqual(mean_row["unit"], "fins d'année moyennes avec un minimum social sur 10")
         self.assertNotIn("durée complète RSA", mean_row.get("notes", ""))
         exit_row = next(row for row in rows if row["indicator_id"] == "rsa_exit_share_1y")
         self.assertEqual(exit_row["age"], "17 ans et plus")
-        self.assertEqual(exit_row["unit"], "% des bénéficiaires du RSA")
+        self.assertEqual(
+            exit_row["unit"],
+            "% des bénéficiaires du RSA à la fin de l'année précédente",
+        )
 
         self.assertEqual(parse_rsa_eniacrams_csv(eniacrams_csv_bytes(bom=False)), rows)
         self.assertEqual(
@@ -326,6 +339,45 @@ class RsaPipelineTests(unittest.TestCase):
         for case, content in mutations.items():
             with self.subTest(case=case), self.assertRaises((TypeError, ValueError)):
                 parse_rsa_eniacrams_csv(content.encode("utf-8"))
+
+    def test_loads_trajectory_kpis_with_explicit_windows_and_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archived_rsa_sources(root)
+            rows = load_rsa_series(root)
+
+        trajectories = [row for row in rows if row["source_id"] == DREES_RSA_ENIACRAMS_SOURCE_ID]
+        self.assertEqual(len(trajectories), 25)
+        self.assertEqual(
+            {row["indicator_id"] for row in trajectories},
+            {
+                "rsa_minima_presence_years_10y_mean",
+                "rsa_minima_continuous_seniority_10y_mean",
+                "rsa_exit_share_1y",
+            },
+        )
+        presence_2024 = next(
+            row for row in trajectories
+            if row["indicator_id"] == "rsa_minima_presence_years_10y_mean"
+            and row["period"] == "2024"
+        )
+        self.assertEqual(presence_2024["age_group"], "35-64 ans")
+        self.assertEqual(presence_2024["window_start"], "2014-12-31")
+        self.assertEqual(presence_2024["window_end"], "2023-12-31")
+        self.assertEqual(presence_2024["source_series_id"], "traj05")
+        self.assertEqual(presence_2024["source_maturity"], "fr2_fr6")
+        self.assertEqual(presence_2024["reference_type"], "retrospective_year_end_window")
+        self.assertNotIn("durée moyenne du RSA", presence_2024["notes"].lower())
+
+        exit_2024 = next(
+            row for row in trajectories
+            if row["indicator_id"] == "rsa_exit_share_1y" and row["period"] == "2024"
+        )
+        self.assertEqual(exit_2024["age_group"], "17 ans et plus")
+        self.assertEqual(exit_2024["window_start"], "2023-12-31")
+        self.assertEqual(exit_2024["window_end"], "2024-12-31")
+        self.assertEqual(exit_2024["reference_type"], "year_end_transition")
+        self.assertEqual(exit_2024["denominator_year"], "2023")
 
     def test_parses_required_january_population_and_converts_thousands_once(self):
         rows = parse_insee_population(population_xml())
@@ -422,10 +474,11 @@ class RsaPipelineTests(unittest.TestCase):
             root = Path(directory)
             archived_rsa_sources(root)
             rows = load_rsa_series(root)
-        self.assertEqual(len(rows), len(YEARS) * 8)
+        self.assertEqual(len(rows), len(YEARS) * 8 + 25)
         self.assertEqual({row["indicator_id"] for row in rows}, {
             "rsa_covered_population_count", "rsa_covered_population_share",
-            "rsa_recipient_profile_share",
+            "rsa_recipient_profile_share", "rsa_minima_presence_years_10y_mean",
+            "rsa_minima_continuous_seniority_10y_mean", "rsa_exit_share_1y",
         })
         shares = [row for row in rows if row["indicator_id"] == "rsa_covered_population_share"]
         self.assertEqual(len(shares), 8)
@@ -456,7 +509,7 @@ class RsaPipelineTests(unittest.TestCase):
 
             with self.assertRaisesRegex(
                 FileNotFoundError,
-                "drees_rsa_national.*drees_rsa_profiles.*insee_population_monthly_rsa",
+                "drees_rsa_eniacrams_trajectories.*drees_rsa_national.*drees_rsa_profiles.*insee_population_monthly_rsa",
             ):
                 prepare_data(
                     raw_root=root / "bronze",
@@ -511,15 +564,20 @@ class RsaPipelineTests(unittest.TestCase):
             metadata = json.loads((root / "gold" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(set(frame["indicator_id"]), {
             "rsa_covered_population_count", "rsa_covered_population_share",
-            "rsa_recipient_profile_share",
+            "rsa_recipient_profile_share", "rsa_minima_presence_years_10y_mean",
+            "rsa_minima_continuous_seniority_10y_mean", "rsa_exit_share_1y",
         })
         lineage = {
             "denominator_source_id", "denominator_source_release",
             "denominator_retrieved_at", "denominator_reference_date", "denominator_status",
         }
         self.assertTrue(lineage.issubset(frame.columns))
-        self.assertEqual(metadata["schema"], "common-observation-v5")
-        self.assertIn("common-observation-v4", metadata["compatible_schemas"])
+        self.assertEqual(metadata["schema"], "common-observation-v6")
+        self.assertIn("common-observation-v5", metadata["compatible_schemas"])
+        self.assertEqual(set(metadata["added_columns"]), {
+            "window_start", "window_end", "age_group", "source_series_id",
+            "source_maturity",
+        })
 
 
 if __name__ == "__main__":

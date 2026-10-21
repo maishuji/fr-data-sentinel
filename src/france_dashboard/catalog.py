@@ -149,6 +149,51 @@ INDICATORS = {
             "profils portent sur les adultes bénéficiaires, pas sur toutes les personnes couvertes."
         ),
     },
+    "rsa_minima_presence_years_10y_mean": {
+        "label": "Présence passée dans les minima sociaux sur dix ans",
+        "area": "Aides sociales — RSA",
+        "unit": "fins d’année observées sur 10",
+        "description": (
+            "Nombre moyen des dix fins d’année précédentes auxquelles les bénéficiaires "
+            "du RSA âgés de 35 à 64 ans percevaient un minimum social."
+        ),
+        "source_id": "drees_rsa_eniacrams_trajectories",
+        "source_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/trajectoires-des-beneficiaires-de-minima-sociaux/",
+        "note": (
+            "Présence dans un minimum social, pas nécessairement le RSA, observée uniquement "
+            "au 31 décembre; ce n’est pas une durée mensuelle complète de perception du RSA."
+        ),
+    },
+    "rsa_minima_continuous_seniority_10y_mean": {
+        "label": "Ancienneté continue récente dans les minima sociaux",
+        "area": "Aides sociales — RSA",
+        "unit": "fins d’année consécutives, maximum 10",
+        "description": (
+            "Nombre moyen de fins d’année consécutives immédiatement antérieures avec un "
+            "minimum social parmi les bénéficiaires du RSA âgés de 35 à 64 ans."
+        ),
+        "source_id": "drees_rsa_eniacrams_trajectories",
+        "source_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/trajectoires-des-beneficiaires-de-minima-sociaux/",
+        "note": (
+            "Indicateur plafonné par la fenêtre décennale et fondé sur les 31 décembre; "
+            "il ne mesure pas une durée continue complète au RSA."
+        ),
+    },
+    "rsa_exit_share_1y": {
+        "label": "Sortie annuelle du RSA",
+        "area": "Aides sociales — RSA",
+        "unit": "% des bénéficiaires du RSA à la fin de l’année précédente",
+        "description": (
+            "Part des bénéficiaires du RSA âgés de 17 ans et plus présents à la fin de "
+            "l’année précédente qui ne sont plus dans le dispositif à la fin de l’année."
+        ),
+        "source_id": "drees_rsa_eniacrams_trajectories",
+        "source_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/trajectoires-des-beneficiaires-de-minima-sociaux/",
+        "note": (
+            "Transition entre deux 31 décembre; elle ne décrit ni les sorties temporaires "
+            "entre ces dates ni la probabilité de terminer définitivement un épisode."
+        ),
+    },
     "recorded_safety_nationality": {
         "label": "Délinquance enregistrée par nationalité",
         "area": "Sécurité",
@@ -257,6 +302,9 @@ _INDICATOR_CONTRACT_ROWS = [
     ("rsa_covered_population_share", "included", "share", "Population couverte par le RSA au 31 décembre N / population résidente Insee au 1er janvier N+1 × 100.", "Population résidente Insee au 1er janvier suivant.", "France, DROM et Mayotte inclus sur la période publiée", "Annuel, 2017–2024", "Calcul à deux sources ; dénominateurs 2023–2025 provisoires dans le millésime Insee 2025-11-28 ; personnes couvertes, pas seulement allocataires."),
     ("rsa_covered_population_count", "supporting", "count", "Nombre publié de personnes couvertes par un foyer bénéficiaire du RSA au 31 décembre.", "Aucun; dénombrement de personnes couvertes.", "France, y compris les DROM et Mayotte selon le champ du tableau DREES", "Annuel, 2017–2024 dans le classeur audité", "Allocataire, conjoint et personnes à charge; distinct des allocataires et adultes bénéficiaires; rupture CNAF en 2016."),
     ("rsa_recipient_profile_share", "supporting", "profile_share", "Effectif de la catégorie / total des adultes bénéficiaires du RSA × 100; pourcentage publié contrôlé contre les effectifs.", "Adultes bénéficiaires du RSA (allocataires et conjoints).", "France", "Annuel, 2017–2024 dans le classeur audité", "Les dimensions sexe et sexe × configuration familiale sont séparées; ce profil ne décrit ni les raisons d’entrée ni toutes les personnes couvertes."),
+    ("rsa_minima_presence_years_10y_mean", "supporting", "trajectory_mean", "Moyenne du nombre de fins d’année avec un minimum social sur n-10 à n-1.", "Bénéficiaires du RSA âgés de 35 à 64 ans au 31 décembre n.", "France", "Annuel, 2016–2024; fenêtre rétrospective de dix ans", "Tout minimum social aux 31 décembre; ni présence RSA spécifique à chaque année ni durée mensuelle complète."),
+    ("rsa_minima_continuous_seniority_10y_mean", "supporting", "trajectory_mean", "Moyenne du nombre de fins d’année immédiatement antérieures consécutives avec un minimum social.", "Bénéficiaires du RSA âgés de 35 à 64 ans au 31 décembre n.", "France", "Annuel, 2016–2024; ancienneté plafonnée à dix ans", "Tout minimum social aux 31 décembre; ne mesure pas une durée continue complète au RSA."),
+    ("rsa_exit_share_1y", "supporting", "transition_share", "Bénéficiaires RSA en n-1 absents du RSA en n / bénéficiaires RSA en n-1 × 100.", "Bénéficiaires du RSA âgés de 17 ans et plus au 31 décembre n-1.", "France", "Transitions annuelles, 2018–2024", "Compare deux 31 décembre; ne mesure pas les mouvements entre ces dates ni une sortie définitive."),
     ("survey_consumer_confidence", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour l’indicateur synthétique de confiance des ménages.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Perception subjective; couverture de chaque indicateur et méthode à interpréter selon la source."),
     ("survey_price_expectations", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour le solde d’opinion sur l’évolution future des prix.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Anticipations subjectives, distinctes de l’indice des prix mesuré."),
     ("survey_unemployment_expectations", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour le solde d’opinion sur l’évolution future du chômage.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Anticipations subjectives, distinctes du taux de chômage mesuré."),
@@ -310,6 +358,8 @@ INDICATOR_ORDER_BY_AREA = {
     ],
     "Aides sociales — RSA": [
         "rsa_covered_population_share", "rsa_covered_population_count",
+        "rsa_minima_presence_years_10y_mean",
+        "rsa_minima_continuous_seniority_10y_mean", "rsa_exit_share_1y",
         "rsa_recipient_profile_share",
     ],
 }

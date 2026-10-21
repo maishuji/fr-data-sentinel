@@ -18,7 +18,7 @@ proches de la durée, publiés avec leurs fenêtres et populations exactes. Ils 
 sont pas présentés comme une durée moyenne complète et continue au RSA. Aucune
 raison d'entrée n'est reconstruite.
 
-Dernier contrôle : **21 octobre 2026**.
+Dernier contrôle : **22 octobre 2026**.
 
 L'implémentation répond aux questions publiques avec les termes statistiques
 exacts. Elle ne confond pas allocataires, bénéficiaires
@@ -33,6 +33,7 @@ personnes orientées et personnes ayant un contrat d'engagement réciproque
 | Pourcentage de la population au RSA | **Implémenté** | Publier la **part de la population couverte par le RSA au 31 décembre** : personnes couvertes divisées par la population résidente au 1er janvier suivant, sur le même champ France. |
 | Durée moyenne passée au RSA | **Approchée par trois indicateurs implémentés, mais pas mesurable exactement** | Publier séparément les mesures ENIACRAMS : nombre moyen de fins d'année avec un minimum social sur les dix années précédentes, ancienneté continue en fin d'année plafonnée à dix ans, et taux annuel de sortie du RSA. Ne jamais les libeller « durée moyenne au RSA ». |
 | Répartition du RSA « par raison » | **Notion non identifiée dans les données administratives contrôlées** | Remplacer cette formulation par **profil des bénéficiaires du RSA**. L'incrément actuel publie le sexe et la configuration familiale ; les orientations et actions de CER appartiennent à une vue distincte sur l'accompagnement et ne décrivent pas les raisons d'entrée au RSA. |
+| Nationalité des bénéficiaires du RSA | **Non disponible dans les sources publiques nationales contrôlées** | Ne pas déduire la nationalité du pays de naissance, du statut d'immigré ou d'un titre de séjour. L'enquête BMS 2018 permet seulement un éventuel profil ponctuel distinct par **lieu de naissance**. |
 
 ## Définitions à conserver
 
@@ -84,6 +85,38 @@ bloc France des personnes couvertes ; il ne substitue pas les nombres
 d'allocataires ou d'adultes bénéficiaires. Le classeur de profils fournit les
 effectifs et pourcentages des adultes bénéficiaires par sexe et configuration
 familiale.
+
+### Nationalité et lieu de naissance
+
+Les catalogues officiels data.gouv.fr, DREES et Data.Caf ont été recherchés pour
+une ventilation nationale du RSA par nationalité. Les jeux RSA structurés
+contrôlés proposent notamment le type de RSA, l'âge, le sexe, la configuration
+familiale, les montants et la géographie, mais aucune variable de nationalité.
+Le panel ENIACRAMS n'en contient pas non plus. Aucune série publique annuelle
+nationale RSA par nationalité n'a donc été identifiée.
+
+L'enquête DREES
+[Bénéficiaires de minima sociaux (BMS) 2018 — conditions de vie](https://data.drees.solidarites-sante.gouv.fr/explore/dataset/les-conditions-de-vie-des-beneficiaires-de-minima-sociaux-enquete-bms-2018/)
+fournit une information voisine mais sémantiquement différente : le **lieu de
+naissance de l'enquêté**. Son classeur officiel est diffusé sous Licence Ouverte
+v2.0. Le champ couvre les bénéficiaires au 31 décembre 2017 résidant en France
+hors Mayotte. Pour le RSA, les bénéficiaires sont les allocataires et leurs
+éventuels conjoints.
+
+Parmi les répondants RSA à cette variable, les résultats pondérés sont :
+
+- nés en France : **73,9 %**, soit environ **1 520 400** bénéficiaires ;
+- nés à l'étranger : **26,1 %**, soit environ **536 800** bénéficiaires ;
+- total répondant à la variable : environ **2 057 200** bénéficiaires.
+
+Il s'agit d'une enquête ponctuelle, et non d'une série administrative annuelle.
+Le dénominateur varie selon la variable en fonction des non-réponses. Ces valeurs
+ne renseignent pas la nationalité actuelle : une personne née à l'étranger peut
+être française et une personne née en France peut être étrangère. Elles ne
+renseignent pas davantage le statut d'immigré au sens de l'Insee ni le type de
+titre de séjour. Un éventuel futur affichage devra donc être nommé
+« lieu de naissance — enquête BMS 2018 », rester séparé des KPI annuels et ne
+jamais être présenté comme une répartition par nationalité ou origine.
 
 ### Orientation et accompagnement
 
@@ -215,6 +248,13 @@ contrôles du fichier source.
 - **Trajectoires complémentaires** : les distributions et allers-retours de
   `traj07` restent un complément possible après les trois KPI prioritaires déjà
   publiés.
+- **Lieu de naissance — enquête BMS 2018** : profil ponctuel candidat, avec
+  73,9 % de bénéficiaires RSA nés en France et 26,1 % nés à l'étranger parmi les
+  répondants à cette variable. À publier uniquement dans un bloc d'enquête
+  distinct si ce type de millésime historique est retenu.
+- **Nationalité des bénéficiaires du RSA** : aucune série publique nationale
+  adaptée n'a été trouvée. Le lieu de naissance, le statut d'immigré et le titre
+  de séjour ne seront pas utilisés comme substituts.
 - **Durée moyenne complète au RSA** et **motif d'entrée au RSA** : non
   disponibles dans les agrégats publics contrôlés ; aucune valeur ne sera
   estimée ou inventée.

@@ -12,6 +12,7 @@ from france_dashboard.social_assistance_page import (
     build_rsa_profile_figure,
     rsa_covered_summary,
     rsa_source_note,
+    rsa_trajectory_summary,
     social_assistance_rows,
 )
 
@@ -119,6 +120,50 @@ def rsa_frame() -> pd.DataFrame:
         {**profile_common, "profile_dimension": "sex_and_family_configuration",
          "category": "autres adultes bénéficiaires", "value": 70.0, "count": 1_433_880},
     ])
+    trajectory_common = {
+        **common,
+        "period": "2024",
+        "reference_date": "2024-12-31",
+        "source_id": "drees_rsa_eniacrams_trajectories",
+        "source_release": "2024",
+        "profile_dimension": "",
+        "category": "",
+        "count": None,
+        "count_unit": "",
+        "denominator_value": None,
+    }
+    rows.extend([
+        {
+            **trajectory_common,
+            "indicator_id": "rsa_minima_presence_years_10y_mean",
+            "value": 6.155733,
+            "unit": "fins d'année moyennes avec un minimum social sur 10",
+            "age_group": "35-64 ans",
+            "window_start": "2014-12-31",
+            "window_end": "2023-12-31",
+            "notes": "Présence dans tout minimum social aux fins d'année.",
+        },
+        {
+            **trajectory_common,
+            "indicator_id": "rsa_minima_continuous_seniority_10y_mean",
+            "value": 4.660872,
+            "unit": "fins d'année consécutives moyennes avec un minimum social, maximum 10",
+            "age_group": "35-64 ans",
+            "window_start": "2014-12-31",
+            "window_end": "2023-12-31",
+            "notes": "Ancienneté plafonnée dans tout minimum social.",
+        },
+        {
+            **trajectory_common,
+            "indicator_id": "rsa_exit_share_1y",
+            "value": 28.380046,
+            "unit": "% des bénéficiaires du RSA à la fin de l'année précédente",
+            "age_group": "17 ans et plus",
+            "window_start": "2023-12-31",
+            "window_end": "2024-12-31",
+            "notes": "Transition entre deux fins d'année.",
+        },
+    ])
     return pd.DataFrame(rows)
 
 
@@ -141,6 +186,23 @@ class SocialAssistanceUITests(unittest.TestCase):
         self.assertIn("2025-01-01", summary)
         self.assertIn("31 décembre 2024", summary)
         self.assertIn("personnes à charge", summary)
+
+    def test_trajectory_summary_shows_proxies_and_methodological_warning(self):
+        summary = component_text(
+            rsa_trajectory_summary(self.frame, dashboard.INDICATORS, dashboard.COLORS)
+        )
+
+        for text in (
+            "Persistance et trajectoires",
+            "6,16",
+            "4,66",
+            "28,38",
+            "35–64 ans",
+            "autre minimum social",
+            "durée mensuelle complète",
+            "durée continue complète au RSA",
+        ):
+            self.assertIn(text, summary)
 
     def test_profile_selector_keeps_dimensions_and_denominator_separate(self):
         sex = build_rsa_profile_figure(
@@ -173,7 +235,7 @@ class SocialAssistanceUITests(unittest.TestCase):
             "31 décembre N",
             "1er janvier N+1",
             "provisoires",
-            "durée moyenne au RSA",
+            "durée mensuelle moyenne complète au RSA",
             "raisons d’entrée",
             "ne constitue pas une cause",
             "2017–2024",
@@ -210,6 +272,9 @@ class SocialAssistanceUITests(unittest.TestCase):
             "denominator_value",
             "denominator_source_id",
             "denominator_reference_date",
+            "window_start",
+            "window_end",
+            "age_group",
         ):
             self.assertIn(column, exported)
         self.assertEqual(
@@ -220,6 +285,8 @@ class SocialAssistanceUITests(unittest.TestCase):
             {"sex"},
         )
         self.assertNotIn("sex_and_family_configuration", set(exported["profile_dimension"].dropna()))
+        self.assertIn("rsa_minima_presence_years_10y_mean", set(exported["indicator_id"]))
+        self.assertIn("rsa_exit_share_1y", set(exported["indicator_id"]))
 
     def test_unknown_profile_dimension_is_rejected(self):
         with self.assertRaises(ValueError):

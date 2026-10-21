@@ -197,6 +197,20 @@ INSEE_RSA_POPULATION_DOWNLOADS = {
 
 
 DREES_RSA_DOWNLOADS = {
+    "drees_rsa_eniacrams_trajectories": {
+        "url": (
+            "https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/"
+            "trajectoires-des-beneficiaires-de-minima-sociaux/attachments/donnees_csv"
+        ),
+        "dataset_url": (
+            "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/"
+            "trajectoires-des-beneficiaires-de-minima-sociaux/"
+        ),
+        "publisher": "Drees",
+        "license": "Licence Ouverte v2.0 (Etalab)",
+        "filename": "rsa_eniacrams_trajectoires_2024.csv",
+        "release": "2024",
+    },
     "drees_rsa_national": {
         "url": (
             "https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from datetime import datetime
 import hashlib
 import io
@@ -16,11 +17,57 @@ from openpyxl import load_workbook
 
 from .sources import DREES_RSA_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS
 
+DREES_RSA_ENIACRAMS_SOURCE_ID = "drees_rsa_eniacrams_trajectories"
 DREES_RSA_NATIONAL_SOURCE_ID = "drees_rsa_national"
 DREES_RSA_PROFILE_SOURCE_ID = "drees_rsa_profiles"
 INSEE_POPULATION_SOURCE_ID = "insee_population_monthly_rsa"
 RSA_YEARS = tuple(str(year) for year in range(2017, 2025))
 _REQUIRED_POPULATION_PERIODS = tuple(f"{year}-01" for year in range(2018, 2026))
+_ENIACRAMS_COLUMNS = (
+    "serie_id", "serie_label", "age", "prestation", "annee", "maturite",
+    "maturite_a_privilegier", "modalite", "unite", "valeur", "statut_diffusion",
+)
+_ENIACRAMS_CONTRACTS = {
+    "traj05": {
+        "label": "Nombre cumulé d'années de présence dans les minima sociaux au 31/12 des années n-10 à n-1 selon le dispositif",
+        "age": "35-64 ans",
+        "unit": "Moyenne",
+        "years": tuple(str(year) for year in range(2016, 2025)),
+        "indicator_id": "rsa_minima_presence_years_10y_mean",
+        "output_unit": "années moyennes de présence dans les minima sociaux sur n-10 à n-1",
+        "maximum": 10.0,
+        "notes": (
+            "Moyenne sur la fenêtre n-10 à n-1 pour les bénéficiaires du RSA âgés "
+            "de 35 à 64 ans; ce n'est pas une durée complète de perception du RSA."
+        ),
+    },
+    "traj06": {
+        "label": "Ancienneté dans les minima sociaux sur la période n-10 à n-1 selon le dispositif",
+        "age": "35-64 ans",
+        "unit": "Moyenne",
+        "years": tuple(str(year) for year in range(2016, 2025)),
+        "indicator_id": "rsa_minima_continuous_seniority_10y_mean",
+        "output_unit": "années moyennes d'ancienneté continue dans les minima sociaux sur n-10 à n-1",
+        "maximum": 10.0,
+        "notes": (
+            "Ancienneté continue moyenne sur la fenêtre n-10 à n-1 pour les bénéficiaires "
+            "du RSA âgés de 35 à 64 ans; ce n'est pas une durée complète de perception du RSA."
+        ),
+    },
+    "sor02": {
+        "label": "Taux de sortie du dispositif au cours de l’année n",
+        "age": "17 ans et plus",
+        "unit": "Pourcentage",
+        "years": tuple(str(year) for year in range(2018, 2025)),
+        "indicator_id": "rsa_exit_share_1y",
+        "output_unit": "% des bénéficiaires du RSA",
+        "maximum": 100.0,
+        "notes": (
+            "Part des bénéficiaires du RSA sortant du dispositif au cours de l'année n; "
+            "la tranche 17 ans et plus représente la population d'âge générale publiée."
+        ),
+    },
+}
 
 _RSA_WORKBOOKS = {
     DREES_RSA_NATIONAL_SOURCE_ID: {
@@ -57,6 +104,83 @@ _RSA_WORKBOOKS = {
 
 def _text(value) -> str:
     return " ".join(str(value or "").replace("*", "").split())
+
+
+def parse_rsa_eniacrams_csv(content: bytes) -> list[dict]:
+    """Parse the three audited ENIACRAMS RSA KPIs from the official CSV attachment."""
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise ValueError("DREES ENIACRAMS CSV is not valid UTF-8.") from error
+
+    matching_delimiters = []
+    for delimiter in (",", ";"):
+        try:
+            header = next(csv.reader(io.StringIO(text), delimiter=delimiter, strict=True))
+        except (StopIteration, csv.Error):
+            continue
+        if tuple(header) == _ENIACRAMS_COLUMNS:
+            matching_delimiters.append(delimiter)
+    if len(matching_delimiters) != 1:
+        raise ValueError("DREES ENIACRAMS CSV schema or separator changed.")
+
+    reader = csv.DictReader(
+        io.StringIO(text, newline=""), delimiter=matching_delimiters[0], strict=True
+    )
+
+    selected = {}
+    try:
+        for row in reader:
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError("DREES ENIACRAMS CSV row does not match the expected schema.")
+            series_id = row["serie_id"]
+            contract = _ENIACRAMS_CONTRACTS.get(series_id)
+            if contract is None:
+                continue
+            if row["serie_label"] != contract["label"]:
+                raise ValueError(f"DREES ENIACRAMS label changed for {series_id}.")
+            if not (
+                row["prestation"] == "RSA"
+                and row["statut_diffusion"] == "Diffusée"
+                and row["maturite_a_privilegier"] == "1"
+                and row["age"] == contract["age"]
+                and row["unite"] == contract["unit"]
+                and row["modalite"] == ""
+            ):
+                continue
+            year = row["annee"]
+            if year not in contract["years"]:
+                continue
+            key = (series_id, year)
+            if key in selected:
+                raise ValueError(f"Duplicate DREES ENIACRAMS observation for {series_id} {year}.")
+            try:
+                value = float(row["valeur"])
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"Invalid DREES ENIACRAMS value for {series_id} {year}.") from error
+            if not math.isfinite(value) or not 0 <= value <= contract["maximum"]:
+                raise ValueError(f"Out-of-range DREES ENIACRAMS value for {series_id} {year}.")
+            selected[key] = {
+                "indicator_id": contract["indicator_id"],
+                "period": year,
+                "value": value,
+                "unit": contract["output_unit"],
+                "age": contract["age"],
+                "source_series_id": series_id,
+                "notes": contract["notes"],
+            }
+    except csv.Error as error:
+        raise ValueError("Malformed DREES ENIACRAMS CSV.") from error
+
+    expected = {
+        (series_id, year)
+        for series_id, contract in _ENIACRAMS_CONTRACTS.items()
+        for year in contract["years"]
+    }
+    if set(selected) != expected:
+        missing = ", ".join(f"{series_id}/{year}" for series_id, year in sorted(expected - set(selected)))
+        raise ValueError(f"DREES ENIACRAMS CSV is missing contracted observations: {missing}.")
+    return [selected[key] for key in sorted(selected)]
 
 
 def validate_rsa_workbook(content: bytes, source_id: str) -> None:
@@ -349,7 +473,9 @@ def parse_insee_population(content: bytes) -> list[dict]:
 
 def validate_rsa_content(content: bytes, source_id: str) -> None:
     """Run the complete source-specific semantic validation before archival."""
-    if source_id == DREES_RSA_NATIONAL_SOURCE_ID:
+    if source_id == DREES_RSA_ENIACRAMS_SOURCE_ID:
+        parse_rsa_eniacrams_csv(content)
+    elif source_id == DREES_RSA_NATIONAL_SOURCE_ID:
         extract_rsa_covered_counts(content)
     elif source_id == DREES_RSA_PROFILE_SOURCE_ID:
         extract_rsa_profiles(content)

@@ -9,6 +9,14 @@ from dash import dcc, html
 RSA_SHARE_INDICATOR = "rsa_covered_population_share"
 RSA_COUNT_INDICATOR = "rsa_covered_population_count"
 RSA_PROFILE_INDICATOR = "rsa_recipient_profile_share"
+RSA_PRESENCE_INDICATOR = "rsa_minima_presence_years_10y_mean"
+RSA_SENIORITY_INDICATOR = "rsa_minima_continuous_seniority_10y_mean"
+RSA_EXIT_INDICATOR = "rsa_exit_share_1y"
+RSA_TRAJECTORY_INDICATORS = (
+    RSA_PRESENCE_INDICATOR,
+    RSA_SENIORITY_INDICATOR,
+    RSA_EXIT_INDICATOR,
+)
 RSA_PROFILE_DIMENSIONS = {
     "sex": "Sexe",
     "sex_and_family_configuration": "Sexe et configuration familiale",
@@ -168,13 +176,61 @@ def rsa_covered_summary(data: pd.DataFrame, colors: dict):
     return html.Div(children)
 
 
+def rsa_trajectory_summary(data: pd.DataFrame, indicators: dict, colors: dict):
+    """Render latest annual trajectory proxies without implying episode duration."""
+    latest = {}
+    for indicator_id in RSA_TRAJECTORY_INDICATORS:
+        rows = _indicator_rows(data, indicator_id)
+        if rows.empty:
+            return html.P(
+                "Indicateurs de trajectoire RSA non préparés localement.",
+                style={"color": colors["muted"]},
+            )
+        rows["_year"] = pd.to_numeric(rows["period"], errors="raise")
+        latest[indicator_id] = rows.sort_values("_year").iloc[-1]
+
+    cards = []
+    for indicator_id, suffix in (
+        (RSA_PRESENCE_INDICATOR, "fins d’année sur 10"),
+        (RSA_SENIORITY_INDICATOR, "fins d’année consécutives sur 10 max."),
+        (RSA_EXIT_INDICATOR, "% sortis du RSA entre deux 31 décembre"),
+    ):
+        row = latest[indicator_id]
+        value = f"{float(row['value']):.2f}".replace(".", ",")
+        cards.append(html.Div([
+            html.Div(value, style={"fontSize": "28px", "fontWeight": 700, "color": colors["blue"]}),
+            html.Div(suffix, style={"fontWeight": 600}),
+            html.P(
+                f"{indicators[indicator_id]['label']} — {row['period']}",
+                style={"margin": "6px 0 0", "fontSize": "13px", "color": colors["muted"]},
+            ),
+        ]))
+    return html.Div([
+        html.H3("Persistance et trajectoires", style={"marginTop": 0}),
+        html.Div(
+            cards,
+            style={
+                "display": "grid",
+                "gridTemplateColumns": "repeat(auto-fit, minmax(210px, 1fr))",
+                "gap": "18px",
+            },
+        ),
+        html.P(
+            "Observations annuelles aux 31 décembre : les deux premiers indicateurs concernent "
+            "les 35–64 ans et peuvent inclure un autre minimum social lors des années antérieures. "
+            "Ils ne mesurent ni une durée mensuelle complète ni une durée continue complète au RSA.",
+            style={"margin": "16px 0 0", "fontSize": "13px", "fontWeight": 600},
+        ),
+    ])
+
+
 def rsa_source_note(
     data: pd.DataFrame,
     profile_dimension: str,
     indicators: dict,
     colors: dict,
 ):
-    """Explain RSA population concepts, provenance, and unavailable requested KPIs."""
+    """Explain RSA population concepts, provenance, and methodological limits."""
     if profile_dimension not in RSA_PROFILE_DIMENSIONS:
         raise ValueError(f"Unknown RSA profile dimension: {profile_dimension}")
     counts = _indicator_rows(data, RSA_COUNT_INDICATOR)
@@ -183,8 +239,9 @@ def rsa_source_note(
         profiles = profiles[profiles["profile_dimension"].eq(profile_dimension)]
     if counts.empty or profiles.empty:
         details = (
-            "Aucune série RSA complète n’est préparée localement. Récupérez drees_rsa_national, "
-            "drees_rsa_profiles et insee_population_monthly_rsa, puis exécutez make prepare-data."
+            "Aucune série RSA complète n’est préparée localement. Récupérez "
+            "drees_rsa_eniacrams_trajectories, drees_rsa_national, drees_rsa_profiles et "
+            "insee_population_monthly_rsa, puis exécutez make prepare-data."
         )
     else:
         latest_count = counts.sort_values("period").iloc[-1]
@@ -209,8 +266,10 @@ def rsa_source_note(
                 style={"margin": "0 0 8px", "fontSize": "13px", "fontWeight": 600},
             ),
             html.P(
-                "La source ne fournit ni durée moyenne au RSA ni raisons d’entrée. La configuration "
-                "familiale décrit un profil des bénéficiaires ; elle ne constitue pas une cause.",
+                "La durée mensuelle moyenne complète au RSA et les raisons d’entrée restent "
+                "indisponibles. Les indicateurs de trajectoire approchent la persistance par des "
+                "observations de fin d’année; la configuration familiale décrit un profil des "
+                "bénéficiaires et ne constitue pas une cause.",
                 style={"margin": "0 0 8px", "fontSize": "13px", "fontWeight": 600},
             ),
             html.P(
@@ -241,7 +300,7 @@ def social_assistance_rows(
     data: pd.DataFrame,
     profile_dimension: str,
 ) -> pd.DataFrame:
-    """Return covered-person counts and the selected profile dimension for export."""
+    """Return coverage, trajectories, and the selected profile dimension for export."""
     if profile_dimension not in RSA_PROFILE_DIMENSIONS:
         raise ValueError(f"Unknown RSA profile dimension: {profile_dimension}")
     counts = _indicator_rows(data, RSA_COUNT_INDICATOR)
@@ -251,7 +310,8 @@ def social_assistance_rows(
         profiles = profiles[profiles["profile_dimension"].eq(profile_dimension)]
     else:
         profiles = pd.DataFrame()
-    rows = pd.concat([shares, counts, profiles], ignore_index=True, sort=False)
+    trajectories = [_indicator_rows(data, indicator_id) for indicator_id in RSA_TRAJECTORY_INDICATORS]
+    rows = pd.concat([shares, counts, *trajectories, profiles], ignore_index=True, sort=False)
     if rows.empty:
         return rows
     return rows.sort_values(["indicator_id", "period", "category"], na_position="first")
@@ -262,6 +322,7 @@ def social_assistance_layout(
     panel,
     button_style: dict,
     colors: dict,
+    indicators: dict,
 ):
     """Build the France-only social-assistance tab."""
     has_rsa = not _indicator_rows(data, RSA_COUNT_INDICATOR).empty
@@ -295,6 +356,7 @@ def social_assistance_layout(
                 ]
             ),
             panel(html.Div(id="rsa-covered-summary"), marginTop="16px"),
+            panel(rsa_trajectory_summary(data, indicators, colors), marginTop="16px"),
             panel(dcc.Graph(id="rsa-covered-chart", config={"displaylogo": False}), marginTop="16px"),
             panel(dcc.Graph(id="rsa-profile-chart", config={"displaylogo": False}), marginTop="16px"),
             html.Div(id="rsa-source-note", style={"marginTop": "14px"}),

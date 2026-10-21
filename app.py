@@ -29,7 +29,7 @@ from france_dashboard.social_assistance_page import build_rsa_covered_figure, bu
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
 COMMON_DOWNLOAD_COLUMNS = [
-    "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "reference_date", "measure_type", "value", "value_lower", "value_upper", "unit",
+    "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "reference_date", "window_start", "window_end", "age_group", "source_series_id", "source_maturity", "measure_type", "value", "value_lower", "value_upper", "unit",
     "denominator", "denominator_year", "denominator_value", "denominator_source_id",
     "denominator_source_release", "denominator_retrieved_at", "denominator_reference_date",
     "denominator_status", "population_group",
@@ -488,7 +488,7 @@ def _availability_page():
 
 
 def _social_assistance_page():
-    return social_assistance_layout(DATA, _panel, BUTTON_STYLE, COLORS)
+    return social_assistance_layout(DATA, _panel, BUTTON_STYLE, COLORS, INDICATORS)
 
 
 def _comparison_page():

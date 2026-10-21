@@ -5,12 +5,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
-from test_rsa_pipeline import rsa_manifest_record
+from test_rsa_pipeline import population_xml, rsa_manifest_record
 
 from france_dashboard.refresh import RefreshError, run_refresh
 from france_dashboard.rsa_pipeline import (
     DREES_RSA_NATIONAL_SOURCE_ID,
     DREES_RSA_PROFILE_SOURCE_ID,
+    INSEE_POPULATION_SOURCE_ID,
 )
 
 
@@ -143,9 +144,13 @@ class RefreshRunnerTests(unittest.TestCase):
             profile_path = bronze_root / DREES_RSA_PROFILE_SOURCE_ID / "invalid.xlsx"
             national_path.parent.mkdir(parents=True)
             profile_path.parent.mkdir(parents=True)
+            population_path = bronze_root / INSEE_POPULATION_SOURCE_ID / "population.xml"
+            population_path.parent.mkdir(parents=True)
             invalid_content = b"<html>not XLSX</html>"
+            population_content = population_xml()
             national_path.write_bytes(invalid_content)
             profile_path.write_bytes(invalid_content)
+            population_path.write_bytes(population_content)
             (bronze_root / "manifest.json").write_text(json.dumps({"sources": {
                 DREES_RSA_NATIONAL_SOURCE_ID: rsa_manifest_record(
                     DREES_RSA_NATIONAL_SOURCE_ID,
@@ -157,6 +162,12 @@ class RefreshRunnerTests(unittest.TestCase):
                     DREES_RSA_PROFILE_SOURCE_ID,
                     profile_path,
                     invalid_content,
+                    bronze_root,
+                ),
+                INSEE_POPULATION_SOURCE_ID: rsa_manifest_record(
+                    INSEE_POPULATION_SOURCE_ID,
+                    population_path,
+                    population_content,
                     bronze_root,
                 ),
             }}), encoding="utf-8")

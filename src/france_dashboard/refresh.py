@@ -97,8 +97,8 @@ def publish_silver_and_gold(
             )
         if not load_rsa_series(data_root / "bronze"):
             raise RefreshError(
-                "RSA archives missing: fetch drees_rsa_national and drees_rsa_profiles "
-                "before publishing gold data."
+                "RSA archives missing: fetch drees_rsa_national, drees_rsa_profiles, and "
+                "insee_population_monthly_rsa before publishing gold data."
             )
         frame = prepare_data(
             raw_root=data_root / "bronze",

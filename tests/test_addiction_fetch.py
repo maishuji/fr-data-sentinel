@@ -26,6 +26,7 @@ class AddictionFetchTests(unittest.TestCase):
             for name in (
                 "RAW_DOWNLOADS", "EUROSTAT_SERIES", "DEMOGRAPHY_EUROSTAT_SERIES",
                 "SURVEY_DOWNLOADS", "DREES_SURVEY_DOWNLOAD", "DREES_RSA_DOWNLOADS",
+                "INSEE_RSA_POPULATION_DOWNLOADS",
             ):
                 stack.enter_context(patch("france_dashboard.fetch." + name, {}))
             stack.enter_context(patch("france_dashboard.fetch.INTERNATIONAL_DOWNLOADS", {source_id: spec}))

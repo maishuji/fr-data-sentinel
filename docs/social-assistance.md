@@ -134,15 +134,19 @@ territorialement plausible pour 2018–2025, mais la correspondance exacte avec 
 bloc France DREES doit encore être confirmée à partir des notes des classeurs
 RSA.
 
-La faisabilité est donc **prometteuse mais non encore validée**. Aucun classeur
-Insee n'est archivé dans le répertoire local `data/` au moment de l'audit. Il
-reste à récupérer une série cohérente, idéalement un même millésime révisé
-couvrant les 1ers janvier 2018–2025, puis à conserver ses métadonnées et ses
-empreintes. Il faut vérifier la définition territoriale et les révisions de
-cette série et les comparer au champ exact du bloc France DREES avant la jointure.
-Les publications annuelles de millésimes différents ne doivent pas être
-concaténées sans contrôle : elles peuvent réviser rétrospectivement les
-estimations.
+La série BDM Insee `001641607` a finalement été retenue. Un même instantané SDMX,
+mis à jour le 28 novembre 2025, fournit les populations au début de chaque mois
+et contient tous les 1ers janvier 2018–2025. Son titre précise « France (inclus
+Mayotte à partir de 2014) » ; les observations sont définitives jusqu'en 2022 et
+provisoires de 2023 à 2025. Le pipeline archive le XML complet avec son empreinte,
+vérifie l'identifiant, la fréquence, le territoire, l'unité et les huit mois de
+janvier requis, puis convertit une seule fois les milliers en personnes.
+
+Les classeurs DREES officiels ont également été contrôlés directement. Le bloc
+sélectionné porte sur la France, indique le démarrage du RSA dans les DOM en 2011
+et repère sa mise en place à Mayotte en 2012. Les années publiées 2017–2024 sont
+donc postérieures à ces deux extensions. Cette concordance permet la jointure
+explicite du stock au 31 décembre `N` avec la population au 1er janvier `N+1`.
 
 Le choix entre France métropolitaine et France entière doit rester explicite.
 Les DROM et Mayotte ne doivent pas être ajoutés ou retirés implicitement. Si
@@ -157,7 +161,7 @@ ni aucune interpolation ne sera utilisé.
 | ID | Libellé | Mesure | Statut |
 | --- | --- | --- | --- |
 | `rsa_covered_population_count` | Population couverte par le RSA au 31 décembre | Nombre de personnes couvertes | **Implémenté**, France, 2017–2024 |
-| `rsa_covered_population_share` | Part de la population couverte par le RSA au 31 décembre | Pourcentage calculé avec une population Insee compatible | **Bloqué** par l'audit du dénominateur |
+| `rsa_covered_population_share` | Part de la population couverte par le RSA au 31 décembre | Stock DREES au 31 décembre N / population Insee au 1er janvier N+1 | **Implémenté**, France, 2017–2024 |
 | `rsa_recipient_profile_share` | Profil des adultes bénéficiaires du RSA | Pourcentage par sexe ou sexe et configuration familiale, avec effectif et dénominateur | **Implémenté**, France, 2017–2024 |
 
 L'affichage sépare les deux dimensions de profil et précise que leur
@@ -226,31 +230,26 @@ contrôles du fichier source.
 4. Le pipeline conserve les notes et libellés nécessaires à l'interprétation et
    n'ingère pas l'export vide du catalogue comme des observations.
 
-### Étape 2 — auditer et standardiser le dénominateur Insee — faisabilité conditionnelle
+### Étape 2 — dénominateur Insee audité et standardisé
 
-1. Partir du candidat Insee de population totale au 1er janvier, documenté dans
-   la section précédente ; récupérer et archiver les millésimes nécessaires pour
-   les dates du 1er janvier 2018–2025.
-2. Pour le stock RSA du 31 décembre `N`, tester explicitement la jointure avec la
-   population au 1er janvier `N+1` ; ne pas joindre les observations par simple
-   égalité de l'année civile.
-3. Vérifier le périmètre géographique de chaque millésime (dont DROM et Mayotte),
-   le caractère définitif ou provisoire, les révisions et les ruptures face au
-   bloc France DREES.
-4. Conserver fichiers bruts, URL, date de récupération, millésime, licence,
-   métadonnées et empreinte SHA-256.
-5. Ne publier la part qu'après validation documentée de cette compatibilité ;
-   laisser les années non vérifiées manquantes, sans dénominateur de substitution.
+1. La série BDM `001641607` est archivée comme XML SDMX avec URL, date de
+   récupération, millésime, licence, taille et empreinte SHA-256.
+2. Le stock RSA du 31 décembre `N` est joint exclusivement à l'observation Insee
+   de janvier `N+1` ; une période manquante ou dupliquée fait échouer la série.
+3. Le pipeline conserve le statut définitif ou provisoire de chaque dénominateur
+   et sa traçabilité séparée de celle du numérateur DREES.
+4. Les unités, le champ France, l'inclusion de Mayotte et les huit dates attendues
+   sont validés avant archivage et avant publication.
 
-### Étape 3 — effectif implémenté, taux de couverture bloqué
+### Étape 3 — effectif et taux de couverture implémentés
 
 1. Le parseur sélectionne les libellés, le territoire, le concept et l'année,
    jamais seulement un numéro de feuille ou une position de colonne.
 2. `rsa_covered_population_count` est publié sans changer son concept.
-3. La jointure au dénominateur et `rsa_covered_population_share` restent à faire
-   après l'audit Insee.
-4. Silver, Gold et les exports conservent source, version, notes, date de stock,
-   licence et identifiant de rupture ; le dénominateur reste vide pour le compte.
+3. `rsa_covered_population_share` rapporte chaque stock au dénominateur du
+   1er janvier suivant sans interpolation.
+4. Silver, Gold et les exports conservent séparément les provenances, millésimes,
+   dates, statuts et valeurs du numérateur DREES et du dénominateur Insee.
 
 ### Étape 4 — profils implémentés
 
@@ -320,8 +319,7 @@ Le dénombrement et les profils satisfont les critères actuels :
 6. aucune durée moyenne ni raison d'entrée n'est dérivée des données
    d'orientation ou de CER.
 
-`rsa_covered_population_share` ne pourra être publié qu'après archivage et audit
-d'une série Insee compatible, validation territoire–millésime et ajout des
-contrôles numérateur–dénominateur. Une mesure de durée ou de causalité reste hors
-périmètre tant qu'une source officielle directement adaptée n'a pas été
-contrôlée.
+`rsa_covered_population_share` est publié pour 2017–2024 après validation du
+territoire, des dates, des unités, du millésime et de l'arithmétique
+numérateur–dénominateur. Une mesure de durée ou de causalité reste hors périmètre
+tant qu'une source officielle directement adaptée n'a pas été contrôlée.

@@ -30,7 +30,9 @@ GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
 COMMON_DOWNLOAD_COLUMNS = [
     "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "reference_date", "measure_type", "value", "value_lower", "value_upper", "unit",
-    "denominator", "denominator_year", "denominator_value", "population_group",
+    "denominator", "denominator_year", "denominator_value", "denominator_source_id",
+    "denominator_source_release", "denominator_retrieved_at", "denominator_reference_date",
+    "denominator_status", "population_group",
     "profile_dimension", "category", "count_unit", "count", "source_id", "source_release",
     "retrieved_at", "status", "break_id", "notes", "license", "survey_id", "question_id",
     "question_wording", "fieldwork_start", "fieldwork_end", "sample_size",

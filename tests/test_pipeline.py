@@ -34,7 +34,7 @@ class IndicatorCatalogTests(unittest.TestCase):
             "time_coverage",
             "limitations",
         }
-        self.assertEqual(len(INDICATORS), 27)
+        self.assertEqual(len(INDICATORS), 28)
         for indicator_id, indicator in INDICATORS.items():
             with self.subTest(indicator_id=indicator_id):
                 self.assertTrue(required.issubset(indicator))

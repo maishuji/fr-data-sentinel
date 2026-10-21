@@ -544,6 +544,9 @@ def calculate_rsa_population_shares(
         row.update({
             "indicator_id": "rsa_covered_population_share",
             "value": value / denominator["value"] * 100,
+            "unit": "% de la population résidente",
+            "denominator": "Population résidente Insee au 1er janvier suivant",
+            "denominator_year": str(int(year) + 1),
             "denominator_value": denominator["value"],
             "denominator_source_id": denominator.get("source_id", ""),
             "denominator_source_release": denominator.get("source_release", ""),
@@ -562,12 +565,19 @@ def load_rsa_series(raw_root: Path = Path("data/bronze")) -> list[dict]:
         return []
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     sources = manifest.get("sources", {})
-    required = {DREES_RSA_NATIONAL_SOURCE_ID, DREES_RSA_PROFILE_SOURCE_ID}
+    required = {
+        DREES_RSA_NATIONAL_SOURCE_ID,
+        DREES_RSA_PROFILE_SOURCE_ID,
+        INSEE_POPULATION_SOURCE_ID,
+    }
     present = required.intersection(sources)
     if not present:
         return []
     if present != required:
-        raise FileNotFoundError("Both DREES RSA workbooks are required when the RSA track is present.")
+        raise FileNotFoundError(
+            "Both DREES RSA workbooks and the Insee population series are required "
+            "when the RSA track is present."
+        )
     national_path, national_record = _manifest_record(
         raw_root, manifest, DREES_RSA_NATIONAL_SOURCE_ID
     )
@@ -579,9 +589,27 @@ def load_rsa_series(raw_root: Path = Path("data/bronze")) -> list[dict]:
         national_record,
         DREES_RSA_NATIONAL_SOURCE_ID,
     )
+    count_rows = rows.copy()
     rows.extend(_with_provenance(
         extract_rsa_profiles(profile_path.read_bytes()),
         profile_record,
         DREES_RSA_PROFILE_SOURCE_ID,
     ))
+    shares = calculate_rsa_population_shares(
+        count_rows,
+        load_rsa_population_denominators(raw_root),
+    )
+    for row in shares:
+        row.update({
+            "measure_type": "percentage",
+            "count": next(
+                count["value"] for count in count_rows if count["period"] == row["period"]
+            ),
+            "count_unit": "personnes couvertes",
+            "notes": (
+                "Population couverte par le RSA au 31 décembre rapportée à la population "
+                "résidente Insee au 1er janvier suivant."
+            ),
+        })
+    rows.extend(shares)
     return rows

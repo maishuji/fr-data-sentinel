@@ -67,7 +67,11 @@ def validate_observations(frame: pd.DataFrame) -> None:
 
 def validate_rsa_observations(frame: pd.DataFrame) -> None:
     """Validate France-only RSA counts, profile dimensions, and provenance."""
-    indicator_ids = {"rsa_covered_population_count", "rsa_recipient_profile_share"}
+    indicator_ids = {
+        "rsa_covered_population_count",
+        "rsa_covered_population_share",
+        "rsa_recipient_profile_share",
+    }
     rows = frame[frame["indicator_id"].isin(indicator_ids)].copy()
     if rows.empty:
         return
@@ -122,6 +126,43 @@ def validate_rsa_observations(frame: pd.DataFrame) -> None:
     if (not all(expected_counts) or count_values.isna().any()
             or count_copy.isna().any() or not count_values.eq(count_copy).all()):
         raise ValueError("RSA covered-population observations have incompatible semantics.")
+
+    shares = rows[rows["indicator_id"].eq("rsa_covered_population_share")]
+    expected_shares = (
+        set(shares["period"].astype(str)) == set(RSA_YEARS),
+        len(shares) == len(RSA_YEARS),
+        shares["source_id"].eq("drees_rsa_national").all(),
+        shares["unit"].eq("% de la population résidente").all(),
+        shares["measure_type"].eq("percentage").all(),
+        shares["denominator_source_id"].eq("insee_population_monthly_rsa").all(),
+        shares["denominator_year"].astype(str).eq(
+            shares["period"].astype(int).add(1).astype(str)
+        ).all(),
+        shares.apply(
+            lambda row: row["denominator_reference_date"]
+            == f"{int(row['period']) + 1}-01-01",
+            axis=1,
+        ).all(),
+    )
+    share_values = pd.to_numeric(shares["value"], errors="coerce")
+    share_counts = pd.to_numeric(shares["count"], errors="coerce")
+    share_denominators = pd.to_numeric(shares["denominator_value"], errors="coerce")
+    count_by_year = counts.set_index(counts["period"].astype(str))["value"]
+    matching_counts = shares["period"].astype(str).map(count_by_year)
+    shares_invalid = (
+        share_values.isna().any()
+        or share_counts.isna().any()
+        or share_denominators.isna().any()
+        or not share_values.between(0, 100).all()
+        or not share_denominators.gt(0).all()
+        or not share_counts.eq(pd.to_numeric(matching_counts, errors="coerce")).all()
+        or ((share_counts / share_denominators * 100 - share_values).abs() > 1e-9).any()
+        or shares["denominator_source_release"].fillna("").eq("").any()
+        or shares["denominator_retrieved_at"].fillna("").eq("").any()
+        or shares["denominator_status"].fillna("").eq("").any()
+    )
+    if not all(expected_shares) or shares_invalid:
+        raise ValueError("RSA population-share observations have incompatible semantics.")
 
     profiles = rows[rows["indicator_id"].eq("rsa_recipient_profile_share")]
     expected_profiles = (

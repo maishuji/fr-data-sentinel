@@ -52,6 +52,11 @@ COMMON_COLUMNS = [
     "count_unit",
     "count",
     "denominator_value",
+    "denominator_source_id",
+    "denominator_source_release",
+    "denominator_retrieved_at",
+    "denominator_reference_date",
+    "denominator_status",
     "value_lower",
     "value_upper",
     "measure_type",
@@ -753,8 +758,8 @@ def prepare_data(
     rsa = load_rsa_series(raw_root)
     if require_rsa and not rsa:
         raise FileNotFoundError(
-            "RSA archives missing: fetch drees_rsa_national and drees_rsa_profiles "
-            "before preparing gold data."
+            "RSA archives missing: fetch drees_rsa_national, drees_rsa_profiles, and "
+            "insee_population_monthly_rsa before preparing gold data."
         )
     if rsa:
         tables.append(pd.DataFrame(rsa))
@@ -778,11 +783,15 @@ def prepare_data(
         "built_at": now_utc_iso(),
         "rows": len(normalized),
         "indicators": int(normalized["indicator_id"].nunique()),
-        "schema": "common-observation-v4",
+        "schema": "common-observation-v5",
         "compatible_schemas": [
-            "common-observation-v3", "common-observation-v2", "common-observation-v1"
+            "common-observation-v4", "common-observation-v3", "common-observation-v2",
+            "common-observation-v1"
         ],
-        "added_columns": ["profile_dimension", "reference_date", "license"],
+        "added_columns": [
+            "denominator_source_id", "denominator_source_release",
+            "denominator_retrieved_at", "denominator_reference_date", "denominator_status",
+        ],
     }
     csv_content = serialized.decode("utf-8")
     manifest_content = json.dumps(build_metadata, ensure_ascii=False, indent=2) + "\n"

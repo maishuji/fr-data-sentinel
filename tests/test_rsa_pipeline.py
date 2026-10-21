@@ -98,7 +98,11 @@ def eniacrams_csv_bytes(*, bom=True, delimiter=";"):
                 "age": age,
                 "prestation": "RSA",
                 "annee": year,
-                "maturite": "fr6" if series_id == "sor02" else "fr2_fr6",
+                "maturite": (
+                    "fr6" if series_id == "sor02"
+                    else "fr2" if year == 2016
+                    else "fr2_fr6"
+                ),
                 "maturite_a_privilegier": 1,
                 "modalite": "",
                 "unite": unit,
@@ -366,6 +370,12 @@ class RsaPipelineTests(unittest.TestCase):
         self.assertEqual(presence_2024["window_end"], "2023-12-31")
         self.assertEqual(presence_2024["source_series_id"], "traj05")
         self.assertEqual(presence_2024["source_maturity"], "fr2_fr6")
+        presence_2016 = next(
+            row for row in trajectories
+            if row["indicator_id"] == "rsa_minima_presence_years_10y_mean"
+            and row["period"] == "2016"
+        )
+        self.assertEqual(presence_2016["source_maturity"], "fr2")
         self.assertEqual(presence_2024["reference_type"], "retrospective_year_end_window")
         self.assertNotIn("durée moyenne du RSA", presence_2024["notes"].lower())
 

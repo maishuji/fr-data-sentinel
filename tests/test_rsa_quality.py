@@ -36,7 +36,7 @@ class RsaQualityTests(unittest.TestCase):
         mutations = (
             ("age_group", "all"),
             ("source_series_id", "sor01"),
-            ("source_maturity", "fr2"),
+            ("source_maturity", "invalid"),
             ("window_start", "2015-12-31"),
             ("reference_type", "stock_31_december"),
             ("value", 11),

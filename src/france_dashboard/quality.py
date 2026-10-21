@@ -225,23 +225,23 @@ def validate_rsa_observations(frame: pd.DataFrame) -> None:
     trajectories = rows[rows["indicator_id"].isin(trajectory_indicator_ids)]
     expected_series = {
         "rsa_minima_presence_years_10y_mean": (
-            "traj05", "35-64 ans", "fr2_fr6", "retrospective_year_end_window",
+            "traj05", "35-64 ans", "retrospective_year_end_window",
             "fins d'année moyennes avec un minimum social sur 10",
             "mean_year_end_count", tuple(str(year) for year in range(2016, 2025)), 10.0,
         ),
         "rsa_minima_continuous_seniority_10y_mean": (
-            "traj06", "35-64 ans", "fr2_fr6", "retrospective_year_end_window",
+            "traj06", "35-64 ans", "retrospective_year_end_window",
             "fins d'année consécutives moyennes avec un minimum social, maximum 10",
             "mean_year_end_count", tuple(str(year) for year in range(2016, 2025)), 10.0,
         ),
         "rsa_exit_share_1y": (
-            "sor02", "17 ans et plus", "fr6", "year_end_transition",
+            "sor02", "17 ans et plus", "year_end_transition",
             "% des bénéficiaires du RSA à la fin de l'année précédente", "percentage",
             tuple(str(year) for year in range(2018, 2025)), 100.0,
         ),
     }
     for indicator_id, contract in expected_series.items():
-        series_id, age_group, maturity, reference_type, unit, measure_type, years, maximum = contract
+        series_id, age_group, reference_type, unit, measure_type, years, maximum = contract
         series = trajectories[trajectories["indicator_id"].eq(indicator_id)]
         values = pd.to_numeric(series["value"], errors="coerce")
         is_exit = indicator_id == "rsa_exit_share_1y"
@@ -253,13 +253,18 @@ def validate_rsa_observations(frame: pd.DataFrame) -> None:
             "Bénéficiaires du RSA âgés de 35 à 64 ans au 31 décembre de l'année n"
         )
         denominator_years = series["period"].astype(int).sub(1 if is_exit else 0).astype(str)
+        expected_maturities = pd.Series(
+            "fr6" if is_exit else "fr2_fr6", index=series.index
+        )
+        if not is_exit:
+            expected_maturities.loc[series["period"].astype(str).eq("2016")] = "fr2"
         expected = (
             len(series) == len(years),
             set(series["period"].astype(str)) == set(years),
             series["source_id"].eq("drees_rsa_eniacrams_trajectories").all(),
             series["source_series_id"].eq(series_id).all(),
             series["age_group"].eq(age_group).all(),
-            series["source_maturity"].eq(maturity).all(),
+            series["source_maturity"].eq(expected_maturities).all(),
             series["reference_type"].eq(reference_type).all(),
             series["unit"].eq(unit).all(),
             series["measure_type"].eq(measure_type).all(),

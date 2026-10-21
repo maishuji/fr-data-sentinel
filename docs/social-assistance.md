@@ -4,15 +4,18 @@
 
 Ce document décrit la faisabilité, l'implémentation et les limites des
 indicateurs sur le revenu de solidarité active (RSA) dans le dashboard France.
-Deux mesures sont **implémentées** : le nombre de personnes couvertes et les
-profils des adultes bénéficiaires par sexe et configuration familiale. Les deux
-classeurs DREES sont archivés en Bronze lors de la récupération, normalisés en
-Silver et Gold, contrôlés avant publication et affichés dans l'onglet
-**Aides sociales**.
+Trois familles de mesures sont **implémentées** : le nombre de personnes
+couvertes, la part de la population couverte et les profils des adultes
+bénéficiaires par sexe et configuration familiale. Les sources DREES sont
+archivées en Bronze lors de la récupération, normalisées en Silver et Gold,
+contrôlées avant publication et affichées dans l'onglet **Aides sociales**.
 
 La part de la population couverte est calculée avec la série BDM Insee auditée,
 en alignant le stock RSA au 31 décembre sur la population au 1er janvier suivant.
-Aucune durée moyenne ni raison d'entrée n'est reconstruite.
+Une nouvelle source DREES structurée rend désormais faisables des indicateurs de
+trajectoire proches de la durée. Ils ne doivent pas être présentés comme une
+durée moyenne complète et continue au RSA. Aucune raison d'entrée n'est
+reconstruite.
 
 Dernier contrôle : **21 octobre 2026**.
 
@@ -26,8 +29,8 @@ personnes orientées et personnes ayant un contrat d'engagement réciproque
 
 | Demande initiale | Faisabilité | Décision pour le plan |
 | --- | --- | --- |
-| Pourcentage de la population au RSA | **Faisable sous condition** | Publier la **part de la population couverte par le RSA au 31 décembre** : personnes couvertes divisées par la population résidente du même champ géographique et du même millésime. Une série Insee de population compatible reste à sélectionner et auditer. |
-| Durée moyenne passée au RSA | **Non disponible dans les agrégats publics contrôlés** | Ne pas calculer de moyenne à partir de classes d'ancienneté ou d'un délai d'orientation. Préparer séparément des indicateurs officiels de trajectoire ou d'ancienneté lorsque leur champ et leur dénominateur sont disponibles. |
+| Pourcentage de la population au RSA | **Implémenté** | Publier la **part de la population couverte par le RSA au 31 décembre** : personnes couvertes divisées par la population résidente au 1er janvier suivant, sur le même champ France. |
+| Durée moyenne passée au RSA | **Approchable, mais pas mesurable exactement** | Publier séparément les mesures ENIACRAMS : nombre moyen de fins d'année avec un minimum social sur les dix années précédentes, ancienneté continue en fin d'année plafonnée à dix ans, et taux annuel de sortie du RSA. Ne jamais les libeller « durée moyenne au RSA ». |
 | Répartition du RSA « par raison » | **Notion non identifiée dans les données administratives contrôlées** | Remplacer cette formulation par **profil des bénéficiaires du RSA**. L'incrément actuel publie le sexe et la configuration familiale ; les orientations et actions de CER appartiennent à une vue distincte sur l'accompagnement et ne décrivent pas les raisons d'entrée au RSA. |
 
 ## Définitions à conserver
@@ -105,13 +108,34 @@ moyen entre l'entrée au RSA et la primo-orientation, disponible dans le tableau
 A1, mesure le fonctionnement de l'orientation ; ce n'est pas une durée passée
 au RSA.
 
-La publication DREES
-[Minima sociaux et prestations sociales — édition 2024](https://drees.solidarites-sante.gouv.fr/publications-communique-de-presse/panoramas-de-la-drees/minima-sociaux-et-prestations-sociales)
-présente des indicateurs de sortie, de présence continue et d'allers-retours.
-Ils constituent de meilleures pistes de trajectoire qu'une moyenne reconstruite,
-mais leur champ peut porter sur plusieurs minima sociaux et sur une classe d'âge
-précise. Chaque indicateur futur devra conserver ce champ exact au lieu d'être
-étiqueté automatiquement « durée au RSA ».
+La source DREES
+[Trajectoires des bénéficiaires de minima sociaux](https://data.drees.solidarites-sante.gouv.fr/explore/dataset/trajectoires-des-beneficiaires-de-minima-sociaux/)
+et son [API](https://data.drees.solidarites-sante.gouv.fr/api/explore/v2.1/catalog/datasets/trajectoires-des-beneficiaires-de-minima-sociaux)
+remplacent l'ancienne piste limitée aux tableaux du panorama. Le jeu est diffusé
+sous Licence Ouverte v2.0, mis à jour annuellement, couvre 2007–2024 et contient
+4 576 observations structurées issues du panel ENIACRAMS.
+
+L'observation est annuelle, au 31 décembre. Pour le RSA, les bénéficiaires sont
+les allocataires administratifs et leurs éventuels conjoints. Les trajectoires
+sur dix ans concernent les bénéficiaires âgés de 35 à 64 ans et utilisent
+l'échantillon historique du panel. La prestation `RSA` recouvre le RMI, l'API ou
+le RSA selon l'année. Le pipeline devra retenir exclusivement la maturité marquée
+comme étant à privilégier et les valeurs au statut `Diffusée`.
+
+Trois mesures répondent au besoin sans fabriquer une durée :
+
+- `traj05`, moyenne du nombre de 31 décembre avec au moins un minimum social au
+  cours des dix années précédentes : **6,16 sur 10** pour les bénéficiaires du
+  RSA de 35–64 ans fin 2024 ;
+- `traj06`, ancienneté continue immédiatement antérieure dans les minima sociaux,
+  observée aux fins d'année et plafonnée à dix ans : **4,66 ans** fin 2024 ;
+- `sor02`, taux de sortie du RSA entre deux fins d'année, disponible en série
+  longue. `sor01` mesure au contraire la sortie de tous les minima sociaux.
+
+Ces mesures ne suivent ni tous les mois ni un épisode complet depuis son entrée
+jusqu'à sa sortie. `traj05` et `traj06` peuvent inclure un autre minimum social
+que le RSA au cours de la fenêtre. Leur âge, fenêtre, date d'observation et
+population conditionnelle doivent apparaître dans le dashboard et l'export.
 
 ### Population totale
 
@@ -184,10 +208,12 @@ contrôles du fichier source.
   soumises aux droits et devoirs, orientées hors France Travail et ayant un CER.
   Elles peuvent ne pas être exclusives et ne constituent pas une répartition de
   tous les bénéficiaires.
-- **Trajectoires** : taux de sortie annuel, présence continue et allers-retours
-  pourront être étudiés uniquement avec le champ exact de la publication.
-- **Durée moyenne au RSA** et **motif d'entrée au RSA** : non disponibles dans
-  les agrégats publics contrôlés ; aucune valeur ne sera estimée ou inventée.
+- **Trajectoires** : `traj05`, `traj06` et `sor02` sont retenus pour un prochain
+  incrément avec leurs champs exacts. Les distributions et allers-retours de
+  `traj07` restent des compléments possibles après les trois KPI prioritaires.
+- **Durée moyenne complète au RSA** et **motif d'entrée au RSA** : non
+  disponibles dans les agrégats publics contrôlés ; aucune valeur ne sera
+  estimée ou inventée.
 
 ## Ruptures et limites de comparabilité
 
@@ -261,14 +287,21 @@ contrôles du fichier source.
 4. `rsa_recipient_profile_share` est exposé uniquement pour les distributions
    dont la somme, les catégories et le champ sont complets.
 
-### Étape 5 — trajectoires et accompagnement différés
+### Étape 5 — trajectoires ENIACRAMS à implémenter
 
-1. Traiter OARSA comme une source distincte avec sa population de référence.
-2. Privilégier les tableaux à champ constant recommandés par la DREES.
-3. Ajouter éventuellement le délai de primo-orientation et les types
-   d'orientation dans une vue dédiée.
-4. N'ajouter un indicateur d'ancienneté ou de trajectoire que si ses effectifs,
-   classes, exclusions et dénominateur sont explicitement disponibles.
+1. Archiver le CSV DREES inchangé avec URL, date, licence, taille et SHA-256.
+2. Valider le schéma, les neuf séries attendues, les unités, le statut de
+   diffusion et l'unicité de la maturité à privilégier.
+3. Publier en priorité `rsa_minima_presence_years_10y_mean` (`traj05`),
+   `rsa_minima_continuous_seniority_10y_mean` (`traj06`) et
+   `rsa_exit_share_1y` (`sor02`) avec leurs âges et fenêtres exacts.
+4. Présenter les deux moyennes comme des observations aux fins d'année parmi les
+   bénéficiaires RSA de 35–64 ans, jamais comme une durée mensuelle ou une durée
+   continue au RSA.
+5. Afficher le taux de sortie comme une transition entre deux 31 décembre et non
+   comme la probabilité de sortie d'un épisode.
+6. Garder OARSA dans une vue distincte sur l'accompagnement ; son délai de
+   primo-orientation ne mesure pas une durée au RSA.
 
 ### Étape 6 — interface et exports implémentés pour les mesures disponibles
 
@@ -321,5 +354,7 @@ Le dénombrement et les profils satisfont les critères actuels :
 
 `rsa_covered_population_share` est publié pour 2017–2024 après validation du
 territoire, des dates, des unités, du millésime et de l'arithmétique
-numérateur–dénominateur. Une mesure de durée ou de causalité reste hors périmètre
-tant qu'une source officielle directement adaptée n'a pas été contrôlée.
+numérateur–dénominateur. Les trois KPI ENIACRAMS ci-dessus sont désormais
+faisables et constituent le prochain incrément. Une durée complète d'épisode au
+RSA et une causalité d'entrée restent hors périmètre faute de source agrégée
+adaptée.

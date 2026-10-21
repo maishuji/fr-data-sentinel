@@ -65,6 +65,35 @@ def rsa_frame() -> pd.DataFrame:
             "notes": "Population couverte au 31 décembre.",
             "break_id": "rsa_cnaf_2016_production_change" if year == "2017" else "",
         })
+    for year, count, population in (
+        ("2017", 3_800_000, 66_992_000),
+        ("2024", 3_658_700, 68_606_000),
+    ):
+        rows.append({
+            **common,
+            "indicator_id": "rsa_covered_population_share",
+            "period": year,
+            "reference_date": f"{year}-12-31",
+            "value": count / population * 100,
+            "unit": "% de la population résidente",
+            "measure_type": "percentage",
+            "denominator": "Population résidente Insee au 1er janvier suivant",
+            "denominator_year": str(int(year) + 1),
+            "denominator_value": population,
+            "denominator_source_id": "insee_population_monthly_rsa",
+            "denominator_source_release": "2025-11-28",
+            "denominator_retrieved_at": "2026-10-20T00:00:00+00:00",
+            "denominator_reference_date": f"{int(year) + 1}-01-01",
+            "denominator_status": "P" if year == "2024" else "A",
+            "population_group": "Allocataire, conjoint et personnes à charge couverts par le RSA",
+            "profile_dimension": "",
+            "category": "",
+            "count": count,
+            "source_id": "drees_rsa_national",
+            "source_release": "2024",
+            "notes": "Taux de couverture calculé.",
+            "break_id": "rsa_cnaf_2016_production_change" if year == "2017" else "",
+        })
     profile_common = {
         **common,
         "indicator_id": "rsa_recipient_profile_share",
@@ -97,7 +126,7 @@ class SocialAssistanceUITests(unittest.TestCase):
     def setUp(self):
         self.frame = rsa_frame()
 
-    def test_covered_chart_and_summary_show_count_not_population_share(self):
+    def test_covered_chart_and_summary_show_count_and_population_share(self):
         figure = build_rsa_covered_figure(
             self.frame, dashboard.INDICATORS, dashboard.COLORS
         )
@@ -106,7 +135,10 @@ class SocialAssistanceUITests(unittest.TestCase):
         self.assertEqual(list(figure.data[0].x), [2017, 2024])
         self.assertEqual(list(figure.data[0].y), [3_800_000, 3_658_700])
         self.assertEqual(figure.layout.yaxis.title.text, "Personnes couvertes")
+        self.assertIn("5,33 %", summary)
         self.assertIn("3 658 700", summary)
+        self.assertIn("68 606 000", summary)
+        self.assertIn("2025-01-01", summary)
         self.assertIn("31 décembre 2024", summary)
         self.assertIn("personnes à charge", summary)
 
@@ -138,7 +170,9 @@ class SocialAssistanceUITests(unittest.TestCase):
             "2024-12-31",
             "2 048 400",
             "Licence Ouverte v2.0",
-            "part de la population totale n’est pas calculée",
+            "31 décembre N",
+            "1er janvier N+1",
+            "provisoires",
             "durée moyenne au RSA",
             "raisons d’entrée",
             "ne constitue pas une cause",
@@ -174,6 +208,8 @@ class SocialAssistanceUITests(unittest.TestCase):
             "license",
             "count",
             "denominator_value",
+            "denominator_source_id",
+            "denominator_reference_date",
         ):
             self.assertIn(column, exported)
         self.assertEqual(

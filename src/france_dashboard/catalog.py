@@ -103,6 +103,22 @@ INDICATORS = {
         "source_url": "https://www.data.gouv.fr/datasets/titres-de-sejour-publication-du-27-juin-2024",
         "note": "Un stock de documents administratifs; il ne mesure pas toute la population immigrée.",
     },
+    "rsa_covered_population_share": {
+        "label": "Part de la population couverte par le RSA",
+        "area": "Aides sociales — RSA",
+        "unit": "% de la population résidente",
+        "description": (
+            "Personnes couvertes par un foyer bénéficiaire du RSA au 31 décembre, "
+            "rapportées à la population résidente au 1er janvier suivant."
+        ),
+        "source_id": "drees_rsa_national",
+        "source_url": "https://data.drees.solidarites-sante.gouv.fr/explore/dataset/336_minima-sociaux-rsa-et-prime-d-activite/",
+        "note": (
+            "Calcul DREES/Insee : stock RSA au 31 décembre N divisé par la population "
+            "Insee au 1er janvier N+1 ; il s'agit des personnes couvertes, pas seulement "
+            "des allocataires."
+        ),
+    },
     "rsa_covered_population_count": {
         "label": "Population couverte par le RSA au 31 décembre",
         "area": "Aides sociales — RSA",
@@ -238,6 +254,7 @@ _INDICATOR_CONTRACT_ROWS = [
     ("valid_residence_titles", "included", "stock", "Total annuel de la ligne Total des stocks valides au 31 décembre.", "Aucun; stock administratif de documents", "France entière", "2013–2025 dans les vintages actuels; annuel", "Ne mesure pas toute la population immigrée; 2024 exclut les Britanniques, 2025 les inclut et reste provisoire."),
     ("recorded_safety", "included", "count_and_rate", "Comptes SSMSI par catégorie; taux publié ou calculé comme compte / dénominateur × 1 000.", "Habitants ou logements selon la catégorie et le millésime du dénominateur.", "Régions et France agrégée à partir des régions", "2016–2025 dans le millésime actuel; annuel", "Faits enregistrés, non exhaustifs; unités, dénominateurs et pratiques d’enregistrement varient selon les catégories."),
     ("recorded_safety_nationality", "supporting", "count", "Nombre publié de victimes enregistrées ou de personnes mises en cause, ventilé par nationalité française ou étrangère.", "Aucun; décompte de personnes, sans taux de risque par nationalité.", "France entière (FR); pas de ventilation régionale dans cette publication", "2016–2025 dans le millésime actuel; annuel", "La nationalité n’est pas le pays de naissance; une personne mise en cause n’est pas une personne condamnée; petits effectifs masqués par le secret statistique."),
+    ("rsa_covered_population_share", "included", "share", "Population couverte par le RSA au 31 décembre N / population résidente Insee au 1er janvier N+1 × 100.", "Population résidente Insee au 1er janvier suivant.", "France, DROM et Mayotte inclus sur la période publiée", "Annuel, 2017–2024", "Calcul à deux sources ; dénominateurs 2023–2025 provisoires dans le millésime Insee 2025-11-28 ; personnes couvertes, pas seulement allocataires."),
     ("rsa_covered_population_count", "supporting", "count", "Nombre publié de personnes couvertes par un foyer bénéficiaire du RSA au 31 décembre.", "Aucun; dénombrement de personnes couvertes.", "France, y compris les DROM et Mayotte selon le champ du tableau DREES", "Annuel, 2017–2024 dans le classeur audité", "Allocataire, conjoint et personnes à charge; distinct des allocataires et adultes bénéficiaires; rupture CNAF en 2016."),
     ("rsa_recipient_profile_share", "supporting", "profile_share", "Effectif de la catégorie / total des adultes bénéficiaires du RSA × 100; pourcentage publié contrôlé contre les effectifs.", "Adultes bénéficiaires du RSA (allocataires et conjoints).", "France", "Annuel, 2017–2024 dans le classeur audité", "Les dimensions sexe et sexe × configuration familiale sont séparées; ce profil ne décrit ni les raisons d’entrée ni toutes les personnes couvertes."),
     ("survey_consumer_confidence", "supporting", "opinion_balance", "Valeur publiée par l’Insee pour l’indicateur synthétique de confiance des ménages.", "Répondants à l’enquête Camme; solde publié par l’Insee.", "Ménages de France métropolitaine", "Mensuel depuis 1987 dans le flux Camme utilisé; CVS", "Perception subjective; couverture de chaque indicateur et méthode à interpréter selon la source."),
@@ -292,7 +309,8 @@ INDICATOR_ORDER_BY_AREA = {
         "first_residence_titles", "valid_residence_titles",
     ],
     "Aides sociales — RSA": [
-        "rsa_covered_population_count", "rsa_recipient_profile_share",
+        "rsa_covered_population_share", "rsa_covered_population_count",
+        "rsa_recipient_profile_share",
     ],
 }
 

@@ -157,7 +157,11 @@ def profile_workbook_bytes(inconsistent_percentage=False, scope="Champ : France.
 
 def rsa_manifest_record(source_id, path, content, root):
     """Build the complete provenance record produced by the Bronze fetcher."""
-    spec = DREES_RSA_DOWNLOADS[source_id]
+    spec = (
+        INSEE_RSA_POPULATION_DOWNLOADS[source_id]
+        if source_id == INSEE_POPULATION_SOURCE_ID
+        else DREES_RSA_DOWNLOADS[source_id]
+    )
     return {
         "path": str(path.relative_to(root)),
         "source_id": source_id,
@@ -165,7 +169,9 @@ def rsa_manifest_record(source_id, path, content, root):
         "source_url": spec["url"],
         "dataset_url": spec["dataset_url"],
         "license": spec["license"],
-        "source_release": spec["release"],
+        "source_release": (
+            "2026-01-15" if source_id == INSEE_POPULATION_SOURCE_ID else spec["release"]
+        ),
         "retrieved_at": "2026-10-20T00:00:00+00:00",
         "sha256": hashlib.sha256(content).hexdigest(),
         "size_bytes": len(content),
@@ -175,12 +181,16 @@ def rsa_manifest_record(source_id, path, content, root):
 def archived_rsa_sources(root):
     national_path = root / DREES_RSA_NATIONAL_SOURCE_ID / "national.xlsx"
     profile_path = root / DREES_RSA_PROFILE_SOURCE_ID / "profiles.xlsx"
+    population_path = root / INSEE_POPULATION_SOURCE_ID / "population.xml"
     national_path.parent.mkdir(parents=True)
     profile_path.parent.mkdir(parents=True)
+    population_path.parent.mkdir(parents=True)
     national_content = national_workbook_bytes()
     profile_content = profile_workbook_bytes()
+    population_content = population_xml()
     national_path.write_bytes(national_content)
     profile_path.write_bytes(profile_content)
+    population_path.write_bytes(population_content)
     manifest = {
         "sources": {
             DREES_RSA_NATIONAL_SOURCE_ID: rsa_manifest_record(
@@ -188,6 +198,9 @@ def archived_rsa_sources(root):
             ),
             DREES_RSA_PROFILE_SOURCE_ID: rsa_manifest_record(
                 DREES_RSA_PROFILE_SOURCE_ID, profile_path, profile_content, root
+            ),
+            INSEE_POPULATION_SOURCE_ID: rsa_manifest_record(
+                INSEE_POPULATION_SOURCE_ID, population_path, population_content, root
             ),
         }
     }
@@ -290,10 +303,16 @@ class RsaPipelineTests(unittest.TestCase):
             root = Path(directory)
             archived_rsa_sources(root)
             rows = load_rsa_series(root)
-        self.assertEqual(len(rows), len(YEARS) * 7)
+        self.assertEqual(len(rows), len(YEARS) * 8)
         self.assertEqual({row["indicator_id"] for row in rows}, {
-            "rsa_covered_population_count", "rsa_recipient_profile_share"
+            "rsa_covered_population_count", "rsa_covered_population_share",
+            "rsa_recipient_profile_share",
         })
+        shares = [row for row in rows if row["indicator_id"] == "rsa_covered_population_share"]
+        self.assertEqual(len(shares), 8)
+        self.assertTrue(all(row["source_id"] == DREES_RSA_NATIONAL_SOURCE_ID for row in shares))
+        self.assertTrue(all(row["denominator_source_id"] == INSEE_POPULATION_SOURCE_ID for row in shares))
+        self.assertTrue(all(row["denominator_year"] == str(int(row["period"]) + 1) for row in shares))
         self.assertEqual({row["reference_date"][-5:] for row in rows}, {"12-31"})
         self.assertEqual({row["license"] for row in rows}, {"Licence Ouverte v2.0 (Etalab)"})
 
@@ -316,7 +335,10 @@ class RsaPipelineTests(unittest.TestCase):
             previous = gold_root / "indicators.csv"
             previous.write_text("previous gold snapshot\n", encoding="utf-8")
 
-            with self.assertRaisesRegex(FileNotFoundError, "drees_rsa_national.*drees_rsa_profiles"):
+            with self.assertRaisesRegex(
+                FileNotFoundError,
+                "drees_rsa_national.*drees_rsa_profiles.*insee_population_monthly_rsa",
+            ):
                 prepare_data(
                     raw_root=root / "bronze",
                     fallback_root=root / "fallback",
@@ -369,10 +391,16 @@ class RsaPipelineTests(unittest.TestCase):
             )
             metadata = json.loads((root / "gold" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(set(frame["indicator_id"]), {
-            "rsa_covered_population_count", "rsa_recipient_profile_share"
+            "rsa_covered_population_count", "rsa_covered_population_share",
+            "rsa_recipient_profile_share",
         })
-        self.assertTrue({"profile_dimension", "reference_date", "license"}.issubset(frame.columns))
-        self.assertEqual(metadata["schema"], "common-observation-v4")
+        lineage = {
+            "denominator_source_id", "denominator_source_release",
+            "denominator_retrieved_at", "denominator_reference_date", "denominator_status",
+        }
+        self.assertTrue(lineage.issubset(frame.columns))
+        self.assertEqual(metadata["schema"], "common-observation-v5")
+        self.assertIn("common-observation-v4", metadata["compatible_schemas"])
 
 
 if __name__ == "__main__":

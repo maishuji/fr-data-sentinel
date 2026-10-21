@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.express as px
 from dash import dcc, html
 
+RSA_SHARE_INDICATOR = "rsa_covered_population_share"
 RSA_COUNT_INDICATOR = "rsa_covered_population_count"
 RSA_PROFILE_INDICATOR = "rsa_recipient_profile_share"
 RSA_PROFILE_DIMENSIONS = {
@@ -133,24 +134,38 @@ def build_rsa_profile_figure(
 
 def rsa_covered_summary(data: pd.DataFrame, colors: dict):
     """Render the latest covered-person count and its exact stock semantics."""
-    rows = _indicator_rows(data, RSA_COUNT_INDICATOR)
-    if rows.empty:
+    counts = _indicator_rows(data, RSA_COUNT_INDICATOR)
+    shares = _indicator_rows(data, RSA_SHARE_INDICATOR)
+    if counts.empty:
         return html.P("Aucun dénombrement RSA préparé localement.", style={"color": colors["muted"]})
-    rows["_year"] = pd.to_numeric(rows["period"], errors="raise")
-    latest = rows.sort_values("_year").iloc[-1]
-    return html.Div(
-        [
+    counts["_year"] = pd.to_numeric(counts["period"], errors="raise")
+    latest = counts.sort_values("_year").iloc[-1]
+    children = []
+    if not shares.empty:
+        shares["_year"] = pd.to_numeric(shares["period"], errors="raise")
+        latest_share = shares.sort_values("_year").iloc[-1]
+        children.extend([
             html.Div(
-                _format_integer(latest["value"]),
+                f"{float(latest_share['value']):.2f} %".replace(".", ","),
                 style={"fontSize": "30px", "fontWeight": 700, "color": colors["blue"]},
             ),
-            html.Div("personnes couvertes", style={"fontWeight": 600}),
+            html.Div("de la population résidente couverte", style={"fontWeight": 600}),
             html.P(
-                f"Stock au 31 décembre {latest['period']} — allocataire, conjoint et personnes à charge.",
-                style={"margin": "6px 0 0", "fontSize": "13px", "color": colors["muted"]},
+                f"{_format_integer(latest_share['count'])} personnes au 31 décembre "
+                f"{latest_share['period']} / {_format_integer(latest_share['denominator_value'])} "
+                f"résidents au {latest_share['denominator_reference_date']}.",
+                style={"margin": "6px 0 10px", "fontSize": "13px", "color": colors["muted"]},
             ),
-        ]
-    )
+        ])
+    children.extend([
+        html.Div(_format_integer(latest["value"]), style={"fontSize": "22px", "fontWeight": 700}),
+        html.Div("personnes couvertes", style={"fontWeight": 600}),
+        html.P(
+            f"Stock au 31 décembre {latest['period']} — allocataire, conjoint et personnes à charge.",
+            style={"margin": "6px 0 0", "fontSize": "13px", "color": colors["muted"]},
+        ),
+    ])
+    return html.Div(children)
 
 
 def rsa_source_note(
@@ -168,8 +183,8 @@ def rsa_source_note(
         profiles = profiles[profiles["profile_dimension"].eq(profile_dimension)]
     if counts.empty or profiles.empty:
         details = (
-            "Aucune série RSA complète n’est préparée localement. Récupérez drees_rsa_national "
-            "et drees_rsa_profiles, puis exécutez make prepare-data."
+            "Aucune série RSA complète n’est préparée localement. Récupérez drees_rsa_national, "
+            "drees_rsa_profiles et insee_population_monthly_rsa, puis exécutez make prepare-data."
         )
     else:
         latest_count = counts.sort_values("period").iloc[-1]
@@ -188,8 +203,9 @@ def rsa_source_note(
             html.P(indicators[RSA_PROFILE_INDICATOR]["description"], style={"margin": "0 0 8px"}),
             html.P(details, style={"margin": "0 0 8px", "fontSize": "13px"}),
             html.P(
-                "La part de la population totale n’est pas calculée ici : aucun dénominateur Insee "
-                "de même champ et de même millésime n’est encore audité.",
+                "Le taux rapporte le stock DREES au 31 décembre N à la population résidente "
+                "Insee au 1er janvier N+1. Les dénominateurs 2023–2025 sont provisoires dans "
+                "le millésime Insee du 28 novembre 2025.",
                 style={"margin": "0 0 8px", "fontSize": "13px", "fontWeight": 600},
             ),
             html.P(
@@ -229,12 +245,13 @@ def social_assistance_rows(
     if profile_dimension not in RSA_PROFILE_DIMENSIONS:
         raise ValueError(f"Unknown RSA profile dimension: {profile_dimension}")
     counts = _indicator_rows(data, RSA_COUNT_INDICATOR)
+    shares = _indicator_rows(data, RSA_SHARE_INDICATOR)
     profiles = _indicator_rows(data, RSA_PROFILE_INDICATOR)
     if "profile_dimension" in profiles:
         profiles = profiles[profiles["profile_dimension"].eq(profile_dimension)]
     else:
         profiles = pd.DataFrame()
-    rows = pd.concat([counts, profiles], ignore_index=True, sort=False)
+    rows = pd.concat([shares, counts, profiles], ignore_index=True, sort=False)
     if rows.empty:
         return rows
     return rows.sort_values(["indicator_id", "period", "category"], na_position="first")

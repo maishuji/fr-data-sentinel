@@ -72,6 +72,11 @@ COMMON_COLUMNS = [
     "response_basis",
     "profile_dimension",
     "reference_date",
+    "window_start",
+    "window_end",
+    "age_group",
+    "source_series_id",
+    "source_maturity",
     "license",
 ]
 DEFAULT_BRONZE_ROOT = Path("data/bronze")
@@ -758,8 +763,9 @@ def prepare_data(
     rsa = load_rsa_series(raw_root)
     if require_rsa and not rsa:
         raise FileNotFoundError(
-            "RSA archives missing: fetch drees_rsa_national, drees_rsa_profiles, and "
-            "insee_population_monthly_rsa before preparing gold data."
+            "RSA archives missing: fetch drees_rsa_eniacrams_trajectories, "
+            "drees_rsa_national, drees_rsa_profiles, and insee_population_monthly_rsa "
+            "before preparing gold data."
         )
     if rsa:
         tables.append(pd.DataFrame(rsa))
@@ -783,14 +789,14 @@ def prepare_data(
         "built_at": now_utc_iso(),
         "rows": len(normalized),
         "indicators": int(normalized["indicator_id"].nunique()),
-        "schema": "common-observation-v5",
+        "schema": "common-observation-v6",
         "compatible_schemas": [
-            "common-observation-v4", "common-observation-v3", "common-observation-v2",
+            "common-observation-v5", "common-observation-v4", "common-observation-v3", "common-observation-v2",
             "common-observation-v1"
         ],
         "added_columns": [
-            "denominator_source_id", "denominator_source_release",
-            "denominator_retrieved_at", "denominator_reference_date", "denominator_status",
+            "window_start", "window_end", "age_group", "source_series_id",
+            "source_maturity",
         ],
     }
     csv_content = serialized.decode("utf-8")

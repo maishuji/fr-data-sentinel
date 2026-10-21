@@ -34,7 +34,7 @@ _ENIACRAMS_CONTRACTS = {
         "unit": "Moyenne",
         "years": tuple(str(year) for year in range(2016, 2025)),
         "indicator_id": "rsa_minima_presence_years_10y_mean",
-        "output_unit": "années moyennes de présence dans les minima sociaux sur n-10 à n-1",
+        "output_unit": "fins d'année moyennes avec un minimum social sur 10",
         "maximum": 10.0,
         "notes": (
             "Moyenne sur la fenêtre n-10 à n-1 pour les bénéficiaires du RSA âgés "
@@ -47,7 +47,7 @@ _ENIACRAMS_CONTRACTS = {
         "unit": "Moyenne",
         "years": tuple(str(year) for year in range(2016, 2025)),
         "indicator_id": "rsa_minima_continuous_seniority_10y_mean",
-        "output_unit": "années moyennes d'ancienneté continue dans les minima sociaux sur n-10 à n-1",
+        "output_unit": "fins d'année consécutives moyennes avec un minimum social, maximum 10",
         "maximum": 10.0,
         "notes": (
             "Ancienneté continue moyenne sur la fenêtre n-10 à n-1 pour les bénéficiaires "
@@ -60,7 +60,7 @@ _ENIACRAMS_CONTRACTS = {
         "unit": "Pourcentage",
         "years": tuple(str(year) for year in range(2018, 2025)),
         "indicator_id": "rsa_exit_share_1y",
-        "output_unit": "% des bénéficiaires du RSA",
+        "output_unit": "% des bénéficiaires du RSA à la fin de l'année précédente",
         "maximum": 100.0,
         "notes": (
             "Part des bénéficiaires du RSA sortant du dispositif au cours de l'année n; "
@@ -166,7 +166,9 @@ def parse_rsa_eniacrams_csv(content: bytes) -> list[dict]:
                 "value": value,
                 "unit": contract["output_unit"],
                 "age": contract["age"],
+                "age_group": contract["age"],
                 "source_series_id": series_id,
+                "source_maturity": row["maturite"],
                 "notes": contract["notes"],
             }
     except csv.Error as error:
@@ -684,14 +686,53 @@ def calculate_rsa_population_shares(
     return output
 
 
+def _with_trajectory_provenance(rows: list[dict], record: dict) -> list[dict]:
+    """Add explicit year-end windows and Bronze lineage to ENIACRAMS rows."""
+    for row in rows:
+        year = int(row["period"])
+        is_exit = row["indicator_id"] == "rsa_exit_share_1y"
+        row.update({
+            "geography_id": "FR",
+            "geography_name": "France",
+            "comparison_group": "france",
+            "source_entity": "France",
+            "comparability": "national",
+            "reference_type": "year_end_transition" if is_exit else "retrospective_year_end_window",
+            "reference_date": f"{year}-12-31",
+            "window_start": f"{year - (1 if is_exit else 10)}-12-31",
+            "window_end": f"{year if is_exit else year - 1}-12-31",
+            "denominator": (
+                "Bénéficiaires du RSA âgés de 17 ans et plus au 31 décembre de l'année n-1"
+                if is_exit else
+                "Bénéficiaires du RSA âgés de 35 à 64 ans au 31 décembre de l'année n"
+            ),
+            "denominator_year": str(year - 1) if is_exit else str(year),
+            "population_group": (
+                "Bénéficiaires du RSA âgés de 17 ans et plus au 31 décembre de l'année n-1"
+                if is_exit else
+                "Bénéficiaires du RSA âgés de 35 à 64 ans au 31 décembre de l'année n"
+            ),
+            "nationality": "all",
+            "source_id": DREES_RSA_ENIACRAMS_SOURCE_ID,
+            "source_release": record["source_release"],
+            "retrieved_at": record["retrieved_at"],
+            "status": "published",
+            "break_id": "",
+            "measure_type": "percentage" if is_exit else "mean_year_end_count",
+            "license": record["license"],
+        })
+    return rows
+
+
 def load_rsa_series(raw_root: Path = Path("data/bronze")) -> list[dict]:
-    """Load both archived RSA workbooks, or skip the wholly absent optional track."""
+    """Load all archived RSA sources, or skip the wholly absent optional track."""
     manifest_path = raw_root / "manifest.json"
     if not manifest_path.exists():
         return []
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     sources = manifest.get("sources", {})
     required = {
+        DREES_RSA_ENIACRAMS_SOURCE_ID,
         DREES_RSA_NATIONAL_SOURCE_ID,
         DREES_RSA_PROFILE_SOURCE_ID,
         INSEE_POPULATION_SOURCE_ID,
@@ -701,21 +742,30 @@ def load_rsa_series(raw_root: Path = Path("data/bronze")) -> list[dict]:
         return []
     if present != required:
         raise FileNotFoundError(
-            "Both DREES RSA workbooks and the Insee population series are required "
-            "when the RSA track is present."
+            "The DREES RSA workbooks, ENIACRAMS CSV, and Insee population series are "
+            "required when the RSA track is present."
         )
+    trajectories_path, trajectories_record = _manifest_record(
+        raw_root, manifest, DREES_RSA_ENIACRAMS_SOURCE_ID
+    )
     national_path, national_record = _manifest_record(
         raw_root, manifest, DREES_RSA_NATIONAL_SOURCE_ID
     )
     profile_path, profile_record = _manifest_record(
         raw_root, manifest, DREES_RSA_PROFILE_SOURCE_ID
     )
-    rows = _with_provenance(
+    rows = _with_trajectory_provenance(
+        parse_rsa_eniacrams_csv(trajectories_path.read_bytes()),
+        trajectories_record,
+    )
+    rows.extend(_with_provenance(
         extract_rsa_covered_counts(national_path.read_bytes()),
         national_record,
         DREES_RSA_NATIONAL_SOURCE_ID,
-    )
-    count_rows = rows.copy()
+    ))
+    count_rows = [
+        row for row in rows if row["indicator_id"] == "rsa_covered_population_count"
+    ]
     rows.extend(_with_provenance(
         extract_rsa_profiles(profile_path.read_bytes()),
         profile_record,

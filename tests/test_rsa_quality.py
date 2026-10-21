@@ -22,6 +22,34 @@ class RsaQualityTests(unittest.TestCase):
     def test_accepts_complete_post_break_count_and_profile_series(self):
         validate_observations(self._frame())
 
+    def test_accepts_complete_trajectory_series(self):
+        frame = self._frame()
+        trajectory_ids = {
+            "rsa_minima_presence_years_10y_mean",
+            "rsa_minima_continuous_seniority_10y_mean",
+            "rsa_exit_share_1y",
+        }
+        self.assertEqual(set(frame[frame["source_id"].eq("drees_rsa_eniacrams_trajectories")]["indicator_id"]), trajectory_ids)
+        validate_observations(frame)
+
+    def test_rejects_trajectory_semantic_substitution(self):
+        mutations = (
+            ("age_group", "all"),
+            ("source_series_id", "sor01"),
+            ("source_maturity", "fr2"),
+            ("window_start", "2015-12-31"),
+            ("reference_type", "stock_31_december"),
+            ("value", 11),
+        )
+        for column, value in mutations:
+            frame = self._frame()
+            row = frame.index[
+                frame["indicator_id"].eq("rsa_minima_presence_years_10y_mean")
+            ][0]
+            frame.loc[row, column] = value
+            with self.subTest(column=column), self.assertRaises(ValueError):
+                validate_observations(frame)
+
     def test_rejects_incompatible_scope_and_lineage(self):
         mutations = (
             ("geography_id", "DE"),
@@ -93,7 +121,10 @@ class RsaQualityTests(unittest.TestCase):
         )
         for column, value in mutations:
             frame = self._frame()
-            row = frame.index[frame["period"].eq("2017")][0]
+            row = frame.index[
+                frame["period"].eq("2017")
+                & frame["indicator_id"].eq("rsa_covered_population_count")
+            ][0]
             frame.loc[row, column] = value
             with self.subTest(column=column), self.assertRaises(ValueError):
                 validate_observations(frame)

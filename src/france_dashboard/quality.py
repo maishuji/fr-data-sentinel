@@ -66,12 +66,18 @@ def validate_observations(frame: pd.DataFrame) -> None:
 
 
 def validate_rsa_observations(frame: pd.DataFrame) -> None:
-    """Validate France-only RSA counts, profile dimensions, and provenance."""
-    indicator_ids = {
+    """Validate France-only RSA coverage, profiles, trajectories, and provenance."""
+    legacy_indicator_ids = {
         "rsa_covered_population_count",
         "rsa_covered_population_share",
         "rsa_recipient_profile_share",
     }
+    trajectory_indicator_ids = {
+        "rsa_minima_presence_years_10y_mean",
+        "rsa_minima_continuous_seniority_10y_mean",
+        "rsa_exit_share_1y",
+    }
+    indicator_ids = legacy_indicator_ids | trajectory_indicator_ids
     rows = frame[frame["indicator_id"].isin(indicator_ids)].copy()
     if rows.empty:
         return
@@ -79,7 +85,8 @@ def validate_rsa_observations(frame: pd.DataFrame) -> None:
         "comparison_group", "source_entity", "comparability", "reference_type",
         "reference_date", "license", "measure_type", "population_group",
         "denominator", "denominator_year", "nationality", "count", "count_unit",
-        "denominator_value", "profile_dimension", "category",
+        "denominator_value", "profile_dimension", "category", "window_start",
+        "window_end", "age_group", "source_series_id", "source_maturity",
     }
     missing = sorted(required.difference(rows.columns))
     if missing:
@@ -91,18 +98,20 @@ def validate_rsa_observations(frame: pd.DataFrame) -> None:
         rows["comparison_group"].eq("france").all(),
         rows["source_entity"].eq("France").all(),
         rows["comparability"].eq("national").all(),
-        rows["reference_type"].eq("stock_31_december").all(),
         rows["nationality"].eq("all").all(),
         rows["status"].eq("published").all(),
         rows["license"].eq("Licence Ouverte v2.0 (Etalab)").all(),
-        rows["period"].astype(str).isin(RSA_YEARS).all(),
         rows.apply(lambda row: row["reference_date"] == f"{row['period']}-12-31", axis=1).all(),
     )
     if not all(expected_common):
         raise ValueError("RSA observations have incompatible scope or provenance.")
-    first_year = rows["period"].astype(str).eq("2017")
-    if (rows.loc[first_year, "break_id"].ne("rsa_cnaf_2016_production_change").any()
-            or rows.loc[~first_year, "break_id"].fillna("").ne("").any()):
+    legacy = rows[rows["indicator_id"].isin(legacy_indicator_ids)]
+    if (not legacy["reference_type"].eq("stock_31_december").all()
+            or not legacy["period"].astype(str).isin(RSA_YEARS).all()):
+        raise ValueError("RSA legacy observations have incompatible reference periods.")
+    first_year = legacy["period"].astype(str).eq("2017")
+    if (legacy.loc[first_year, "break_id"].ne("rsa_cnaf_2016_production_change").any()
+            or legacy.loc[~first_year, "break_id"].fillna("").ne("").any()):
         raise ValueError("RSA observations do not preserve the 2016 CNAF break.")
 
     counts = rows[rows["indicator_id"].eq("rsa_covered_population_count")]
@@ -212,6 +221,59 @@ def validate_rsa_observations(frame: pd.DataFrame) -> None:
             raise ValueError("RSA profile categories do not form a complete distribution.")
     if actual_groups != expected_groups:
         raise ValueError("RSA profile observations are missing a year or dimension.")
+
+    trajectories = rows[rows["indicator_id"].isin(trajectory_indicator_ids)]
+    expected_series = {
+        "rsa_minima_presence_years_10y_mean": (
+            "traj05", "35-64 ans", "fr2_fr6", "retrospective_year_end_window",
+            "fins d'année moyennes avec un minimum social sur 10",
+            "mean_year_end_count", tuple(str(year) for year in range(2016, 2025)), 10.0,
+        ),
+        "rsa_minima_continuous_seniority_10y_mean": (
+            "traj06", "35-64 ans", "fr2_fr6", "retrospective_year_end_window",
+            "fins d'année consécutives moyennes avec un minimum social, maximum 10",
+            "mean_year_end_count", tuple(str(year) for year in range(2016, 2025)), 10.0,
+        ),
+        "rsa_exit_share_1y": (
+            "sor02", "17 ans et plus", "fr6", "year_end_transition",
+            "% des bénéficiaires du RSA à la fin de l'année précédente", "percentage",
+            tuple(str(year) for year in range(2018, 2025)), 100.0,
+        ),
+    }
+    for indicator_id, contract in expected_series.items():
+        series_id, age_group, maturity, reference_type, unit, measure_type, years, maximum = contract
+        series = trajectories[trajectories["indicator_id"].eq(indicator_id)]
+        values = pd.to_numeric(series["value"], errors="coerce")
+        is_exit = indicator_id == "rsa_exit_share_1y"
+        starts = series["period"].astype(int).sub(1 if is_exit else 10).astype(str) + "-12-31"
+        ends = series["period"].astype(int).sub(0 if is_exit else 1).astype(str) + "-12-31"
+        population_group = (
+            "Bénéficiaires du RSA âgés de 17 ans et plus au 31 décembre de l'année n-1"
+            if is_exit else
+            "Bénéficiaires du RSA âgés de 35 à 64 ans au 31 décembre de l'année n"
+        )
+        denominator_years = series["period"].astype(int).sub(1 if is_exit else 0).astype(str)
+        expected = (
+            len(series) == len(years),
+            set(series["period"].astype(str)) == set(years),
+            series["source_id"].eq("drees_rsa_eniacrams_trajectories").all(),
+            series["source_series_id"].eq(series_id).all(),
+            series["age_group"].eq(age_group).all(),
+            series["source_maturity"].eq(maturity).all(),
+            series["reference_type"].eq(reference_type).all(),
+            series["unit"].eq(unit).all(),
+            series["measure_type"].eq(measure_type).all(),
+            series["window_start"].eq(starts).all(),
+            series["window_end"].eq(ends).all(),
+            series["population_group"].eq(population_group).all(),
+            series["denominator"].eq(population_group).all(),
+            series["denominator_year"].astype(str).eq(denominator_years).all(),
+            series["notes"].fillna("").astype(str).str.strip().ne("").all(),
+            series["break_id"].fillna("").eq("").all(),
+        )
+        if (not all(expected) or values.isna().any()
+                or not values.between(0, maximum).all()):
+            raise ValueError(f"RSA trajectory observations have incompatible semantics: {indicator_id}.")
 
 
 def validate_survey_observations(frame: pd.DataFrame) -> None:

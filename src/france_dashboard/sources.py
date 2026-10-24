@@ -280,6 +280,15 @@ SURVEY_DOWNLOADS = {
 
 
 RAW_DOWNLOADS = {
+    "insee_rp2021_individuals": {
+        "url": "https://static.data.gouv.fr/resources/recensement-de-la-population-fichiers-detail-individus-localises-au-canton-ou-ville-2020-1/20250211-164757/rp2021-indcvi.parquet",
+        "dataset_url": "https://www.data.gouv.fr/datasets/recensement-de-la-population-fichiers-detail-individus-localises-au-canton-ou-ville",
+        "publisher": "Insee — Recensement de la population",
+        "license": "Conditions de réutilisation Insee (voir la documentation de la source)",
+        "filename": "rp2021-indcvi.parquet",
+        "fallback": "insee_rp2021_individuals/rp2021-indcvi.parquet",
+        "release": "Recensement de la population 2021",
+    },
     "insee_immigrant_population_2026": {
         "url": "https://www.insee.fr/fr/statistiques/fichier/3633212/Essentiel_Immigres-Etrangers_donnees.xlsx",
         "dataset_url": "https://www.insee.fr/fr/statistiques/3633212",

@@ -190,11 +190,20 @@ populations are not interchangeable: covered people include recipients,
 partners and dependants, while profile denominators include recipients and
 partners only.
 
-The dashboard does not yet publish a share of the total population because a
-same-geography, same-vintage Insee denominator has not been audited. The checked
-aggregates also do not provide a national mean duration on RSA or a distribution
-by reason for entering RSA. See the [RSA source, feasibility and implementation
-notes](docs/social-assistance.md) for the exact limits.
+The France-only **Éducation** tab compares the weighted share of foreign
+nationals among enrolled children aged 6–10 and 11–14, nationally and by region
+of residence, from the Insee RP 2021 individual Parquet. Department-level results
+remain deferred pending precision and disclosure review. These age bands are
+proxies for primary and collège ages: the public source does not identify the
+actual level or school. The 2021 results are a snapshot, not an annual series;
+nationality is not family origin, and the source has no detailed nationality.
+The source file is large (about 488 MB) and is downloaded by `make data`; only
+aggregated observations are published. See the [education source and methods
+audit](docs/primary-pupil-nationality.md) for definitions and limits.
+
+The checked RSA aggregates also do not provide a national mean duration on RSA
+or a distribution by reason for entering RSA. See the [RSA source, feasibility
+and implementation notes](docs/social-assistance.md) for the exact limits.
 
 Refresh only the implemented RSA sources when Camme and the DREES opinion
 archive are already present:

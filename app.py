@@ -25,6 +25,7 @@ from france_dashboard.availability import availability_country_options, availabi
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
 from france_dashboard.social_assistance_page import build_rsa_covered_figure, build_rsa_profile_figure, rsa_covered_summary, rsa_source_note, social_assistance_layout, social_assistance_rows  # noqa: E402
+from france_dashboard.education_page import build_education_figure, education_layout, education_national_summary, education_source_note  # noqa: E402
 
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
@@ -645,6 +646,7 @@ app.layout = html.Div(
                 children=[
                     dcc.Tab(label="Vue d’ensemble", value="overview", children=[_overview_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Économie", value="economy", children=[_economy_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Éducation", value="education", children=[education_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Opinions et confiance", value="surveys", children=[survey_layout(INDICATORS, COLORS, BUTTON_STYLE)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Aides sociales", value="social-assistance", children=[_social_assistance_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Population et immigration", value="migration", children=[_migration_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
@@ -667,6 +669,32 @@ app.layout = html.Div(
 @app.callback(Output("economy-chart", "figure"), Output("economy-source-note", "children"), Input("economy-indicator", "value"))
 def update_economy_chart(indicator_id):
     return _series_figure(indicator_id), _panel(_source_note(indicator_id))
+
+
+@app.callback(
+    Output("education-nationality-chart", "figure"),
+    Output("education-national-summary", "children"),
+    Output("education-source-note", "children"),
+    Input("education-age-group", "value"),
+)
+def update_education_nationality(indicator_id):
+    selected_id = indicator_id or "education_primary_age_foreign_share"
+    figure = build_education_figure(DATA, selected_id, COLORS)
+    summary = education_national_summary(DATA, selected_id, COLORS)
+    note = education_source_note(selected_id, DATA, COLORS)
+    return figure, summary, note
+
+
+@app.callback(
+    Output("education-download", "data"),
+    Input("education-download-button", "n_clicks"),
+    State("education-age-group", "value"),
+    prevent_initial_call=True,
+)
+def download_education_nationality(_clicks, indicator_id):
+    selected_id = indicator_id or "education_primary_age_foreign_share"
+    rows = _download_indicator(selected_id)
+    return dcc.send_data_frame(rows.to_csv, f"{selected_id}.csv", index=False)
 
 
 @app.callback(

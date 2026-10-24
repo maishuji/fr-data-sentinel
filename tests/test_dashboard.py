@@ -4,6 +4,7 @@ import pandas as pd
 
 from app import COLORS, DATASET_METADATA, _series_figure, app
 from france_dashboard.availability_page import build_availability_figure, render_availability_details, render_availability_matrix
+from france_dashboard.education_page import build_education_figure, education_national_summary
 from france_dashboard.international_view import build_international_figure
 
 
@@ -52,6 +53,24 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(len(figure.layout.shapes), 1)
         self.assertIn("année manquante", figure.layout.annotations[0].text)
         self.assertIn("rupture de série", figure.layout.annotations[0].text)
+
+    def test_education_tab_discloses_age_proxy_and_shows_regional_shares(self):
+        layout = app.server.test_client().get("/_dash-layout").get_json()
+        layout_text = str(layout)
+        self.assertIn("education", layout_text)
+        self.assertIn("11–14 ans", layout_text)
+        self.assertIn("part exacte d'élèves étrangers", layout_text)
+
+        frame = pd.DataFrame([
+            {"indicator_id": "education_primary_age_foreign_share", "geography_id": "FR", "geography_name": "France", "value": 4.0, "period": "2021", "count": 400, "denominator_value": 10000, "population_group": "Âge du primaire"},
+            {"indicator_id": "education_primary_age_foreign_share", "geography_id": "REG-11", "geography_name": "Île-de-France", "value": 6.0, "period": "2021", "count": 60, "denominator_value": 1000, "population_group": "Âge du primaire"},
+        ])
+        figure = build_education_figure(frame, "education_primary_age_foreign_share", COLORS)
+        self.assertEqual(list(figure.data[0].y), ["Île-de-France"])
+        self.assertEqual(list(figure.data[0].x), [6.0])
+        summary = str(education_national_summary(frame, "education_primary_age_foreign_share", COLORS))
+        self.assertIn("4.00 %", summary)
+        self.assertIn("Numérateur pondéré", summary)
 
     def test_dash_layout_and_dependencies_are_served(self):
         client = app.server.test_client()

@@ -32,6 +32,27 @@ time series, and presentation are selected. The audited Insee population series
 used for the RSA coverage rate is deliberately bounded to that calculation; it
 does not make a general-purpose population product available.
 
+## Proposed education and nationality indicator
+
+The following extension is **planned, not implemented**:
+
+| Proposed indicator | Definition | Feasible geography | Source and vintage |
+| --- | --- | --- | --- |
+| Share of enrolled children aged 6–10 who are foreign nationals | Weighted foreign-national count divided by all enrolled children aged 6–10, using `IPONDI`, `ETUD`, `AGEREV`, and `INATC` | France and region of residence; department of residence only after precision and disclosure review | Insee RP 2021 individual census file |
+
+This is an age-based census proxy for primary-school-age children, not a direct
+measure of pupils enrolled in primary schools: the public file identifies school
+enrolment and age but not educational level. Its geography is the child's
+**residence**, not the school's location. The proposed publication must retain
+its weighted numerator, denominator, census vintage, and this limitation.
+
+`INATC` distinguishes only French and foreign current nationality. It cannot
+support breakdowns by country or world region, and it must not be interpreted as
+ethnicity, family origin, birthplace, immigrant or descendant status, home
+language, or allophone/UPE2A status. No school-level result is available or
+planned. See the [source feasibility and technical plan](primary-pupil-nationality.md)
+for the RERS/DEPP checks, formula, territorial safeguards, and remaining work.
+
 ## Social assistance indicators
 
 The France-only **Social assistance — RSA** section is implemented from two

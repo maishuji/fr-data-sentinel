@@ -32,26 +32,27 @@ time series, and presentation are selected. The audited Insee population series
 used for the RSA coverage rate is deliberately bounded to that calculation; it
 does not make a general-purpose population product available.
 
-## Proposed education and nationality indicator
+## Education and nationality indicators
 
-The following extension is **planned, not implemented**:
+The **Éducation** tab implements two weighted Insee census proxies:
 
-| Proposed indicator | Definition | Feasible geography | Source and vintage |
-| --- | --- | --- | --- |
-| Share of enrolled children aged 6–10 who are foreign nationals | Weighted foreign-national count divided by all enrolled children aged 6–10, using `IPONDI`, `ETUD`, `AGEREV`, and `INATC` | France and region of residence; department of residence only after precision and disclosure review | Insee RP 2021 individual census file |
+| Indicator | Definition | Geography and vintage |
+| --- | --- | --- |
+| `education_primary_age_foreign_share` | Foreign-national share among enrolled children aged 6–10 | France and region of residence; RP 2021 |
+| `education_lower_secondary_age_foreign_share` | Foreign-national share among enrolled children aged 11–14 | France and region of residence; RP 2021 |
 
-This is an age-based census proxy for primary-school-age children, not a direct
-measure of pupils enrolled in primary schools: the public file identifies school
-enrolment and age but not educational level. Its geography is the child's
-**residence**, not the school's location. The proposed publication must retain
-its weighted numerator, denominator, census vintage, and this limitation.
+These age groups approximate primary and lower-secondary ages but are **not**
+actual school levels: the public census file reports enrolment and age, not the
+level or establishment. Geography is the child's residence, not school location.
+The denominator and weighted numerator are retained in the data exports. The
+2021 census provides a snapshot, not an annual time series.
 
-`INATC` distinguishes only French and foreign current nationality. It cannot
-support breakdowns by country or world region, and it must not be interpreted as
+`INATC` distinguishes only current French and foreign nationality. It cannot
+support breakdowns by country or world region, and must not be interpreted as
 ethnicity, family origin, birthplace, immigrant or descendant status, home
-language, or allophone/UPE2A status. No school-level result is available or
-planned. See the [source feasibility and technical plan](primary-pupil-nationality.md)
-for the RERS/DEPP checks, formula, territorial safeguards, and remaining work.
+language, or allophone/UPE2A status. No school-level result is available. See
+[the source audit and technical notes](primary-pupil-nationality.md) for the
+RERS/DEPP findings, formulas, scope and limitations.
 
 ## Social assistance indicators
 

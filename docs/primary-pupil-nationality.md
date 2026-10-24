@@ -1,18 +1,20 @@
-# Nationalité des enfants scolarisés en âge de primaire
+# Nationalité des enfants scolarisés aux âges du primaire et du collège
 
 ## Objectif et statut
 
-Ce document évalue la faisabilité d'indicateurs sur les enfants de nationalité
-étrangère scolarisés en France. Il décrit une extension **planifiée**, qui n'est
-pas encore intégrée au pipeline ni publiée dans le tableau de bord.
+Ce document évalue et décrit l'intégration des indicateurs sur les enfants de
+nationalité étrangère scolarisés en France. Le recensement ne renseigne pas le
+niveau scolaire fréquenté : les mesures publiées sont donc des proxies d'âge et
+non des décomptes directs d'élèves inscrits dans un niveau.
 
-L'indicateur retenu est :
+Les groupes proposés sont :
 
-> **Part des enfants scolarisés de 6 à 10 ans de nationalité étrangère**
+- **Âge du primaire (6–10 ans)** ;
+- **Âge du collège (11–14 ans)**.
 
-Il s'agit d'un proxy fondé sur l'âge et le recensement, et non d'un décompte
-direct des élèves inscrits dans une école primaire. Il ne doit donc pas être
-renommé « part des élèves étrangers du primaire ».
+Ils ne doivent pas être renommés « part des élèves étrangers du primaire » ou
+« part des élèves étrangers du collège ». Les données DEPP/RERS ne fournissent
+pas le croisement public de nationalité et de niveau requis pour ces intitulés.
 
 ## Distinction statistique indispensable
 
@@ -67,20 +69,20 @@ Les variables nécessaires sont disponibles :
 | `AGEREV` | Âge détaillé en années révolues |
 | `IPONDI` | Poids statistique individuel |
 | `REGION` | Région de résidence |
-| `DEPT` | Département de résidence |
 
-Le fichier ne fournit ni niveau d'enseignement ni nationalité détaillée. L'âge
-6–10 ans approche la population d'âge primaire, mais inclut potentiellement des
-enfants scolarisés à un autre niveau et ne couvre pas tous les élèves du primaire
-ayant avancé ou redoublé.
+Le fichier ne fournit ni niveau d'enseignement ni nationalité détaillée. Les tranches 6–10 et 11–14 ans sont des groupes d'âge approchant respectivement
+le primaire et le collège. Elles incluent potentiellement des enfants scolarisés
+à un autre niveau et omettent les élèves du niveau correspondant qui ont avancé
+ou redoublé.
 
 ## Décision de faisabilité
 
 | Besoin | Décision | Limite principale |
 | --- | --- | --- |
-| Part nationale d'enfants scolarisés de nationalité étrangère | Faisable comme proxy | Population scolarisée âgée de 6 à 10 ans, pas niveau primaire observé |
+| Part nationale d'enfants scolarisés de nationalité étrangère âgés de 6–10 ans | Faisable comme proxy | Pas le niveau primaire effectivement observé |
+| Part nationale d'enfants scolarisés de nationalité étrangère âgés de 11–14 ans | Faisable comme proxy | Pas le niveau collège effectivement observé |
 | Ventilation régionale | Faisable | Région de résidence, pas région de l'établissement |
-| Ventilation départementale | Faisable sous réserve des contrôles de précision | Département de résidence, pas département de l'établissement |
+| Ventilation départementale | Différée | Contrôles de précision et de confidentialité à mener avant publication |
 | Ventilation par grande région du monde | Non faisable avec cette source | `INATC` distingue seulement Français et étranger |
 | Ventilation par pays de nationalité | Non faisable avec cette source | Aucun pays de nationalité dans le fichier public contrôlé |
 | Résultat par école | Non faisable et non prévu | Aucun identifiant d'école ; granularité inadaptée |
@@ -92,14 +94,17 @@ indisponible ne sera pas estimée à partir d'une autre variable.
 
 ## Définition et calcul proposés
 
-Population de référence : personnes âgées de 6 à 10 ans révolus, déclarées
-inscrites dans un établissement d'enseignement au recensement 2021.
+Populations de référence : personnes âgées de 6 à 10 ans ou de 11 à 14 ans
+révolus, déclarées inscrites dans un établissement d'enseignement au recensement
+2021. Le premier groupe est un proxy de l'âge du primaire, le second de l'âge du
+collège.
 
-Pour la France entière ou chaque territoire de résidence :
+Pour la France entière ou chaque territoire de résidence, appliquer séparément
+aux tranches 6–10 ans (proxy primaire) et 11–14 ans (proxy collège) :
 
 ```text
-100 × somme(IPONDI pour ETUD = Oui, AGEREV entre 6 et 10 et INATC = Étranger)
-    / somme(IPONDI pour ETUD = Oui et AGEREV entre 6 et 10)
+100 × somme(IPONDI pour ETUD = Oui, âge dans la tranche et INATC = Étranger)
+    / somme(IPONDI pour ETUD = Oui et âge dans la tranche)
 ```
 
 Le numérateur pondéré, le dénominateur pondéré, le millésime, la géographie et la
@@ -107,22 +112,45 @@ méthode doivent être conservés avec le pourcentage. Les codes exacts des moda
 doivent être lus depuis le dictionnaire archivé et testés ; ils ne doivent pas
 être déduits de leur libellé lors de chaque exécution.
 
-## Plan technique
+## Implémentation et prochaine étape
 
-1. Enregistrer le fichier Parquet, le dictionnaire et leurs métadonnées comme une
-   source Insee versionnée, avec URL, date de récupération et empreinte SHA-256.
-2. Lire uniquement `INATC`, `ETUD`, `AGEREV`, `IPONDI`, `REGION` et `DEPT` par
-   projection de colonnes ; ne pas copier le fichier individuel dans Git.
-3. Valider les types, modalités, poids non négatifs, âges et codes géographiques
-   avant tout remplacement Bronze.
-4. Produire en Silver uniquement les agrégats pondérés national, régionaux et,
-   après contrôle, départementaux.
-5. Tester le calcul sur un échantillon synthétique, puis vérifier que les
-   agrégats territoriaux se réconcilient avec le total du périmètre publié.
-6. Ajouter au catalogue machine-readable un contrat distinct, marqué comme
-   proxy d'âge, avec `residence` comme sens de la géographie.
-7. Publier le KPI et ses effectifs pondérés d'appui avec la limite méthodologique
-   visible à proximité du graphique et dans l'export CSV.
+Les étapes suivantes sont réalisées :
+
+1. Le fichier Parquet est enregistré dans le registre des sources avec l'URL,
+   l'éditeur, le millésime et la provenance de récupération/empreinte dans le
+   manifeste Bronze local.
+2. Le lecteur Parquet ne projette que `INATC`, `ETUD`, `AGEREV`, `IPONDI` et
+   `REGION`. Les lignes individuelles ne sont pas écrites dans Silver/Gold ni
+   ajoutées au dépôt.
+3. Les types, modalités `INATC`/`ETUD` et poids non négatifs sont vérifiés.
+4. Silver/Gold contiennent les seuls agrégats pondérés France et régionaux pour
+   les deux tranches d'âge.
+5. Des tests synthétiques vérifient les poids, filtres, modalités et colonnes
+   projetées. Sur le fichier RP 2021 contrôlé, les 17 totaux régionaux se
+   réconcilient avec les totaux France pour les numérateurs et dénominateurs.
+6. Deux contrats machine-readable distincts documentent la formule, le champ et
+   la limite de proxy d'âge.
+7. L'onglet **Éducation** présente les comparaisons régionales et l'export CSV
+   contient les agrégats pondérés, la source et les notes de définition.
+
+La ventilation par département reste différée jusqu'à validation de sa précision
+et de règles de confidentialité. Les taux du RP 2021 forment un instantané, pas
+une série temporelle annuelle.
+
+## Résultats calculés sur le fichier RP 2021
+
+Le fichier officiel a été téléchargé dans Bronze local puis traité en projetant
+les seules colonnes nécessaires. Résultats France obtenus :
+
+| Groupe d'âge (proxy) | Part pondérée de nationalité étrangère | Numérateur pondéré | Dénominateur pondéré |
+| --- | ---: | ---: | ---: |
+| Primaire, 6–10 ans | 7,93 % | 317 026 | 3 995 975 |
+| Collège, 11–14 ans | 5,90 % | 195 458 | 3 310 255 |
+
+Les 17 agrégats régionaux de chaque tranche se réconcilient avec le total France
+pour les numérateurs et dénominateurs. Ces valeurs sont des calculs produits par
+le pipeline de ce dépôt, pas des taux d'élèves par niveau publiés par la DEPP.
+Une confrontation indépendante à un tableau Insee compatible reste à faire.
 
 ## Protection et présentation
 
@@ -138,15 +166,16 @@ performances scolaires.
 
 ## Travail restant avant publication
 
-- confirmer la géographie exacte couverte par le millésime et le traitement des
-  collectivités ultramarines ;
-- archiver et contrôler le dictionnaire de modalités en UTF-8 ;
-- calculer les agrégats pondérés et les confronter aux publications Insee
-  disponibles pour détecter une erreur de filtre ou de pondération ;
-- définir les règles de masquage ou de non-publication territoriale ;
+- archiver le dictionnaire de modalités et compléter la vérification des
+  modalités et du champ territorial, notamment outre-mer ;
+- confronter le calcul aux tableaux Insee publiés sur des populations compatibles
+  pour apporter un contrôle externe du filtre et de la pondération ;
+- définir les règles de masquage ou de non-publication avant toute ventilation
+  départementale ;
 - évaluer les millésimes suivants sans mélanger des géographies ou méthodes
   incompatibles.
 
 Aucune ventilation par pays ou région du monde ne sera ajoutée tant qu'une source
 officielle fournissant directement cette information pour le même périmètre
-scolaire n'aura pas été identifiée et auditée.
+scolaire n'aura pas été identifiée et auditée. Les taux produits à partir du RP
+2021 forment un instantané, pas une série temporelle annuelle.

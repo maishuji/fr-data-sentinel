@@ -26,6 +26,7 @@ from france_dashboard.availability_page import availability_layout, build_availa
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
 from france_dashboard.social_assistance_page import build_rsa_covered_figure, build_rsa_profile_figure, rsa_covered_summary, rsa_source_note, social_assistance_layout, social_assistance_rows  # noqa: E402
 from france_dashboard.education_page import build_education_figure, education_layout, education_national_summary, education_source_note  # noqa: E402
+from france_dashboard.filosofi_page import INDICATORS as FILOSOFI_INDICATORS, build_filosofi_figure, filosofi_layout, filosofi_national_summary, filosofi_rows, filosofi_source_note  # noqa: E402
 
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
@@ -647,6 +648,7 @@ app.layout = html.Div(
                     dcc.Tab(label="Vue d’ensemble", value="overview", children=[_overview_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Économie", value="economy", children=[_economy_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Éducation", value="education", children=[education_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Niveau de vie", value="filosofi", children=[filosofi_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Opinions et confiance", value="surveys", children=[survey_layout(INDICATORS, COLORS, BUTTON_STYLE)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Aides sociales", value="social-assistance", children=[_social_assistance_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Population et immigration", value="migration", children=[_migration_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
@@ -695,6 +697,35 @@ def download_education_nationality(_clicks, indicator_id):
     selected_id = indicator_id or "education_primary_age_foreign_share"
     rows = _download_indicator(selected_id)
     return dcc.send_data_frame(rows.to_csv, f"{selected_id}.csv", index=False)
+
+
+@app.callback(
+    Output("filosofi-chart", "figure"),
+    Output("filosofi-national-summary", "children"),
+    Output("filosofi-source-note", "children"),
+    Input("filosofi-indicator", "value"),
+    Input("filosofi-level", "value"),
+)
+def update_filosofi_view(indicator_id, level):
+    selected = indicator_id if indicator_id in FILOSOFI_INDICATORS else FILOSOFI_INDICATORS[1]
+    return (
+        build_filosofi_figure(DATA, selected, level or "REG", COLORS),
+        filosofi_national_summary(DATA, selected, COLORS),
+        filosofi_source_note(),
+    )
+
+
+@app.callback(
+    Output("filosofi-download", "data"),
+    Input("filosofi-download-button", "n_clicks"),
+    State("filosofi-indicator", "value"),
+    State("filosofi-level", "value"),
+    prevent_initial_call=True,
+)
+def download_filosofi(_clicks, indicator_id, level):
+    selected = indicator_id if indicator_id in FILOSOFI_INDICATORS else FILOSOFI_INDICATORS[1]
+    rows = filosofi_rows(DATA, selected, level or "REG")
+    return dcc.send_data_frame(rows.to_csv, f"{selected}_{level or 'REG'}.csv", index=False)
 
 
 @app.callback(

@@ -226,3 +226,24 @@ most poverty observations are confidential. Data are collected from the Insee
 Melodi API, archived with retrieval metadata and a SHA-256 checksum, and
 attributed under Licence Ouverte 2.0. See the [Filosofi source
 audit](docs/filosofi-source-audit.md).
+
+## Religion data
+
+The **Religion** tab separates self-declared affiliation, religiosity/practice,
+administrative membership, and religious infrastructure. A source-availability
+matrix shows, for each selected country, whether a published measure exists or
+the measure is explicitly unavailable. Three curated, source-labelled panels
+display published figures, each with its own CSV export:
+
+- Ined–Insee TeO2 (France, 2019–2020) self-declared affiliation;
+- ONS Census 2021 for England and Wales (not the whole UK): four published
+  national categories, on the all-usual-resident denominator;
+- Pew Research Center 2023 "no religion" shares for Taiwan, Japan, and South
+  Korea; per-country sample sizes and margins are not published in the cited
+  summaries and are shown as unavailable.
+
+These are static published excerpts, not automated collectors, and they are not
+combined into a single cross-country series. Temples, organizations, and
+reported adherents are never treated as the number of believers. See the
+[religion source audit](docs/religion-source-audit.md) and
+[source/construct matrix](docs/religion-source-matrix.md).

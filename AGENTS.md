@@ -1,5 +1,24 @@
 # Contribution guidelines
 
+## Vocabulary and meaning
+
+- Use ordinary vocabulary consistently. Do not alter, narrow, broaden, or obscure a word's meaning to advance a political framing; explain specialized definitions where needed.
+- A country is a territory inhabited by a population and organized under its own political institutions. This is a general definition, not a project-specific redefinition.
+- If a source uses a different technical or political classification, attribute that wording to the source and keep it distinct from the ordinary meaning and the project's geographic labels.
+
+## Taiwan terminology
+
+- Apply the country definition consistently and refer to Taiwan as a country, using `Pays étudié` for its chart geography label.
+- Do not state or imply that Taiwan is part of China, or that China has sovereignty or legitimacy over Taiwan. Do not debate or add political caveats to this terminology.
+
+## Evidence, bias, and political framing
+
+- Apply the same evidentiary standard to claims from every political movement, government, and institution, regardless of ideology or alignment.
+- Distinguish independently verifiable facts, claims made by a source, project terminology, inference, and uncertainty. Attribute source-specific framing rather than adopting it as fact.
+- Prefer primary evidence and seek independent corroboration for consequential or contested claims where feasible. Check dates, context, omissions, loaded wording, unsupported causal claims, and false equivalence; do not create false balance between claims with materially different evidence.
+- If a claim cannot be verified from available evidence, say so and identify the limitation instead of repeating it as established fact.
+- Do not claim perfect neutrality or immunity to propaganda. Reassess reasoning against evidence and disclose uncertainty. These standards supplement, and do not override, the project’s explicit Taiwan terminology above.
+
 ## Branch names
 
 - Use the format `<type>/<short-kebab-case-description>`.

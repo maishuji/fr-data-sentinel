@@ -19,6 +19,7 @@ from .addiction_pipeline import load_addiction_series
 from .catalog import INDICATORS, REGIONS
 from .education_pipeline import load_pisa_series, load_taiwan_moe_completion, load_uis_series
 from .education_nationality_pipeline import load_education_nationality_series
+from .filosofi_pipeline import load_filosofi_series
 from .demography_pipeline import load_demography_series, parse_jsonstat_series
 from .drees_pipeline import load_drees_series
 from .international_pipeline import load_international_series
@@ -749,6 +750,9 @@ def prepare_data(
     tables.extend(load_ilostat_series(raw_root))
     tables.extend(load_uis_series(raw_root))
     tables.extend(load_education_nationality_series(raw_root))
+    filosofi = load_filosofi_series(raw_root)
+    if filosofi:
+        tables.append(pd.DataFrame(filosofi))
     tables.extend(load_taiwan_moe_completion(raw_root))
     tables.extend(load_pisa_series(raw_root))
     surveys = load_survey_series(raw_root)

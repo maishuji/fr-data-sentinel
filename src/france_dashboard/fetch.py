@@ -8,17 +8,19 @@ import xml.etree.ElementTree as element_tree
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 
 from .sources import (
     DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_SERIES,
-    DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, INSEE_RSA_POPULATION_DOWNLOADS,
+    DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, FILOSOFI_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS,
     INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS, SURVEY_DOWNLOADS,
 )
 from .demography_pipeline import parse_wdi
 from .drees_pipeline import extract_drees_percentages
 from .rsa_pipeline import parse_insee_population, validate_rsa_content
+from .filosofi_pipeline import parse_filosofi_documents
 from .addiction_pipeline import addiction_release_description, validate_addiction_content
 
 USER_AGENT = "fr-data-vigilante/0.1 (open-data research dashboard)"
@@ -89,6 +91,31 @@ def _get_with_retries(session, url, **kwargs):
     raise RuntimeError("Unreachable retry state")
 
 
+def _filosofi_documents(session, spec):
+    """Fetch every configured Melodi query and its trusted pagination pages."""
+    documents = []
+    for geography in spec["levels"]:
+        for measure in spec["measures"]:
+            endpoint = spec["url"].split("?", 1)[0]
+            params = {"TIME_PERIOD": "2023", "GEO": geography, "FILOSOFI_MEASURE": measure}
+            response = _get_with_retries(session, endpoint, params=params, timeout=120)
+            document = response.json()
+            documents.append(document)
+            next_url = document.get("paging", {}).get("next")
+            pages = 1
+            while next_url:
+                if urlparse(next_url).hostname != "api.insee.fr" or not next_url.startswith("https://"):
+                    raise ValueError("Melodi pagination points outside the trusted Insee API")
+                pages += 1
+                if pages > 100:
+                    raise ValueError("Melodi pagination exceeded the safety limit")
+                page_response = _get_with_retries(session, next_url, timeout=120)
+                document = page_response.json()
+                documents.append(document)
+                next_url = document.get("paging", {}).get("next")
+    return documents
+
+
 def _wdi_content(session, content, spec):
     document = json.loads(content)
     if not isinstance(document, list) or len(document) != 2 or not isinstance(document[0], dict):
@@ -133,7 +160,7 @@ def fetch_all(
     selected = set(source_ids) if source_ids is not None else None
     registered = (set(RAW_DOWNLOADS) | set(INTERNATIONAL_DOWNLOADS) | set(SURVEY_DOWNLOADS)
                       | set(DREES_SURVEY_DOWNLOAD) | set(DREES_RSA_DOWNLOADS)
-                      | set(INSEE_RSA_POPULATION_DOWNLOADS)
+                      | set(INSEE_RSA_POPULATION_DOWNLOADS) | set(FILOSOFI_DOWNLOADS)
                       | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES))
     if selected is not None and selected - registered:
         raise ValueError("Unknown source IDs: " + ", ".join(sorted(selected - registered)))
@@ -444,6 +471,44 @@ def fetch_all(
             fetched += 1
             print(f"Fetched: {source_id} -> {record['path']}")
         except (requests.RequestException, ValueError, json.JSONDecodeError) as error:
+            failed += 1
+            print(f"Failed: {source_id}: {error}")
+
+    for source_id, spec in FILOSOFI_DOWNLOADS.items():
+        if selected is not None and source_id not in selected:
+            continue
+        existing = manifest["sources"].get(source_id, {})
+        old_path = raw_root / existing.get("path", "") if existing.get("path") else None
+        if old_path and old_path.is_file() and not refresh:
+            print(f"Already present: {source_id} ({old_path.name})")
+            continue
+        try:
+            documents = _filosofi_documents(session, spec)
+            frame = parse_filosofi_documents(documents)
+            content = json.dumps(documents, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+                print(f"Unchanged: {source_id} ({old_path.name})")
+                continue
+            metadata = {
+                "source_id": source_id, "publisher": spec["publisher"],
+                "source_url": spec["url"], "dataset_url": spec["dataset_url"],
+                "license": spec["license"], "license_url": spec["license_url"],
+                "attribution": spec["attribution"], "source_release": spec["release"],
+                "retrieved_at": _timestamp(), "observations": len(frame),
+                "queries": [
+                    {"TIME_PERIOD": "2023", "GEO": geography, "FILOSOFI_MEASURE": measure}
+                    for geography in spec["levels"] for measure in spec["measures"]
+                ],
+            }
+            filename = "filosofi_2023.json"
+            if refresh:
+                filename = f"filosofi_2023_{_version_stamp()}.json"
+            record = _write_release(raw_root, source_id, filename, content, metadata)
+            manifest["sources"][source_id] = record
+            _save_manifest(raw_root, manifest)
+            fetched += 1
+            print(f"Fetched: {source_id} -> {record['path']}")
+        except (requests.RequestException, ValueError, json.JSONDecodeError, OSError) as error:
             failed += 1
             print(f"Failed: {source_id}: {error}")
 

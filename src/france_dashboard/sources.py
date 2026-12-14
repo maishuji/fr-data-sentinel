@@ -184,6 +184,20 @@ INTERNATIONAL_DOWNLOADS["who_ghe_cause_mortality"] = {
 }
 
 
+FILOSOFI_DOWNLOADS = {
+    "insee_filosofi_2023": {
+        "url": "https://api.insee.fr/melodi/data/DS_FILOSOFI_CC?TIME_PERIOD=2023",
+        "dataset_url": "https://www.insee.fr/fr/metadonnees/source/operation/s2286/presentation",
+        "publisher": "Insee",
+        "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+        "license_url": "https://www.insee.fr/fr/information/2008466",
+        "attribution": "Source : Insee — Filosofi 2, revenus 2023",
+        "release": "Filosofi 2, revenus 2023 (géographie 2026)",
+        "measures": ("MED_SL", "PR_MD60"),
+        "levels": ("FRANCE-FM", "REG", "DEP"),
+    },
+}
+
 INSEE_RSA_POPULATION_DOWNLOADS = {
     "insee_population_monthly_rsa": {
         "url": "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001641607?startPeriod=2018",

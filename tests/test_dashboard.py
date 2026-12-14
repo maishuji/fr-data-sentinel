@@ -72,6 +72,14 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("4.00 %", summary)
         self.assertIn("Numérateur pondéré", summary)
 
+    def test_filosofi_tab_exposes_vintage_caveat_and_geography_controls(self):
+        layout = app.server.test_client().get("/_dash-layout").get_json()
+        layout_text = str(layout)
+        self.assertIn("filosofi", layout_text)
+        self.assertIn("2023", layout_text)
+        self.assertIn("rupture méthodologique", layout_text)
+        self.assertIn("Départements", layout_text)
+
     def test_dash_layout_and_dependencies_are_served(self):
         client = app.server.test_client()
 

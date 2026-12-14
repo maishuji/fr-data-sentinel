@@ -122,14 +122,14 @@ for _source, _indicator, _dimension, _dimension_type in (
     ("who_gho_smoking", "M_Est_smk_curr_std", "SEX_BTSX", "SEX"),
     ("who_gho_recorded_alcohol", "SA_0000001400", "ALCOHOLTYPE_SA_TOTAL", "ALCOHOLTYPE"),
 ):
-    _GHO_FILTER = (
+    _gho_filter = (
         f"TimeDim ge 2000 and Dim1 eq '{_dimension}' and Dim1Type eq '{_dimension_type}' and ("
         + " or ".join(f"SpatialDim eq '{iso}'" for iso in ADDICTION_ISO3_COUNTRIES)
         + ")"
     )
     INTERNATIONAL_DOWNLOADS[_source] = {
         "url": WHO_GHO_API + _indicator + "?" + urlencode({
-            "$filter": _GHO_FILTER, "$top": 1000, "$count": "true", "$format": "json",
+            "$filter": _gho_filter, "$top": 1000, "$count": "true", "$format": "json",
         }),
         "dataset_url": WHO_GHO_API + "Indicator('" + _indicator + "')",
         "publisher": "World Health Organization",
@@ -137,7 +137,7 @@ for _source, _indicator, _dimension, _dimension_type in (
         "license_url": WHO_GHO_TERMS,
         "filename": _indicator + ".json", "release": "live GHO snapshot; extraction and API update timestamps, not a publication date",
         "addiction_parser": "who_gho", "gho_indicator": _indicator,
-        "filters": _GHO_FILTER, "gho_dimension": _dimension, "gho_dimension_type": _dimension_type,
+        "filters": _gho_filter, "gho_dimension": _dimension, "gho_dimension_type": _dimension_type,
     }
 INTERNATIONAL_DOWNLOADS["taiwan_hpa_smoking"] = {
     "url": "https://data.gov.tw/qc_download/dq_download_csv.php?nid=14462&md5_url=df0c81128fe792a3aae39bad57e6a36e",

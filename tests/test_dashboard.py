@@ -1,8 +1,17 @@
 import unittest
+from io import StringIO
 
 import pandas as pd
 
-from app import COLORS, DATASET_METADATA, _series_figure, app
+from app import (
+    COLORS,
+    DATASET_METADATA,
+    _series_figure,
+    app,
+    download_religion_ons,
+    download_religion_pew,
+    download_religion_teo2,
+)
 from france_dashboard.availability_page import build_availability_figure, render_availability_details, render_availability_matrix
 from france_dashboard.education_page import build_education_figure, education_national_summary
 from france_dashboard.international_view import build_international_figure
@@ -71,6 +80,55 @@ class DashboardTests(unittest.TestCase):
         summary = str(education_national_summary(frame, "education_primary_age_foreign_share", COLORS))
         self.assertIn("4.00 %", summary)
         self.assertIn("Numérateur pondéré", summary)
+
+    def test_religion_snapshot_download_callbacks_export_expected_csvs(self):
+        client = app.server.test_client()
+        layout = client.get("/_dash-layout").get_json()
+        layout_text = str(layout)
+        exports = (
+            ("teo2", download_religion_teo2, "religion-teo2-france-2019-2020.csv", 4),
+            ("ons", download_religion_ons, "religion-ons-england-wales-2021.csv", 4),
+            ("pew", download_religion_pew, "religion-pew-east-asia-2023-no-religion.csv", 3),
+        )
+
+        for source, callback, filename, expected_rows in exports:
+            with self.subTest(source=source):
+                button_id = f"religion-{source}-download-button"
+                download_id = f"religion-{source}-download"
+                self.assertIn(button_id, layout_text)
+                self.assertIn(download_id, layout_text)
+                self.assertTrue(any(
+                    output.component_id == download_id and output.component_property == "data"
+                    for callback_entry in app.callback_map.values()
+                    for output in ([callback_entry["output"]]
+                                   if not isinstance(callback_entry["output"], list)
+                                   else callback_entry["output"])
+                ))
+
+                payload = callback(1)
+                self.assertEqual(payload["filename"], filename)
+
+                response = client.post("/_dash-update-component", json={
+                    "output": f"{download_id}.data",
+                    "outputs": {"id": download_id, "property": "data"},
+                    "inputs": [{"id": button_id, "property": "n_clicks", "value": 1}],
+                    "state": [],
+                    "changedPropIds": [f"{button_id}.n_clicks"],
+                })
+                self.assertEqual(response.status_code, 200)
+                download_data = response.get_json()["response"][download_id]["data"]
+                self.assertEqual(download_data["filename"], filename)
+                self.assertEqual(download_data["content"], payload["content"])
+                rows = pd.read_csv(StringIO(download_data["content"]))
+                self.assertEqual(len(rows), expected_rows)
+                self.assertIn("category", rows.columns)
+                self.assertIn("value", rows.columns)
+
+                if source == "ons":
+                    self.assertEqual(
+                        list(zip(rows["category"], rows["value"])),
+                        [("Christian", 46.2), ("Sans religion", 37.2), ("Muslim", 6.5), ("Hindu", 1.7)],
+                    )
 
     def test_filosofi_tab_exposes_vintage_caveat_and_geography_controls(self):
         layout = app.server.test_client().get("/_dash-layout").get_json()

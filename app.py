@@ -27,6 +27,8 @@ from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure,
 from france_dashboard.social_assistance_page import build_rsa_covered_figure, build_rsa_profile_figure, rsa_covered_summary, rsa_source_note, social_assistance_layout, social_assistance_rows  # noqa: E402
 from france_dashboard.education_page import build_education_figure, education_layout, education_national_summary, education_source_note  # noqa: E402
 from france_dashboard.filosofi_page import INDICATORS as FILOSOFI_INDICATORS, build_filosofi_figure, filosofi_layout, filosofi_national_summary, filosofi_rows, filosofi_source_note  # noqa: E402
+from france_dashboard.religion_page import build_religion_figure, religion_export_rows, religion_layout, religion_source_note, religion_summary, religion_table  # noqa: E402
+from france_dashboard.religion_snapshot import ons_religion_rows, pew_no_religion_rows, teo2_affiliation_rows  # noqa: E402
 
 GOLD_DATA_PATH = Path("data/gold/indicators.csv")
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
@@ -649,6 +651,7 @@ app.layout = html.Div(
                     dcc.Tab(label="Économie", value="economy", children=[_economy_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Éducation", value="education", children=[education_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Niveau de vie", value="filosofi", children=[filosofi_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Religion", value="religion", children=[religion_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Opinions et confiance", value="surveys", children=[survey_layout(INDICATORS, COLORS, BUTTON_STYLE)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Aides sociales", value="social-assistance", children=[_social_assistance_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Population et immigration", value="migration", children=[_migration_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
@@ -726,6 +729,62 @@ def download_filosofi(_clicks, indicator_id, level):
     selected = indicator_id if indicator_id in FILOSOFI_INDICATORS else FILOSOFI_INDICATORS[1]
     rows = filosofi_rows(DATA, selected, level or "REG")
     return dcc.send_data_frame(rows.to_csv, f"{selected}_{level or 'REG'}.csv", index=False)
+
+
+@app.callback(
+    Output("religion-chart", "figure"),
+    Output("religion-summary", "children"),
+    Output("religion-table", "children"),
+    Output("religion-source-note", "children"),
+    Input("religion-construct", "value"),
+    Input("religion-status", "value"),
+)
+def update_religion_view(construct, status):
+    return (
+        build_religion_figure(construct, status, COLORS),
+        religion_summary(construct, status, COLORS),
+        religion_table(construct, status),
+        religion_source_note(),
+    )
+
+
+@app.callback(
+    Output("religion-download", "data"),
+    Input("religion-download-button", "n_clicks"),
+    State("religion-construct", "value"),
+    State("religion-status", "value"),
+    prevent_initial_call=True,
+)
+def download_religion(_clicks, construct, status):
+    rows = religion_export_rows(construct, status)
+    return dcc.send_data_frame(rows.to_csv, "religion-source-matrix.csv", index=False)
+
+
+@app.callback(
+    Output("religion-teo2-download", "data"),
+    Input("religion-teo2-download-button", "n_clicks"),
+    prevent_initial_call=True,
+)
+def download_religion_teo2(_clicks):
+    return dcc.send_data_frame(teo2_affiliation_rows().to_csv, "religion-teo2-france-2019-2020.csv", index=False)
+
+
+@app.callback(
+    Output("religion-ons-download", "data"),
+    Input("religion-ons-download-button", "n_clicks"),
+    prevent_initial_call=True,
+)
+def download_religion_ons(_clicks):
+    return dcc.send_data_frame(ons_religion_rows().to_csv, "religion-ons-england-wales-2021.csv", index=False)
+
+
+@app.callback(
+    Output("religion-pew-download", "data"),
+    Input("religion-pew-download-button", "n_clicks"),
+    prevent_initial_call=True,
+)
+def download_religion_pew(_clicks):
+    return dcc.send_data_frame(pew_no_religion_rows().to_csv, "religion-pew-east-asia-2023-no-religion.csv", index=False)
 
 
 @app.callback(

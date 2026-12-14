@@ -15,13 +15,13 @@ and recorded offenses are not all crime.
 | Population and migration | Immigrant share; foreign-national share; first residence titles; valid-title stock | Immigrant and foreign-national counts |
 | Safety | SSMSI recorded-offense categories with counts and compatible rates | Victims and persons “mis en cause” by French/foreign nationality |
 | Social assistance — RSA | Share of the resident population covered by RSA | Covered-person count; adult-beneficiary profiles; ten-year year-end presence and seniority; annual RSA exit share |
+| Living standards and poverty | Filosofi 2 median living standard; poverty rate at 60% of metropolitan median | France métropolitaine, regions and departments; 2023 snapshot |
 
 The count series remain available because they answer a different question from
 shares. They are supporting views, not additional headline judgements.
 
 ## Explicitly deferred
 
-- Household median disposable income and poverty rate.
 - Victimization survey measures.
 - Age structure and a general-purpose total-population product.
 - Net migration and annual immigration entries; residence permits are not used
@@ -30,7 +30,21 @@ shares. They are supporting views, not additional headline judgements.
 These items remain deferred until an official source, calculation, comparable
 time series, and presentation are selected. The audited Insee population series
 used for the RSA coverage rate is deliberately bounded to that calculation; it
-does not make a general-purpose population product available.
+does not make a general-purpose population product available. See the
+[research roadmap](research-roadmap.md) for the proposed source-audit sequence
+and candidate extensions; roadmap inclusion does not approve an indicator for
+implementation.
+
+## Living standards and poverty
+
+The **Niveau de vie** tab displays an Insee Filosofi 2 snapshot for income year 2023:
+
+| Indicator | Definition | Geography and vintage |
+| --- | --- | --- |
+| `filosofi_median_living_standard` | Published median living standard in annual euros per consumption unit | France métropolitaine, regions and departments; 2023 |
+| `filosofi_poverty_rate` | Published poverty rate at 60% of the metropolitan median | France métropolitaine, regions and departments; 2023 |
+
+This is a single-vintage snapshot, not a trend. The 2021 Filosofi and 2023 Filosofi 2 methods are not comparable. Commune rates are not displayed because most are suppressed. Department labels use the 2026 department-code mapping from the official French geographic API (`geo.api.gouv.fr`); the Filosofi level and code remain preserved in the exported rows. The data are attributed to Insee under Licence Ouverte 2.0, with income year, source release and retrieval metadata retained; see the [source audit](filosofi-source-audit.md) and [research roadmap](research-roadmap.md).
 
 ## Education and nationality indicators
 

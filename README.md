@@ -213,3 +213,16 @@ uv run --locked python scripts/fetch_data.py \
   --source drees_rsa_national \
   --source drees_rsa_profiles
 ```
+
+## Living standards — Filosofi 2
+
+The **Niveau de vie** tab shows the Insee Filosofi 2 snapshot for income year
+2023: the median living standard and the poverty rate at 60% of the
+metropolitan median, for France métropolitaine, 14 regions (including La
+Réunion) and 97 departments.
+It is a single vintage, not a trend: Insee states that Filosofi (up to 2021) and
+Filosofi 2 (from 2023) must not be compared. Commune values are excluded because
+most poverty observations are confidential. Data are collected from the Insee
+Melodi API, archived with retrieval metadata and a SHA-256 checksum, and
+attributed under Licence Ouverte 2.0. See the [Filosofi source
+audit](docs/filosofi-source-audit.md).

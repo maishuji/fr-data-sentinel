@@ -9,14 +9,14 @@ dependencies = [
     "pandas==2.3.1",
     "plotly==6.2.0",
     "prometheus-client==0.26.0",
-    "pypdf==6.21.1",
+    "pypdf==6.21.4",
     "requests==2.33.0",
 ]
 
 [dependency-groups]
 dev = [
     "pip-audit==2.10.1",
-    "pylint==3.3.7",
+    "pylint==4.0.9",
 ]
 
 [tool.uv]

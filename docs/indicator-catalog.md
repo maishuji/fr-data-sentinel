@@ -203,7 +203,18 @@ Eurostat public-debt-to-GDP series.
 - The SSMSI nationality characteristics release is a national supporting view
   that distinguishes French and foreign nationality for victims and persons
   “mis en cause”; it does not provide detailed countries of origin or regional
-  cross-tabs, and suppressed small cells remain unavailable.
+  cross-tabs, and suppressed small cells remain unavailable. The dashboard's
+  foreign share is foreign / (French + foreign) for the same year, category and
+  population group, and is left missing unless both counts are published. The
+  2026-01-29 files and their metadata list only French and foreign values: there
+  is no unknown-nationality group, and the treatment of unknown cases is not
+  documented. In these files the two groups add up to the published total for
+  every year and category where both are released. SSMSI states that the sum of
+  homicides in the file does not match the published national total, which is
+  authoritative. The resident-population context line is
+  `foreign_population_share`, matched by exact year without extrapolation. The
+  share is neither a risk ratio nor an offending rate: recorded people may be
+  non-residents, who are outside the resident population.
 - The Insee population series has a flagged break around 2024 and the current
   2024 value is provisional. The dashboard does not connect incompatible
   segments across the break.

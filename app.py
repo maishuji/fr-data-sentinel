@@ -20,7 +20,7 @@ from france_dashboard.catalog import INDICATORS, REGIONS  # noqa: E402
 from france_dashboard.international import INTERNATIONAL_INDICATORS  # noqa: E402
 from france_dashboard.international_page import international_layout, international_source_note, international_table, section_indicator_options  # noqa: E402
 from france_dashboard.international_view import build_international_figure, default_country_codes, international_rows, latest_period, country_selection_for_section, country_selection_with_state, period_options  # noqa: E402
-from france_dashboard.analysis import SAFETY_INDICATOR, build_comparison_frame  # noqa: E402
+from france_dashboard.analysis import RESIDENT_POPULATION_LABEL, SAFETY_INDICATOR, build_comparison_frame, foreign_share_rows, safety_nationality_rows  # noqa: E402
 from france_dashboard.availability import availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
@@ -67,6 +67,7 @@ COMPARISON_INDICATORS = (
     "first_residence_titles", "valid_residence_titles",
     SAFETY_INDICATOR,
 )
+NATIONALITY_ALL_GROUPS = "all"
 REQUEST_COUNT = Counter(
     "france_dashboard_http_requests_total",
     "HTTP requests handled by the dashboard service.",
@@ -226,8 +227,9 @@ def _latest_card(indicator_id: str, frame: pd.DataFrame | None = None, category:
     return _panel(children, padding="18px", minWidth="190px", flex="1 1 190px")
 
 
-def _add_series_discontinuity_markers(figure, rows: pd.DataFrame, max_gap_years: int):
+def _add_series_discontinuity_markers(figure, rows: pd.DataFrame, max_gap_years: int, series_name: str = ""):
     """Make source breaks and missing-year gaps visible on time-series charts."""
+    suffix = f" ({series_name})" if series_name else ""
     gap = rows["_year"].diff().gt(max_gap_years) | rows["_year"].diff().lt(1)
     source_break = rows["break_id"].fillna("").astype(str).ne("")
     discontinuities = []
@@ -245,7 +247,7 @@ def _add_series_discontinuity_markers(figure, rows: pd.DataFrame, max_gap_years:
                 if "définition" in str(break_id).casefold()
                 else "rupture de série"
             )
-        discontinuities.append((float(year), " · ".join(labels)))
+        discontinuities.append((float(year), " · ".join(labels) + suffix))
 
     if not discontinuities:
         return figure
@@ -313,31 +315,68 @@ def _series_figure(indicator_id: str, frame: pd.DataFrame | None = None):
     return _add_series_discontinuity_markers(figure, rows, max_gap_years)
 
 
-def _safety_nationality_figure(population_group: str, category: str):
-    rows = DATA[
-        DATA["indicator_id"].eq("recorded_safety_nationality")
-        & DATA["population_group"].eq(population_group)
-        & DATA["category"].eq(category)
-        & DATA["geography_id"].eq("FR")
-    ].copy() if not DATA.empty else DATA
-    if rows.empty:
-        return _base_figure(px.line(title="Aucune donnée de nationalité disponible"))
-    rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
-    rows = rows.sort_values(["_year", "nationality"])
-    figure = px.line(
-        rows,
-        x="_year",
-        y="value",
-        color="nationality",
-        markers=True,
-        title=f"{category} — {population_group.lower()}",
-        hover_data=[column for column in ("status", "source_release") if column in rows],
-        color_discrete_sequence=[COLORS["blue"], COLORS["teal"]],
-    )
+def _nationality_group(population_group: str | None) -> str | None:
+    """Translate the "both populations" control value into no filter."""
+    return None if population_group in (None, NATIONALITY_ALL_GROUPS) else population_group
+
+
+def _safety_nationality_view(view: str, population_group: str | None, category: str) -> pd.DataFrame:
+    """Return the rows shared by the nationality chart and its CSV export."""
+    build_rows = safety_nationality_rows if view == "count" else foreign_share_rows
+    return build_rows(DATA, category, _nationality_group(population_group))
+
+
+def _safety_nationality_figure(view: str, population_group: str | None, category: str):
+    rows = _safety_nationality_view(view, population_group, category)
+    if rows.empty or rows["value"].isna().all():
+        return _base_figure(px.line(title="Aucune donnée de nationalité disponible pour cette sélection"))
+    if view == "count":
+        figure = px.line(
+            rows,
+            x="_year",
+            y="value",
+            color="nationality",
+            line_dash="population_group",
+            markers=True,
+            title=f"{category} — nombre de personnes enregistrées",
+            labels={"nationality": "Nationalité", "population_group": "Population", "_year": "Année", "value": "Nombre"},
+            hover_data=[column for column in ("status", "source_release") if column in rows],
+            color_discrete_map={"Française": COLORS["blue"], "Étrangère": COLORS["teal"]},
+            line_dash_map={"Mis en cause": "solid", "Victimes enregistrées": "dot"},
+        )
+        y_title = "Nombre de personnes"
+    else:
+        rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
+        # A flagged break in the Insee context series must not be bridged.
+        rows["_segment"] = rows["break_id"].ne("").groupby(rows["population_group"]).cumsum()
+        figure = px.line(
+            rows,
+            x="_year",
+            y="value",
+            color="population_group",
+            line_group="_segment",
+            markers=True,
+            title=f"{category} — part des personnes étrangères (%)",
+            labels={"population_group": "Population", "_year": "Année", "value": "Part (%)"},
+            hover_data=["status", "source_release"],
+            color_discrete_map={
+                "Mis en cause": COLORS["blue"],
+                "Victimes enregistrées": COLORS["teal"],
+                RESIDENT_POPULATION_LABEL: COLORS["muted"],
+            },
+        )
+        y_title = "Part des personnes étrangères (%)"
     figure.update_traces(line={"width": 3}, marker={"size": 7})
-    figure.update_yaxes(title="Nombre de personnes")
+    figure.update_yaxes(title=y_title, rangemode="tozero")
     figure.update_xaxes(tickformat=".0f")
-    return _base_figure(figure)
+    figure = _base_figure(figure)
+    figure.update_layout(legend={"title": None, "y": -0.12, "yanchor": "top", "x": 0, "xanchor": "left"})
+    if view != "count":
+        figure.update_traces(line={"width": 2, "dash": "dash"}, selector={"name": RESIDENT_POPULATION_LABEL})
+        context = rows[rows["population_group"].eq(RESIDENT_POPULATION_LABEL)]
+        if not context.empty:
+            figure = _add_series_discontinuity_markers(figure, context, 1, "population résidente")
+    return figure
 
 
 def _overview_page():
@@ -443,7 +482,6 @@ def _crime_page():
     nationality_crime = DATA[DATA["indicator_id"].eq("recorded_safety_nationality")] if not DATA.empty else pd.DataFrame()
     nationality_categories = sorted(nationality_crime["category"].dropna().unique()) if not nationality_crime.empty else ["Homicides"]
     nationality_subjects = sorted(nationality_crime["population_group"].dropna().unique()) if not nationality_crime.empty else ["Mis en cause"]
-    default_nationality_subject = "Mis en cause" if "Mis en cause" in nationality_subjects else nationality_subjects[0]
     geography_options = [{"label": "France (somme des régions)", "value": "FR", "title": "France (somme des régions)"}]
     available_geographies = set(crime["geography_id"].astype(str)) if not crime.empty else set()
     geography_options += [
@@ -484,7 +522,8 @@ def _crime_page():
                     ),
                     html.Div(
                         [
-                            html.Div([html.Label("Population"), dcc.Dropdown(id="crime-nationality-subject", options=[{"label": value, "value": value, "title": value} for value in nationality_subjects], value=default_nationality_subject, clearable=False)]),
+                            html.Div([html.Label("Mesure"), dcc.RadioItems(id="crime-nationality-view", options=[{"label": "Part des personnes étrangères (%)", "value": "share"}, {"label": "Nombre de personnes", "value": "count"}], value="share")]),
+                            html.Div([html.Label("Population"), dcc.Dropdown(id="crime-nationality-subject", options=[{"label": "Victimes enregistrées et mis en cause", "value": NATIONALITY_ALL_GROUPS}] + [{"label": value, "value": value, "title": value} for value in nationality_subjects], value=NATIONALITY_ALL_GROUPS, clearable=False)]),
                             html.Div([html.Label("Indicateur"), dcc.Dropdown(id="crime-nationality-category", options=[{"label": value, "value": value, "title": value} for value in nationality_categories], value=nationality_categories[0], clearable=False)]),
                         ],
                         style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(240px, 1fr))", "gap": "14px"},
@@ -853,22 +892,63 @@ def update_crime_chart(category, geography, metric):
 @app.callback(
     Output("crime-nationality-chart", "figure"),
     Output("crime-nationality-source-note", "children"),
+    Input("crime-nationality-view", "value"),
     Input("crime-nationality-subject", "value"),
     Input("crime-nationality-category", "value"),
 )
-def update_crime_nationality_chart(population_group, category):
-    figure = _safety_nationality_figure(population_group, category)
-    note = _panel(
-        [
-            _source_note("recorded_safety_nationality"),
-            html.P(
-                "Les valeurs sont des décomptes nationaux publiés par le SSMSI, pas des taux de criminalité par nationalité. "
-                "Les cellules protégées par le secret statistique apparaissent comme indisponibles.",
-                style={"marginBottom": 0, "fontSize": "13px", "color": COLORS["muted"]},
-            ),
+def update_crime_nationality_chart(view, population_group, category):
+    figure = _safety_nationality_figure(view, population_group, category)
+    note_style = {"fontSize": "13px", "color": COLORS["muted"], "lineHeight": "1.5"}
+    if view == "count":
+        paragraphs = [
+            "Les valeurs sont des décomptes nationaux publiés par le SSMSI, pas des taux de criminalité par nationalité. "
+            "Les cellules protégées par le secret statistique apparaissent comme indisponibles.",
         ]
-    )
-    return figure, note
+        sources = [_source_note("recorded_safety_nationality")]
+    else:
+        paragraphs = _foreign_share_notes(population_group, category)
+        sources = [_source_note("recorded_safety_nationality"), _source_note("foreign_population_share")]
+    if category == "Homicides":
+        paragraphs.append(
+            "Homicides : selon le SSMSI, la somme de ce fichier ne coïncide pas avec le total national publié, qui fait foi."
+        )
+    return figure, _panel([*(html.P(text, style=note_style) for text in paragraphs), *sources])
+
+
+def _foreign_share_notes(population_group: str | None, category: str) -> list[str]:
+    """Describe how to read the displayed share, its gaps and its context line."""
+    notes = [
+        "Calcul : personnes étrangères / (personnes françaises + étrangères), pour la même année, la même catégorie "
+        "et la même population. Les fichiers SSMSI du 29 janvier 2026 ne comportent pas de modalité « nationalité inconnue » "
+        "et leur documentation ne précise pas le traitement de ces cas; les deux groupes y totalisent l’ensemble publié. "
+        "Si l’une des deux valeurs n’est pas publiée, la part n’est pas calculée.",
+        "Cette part n’est ni un rapport de risque ni un taux de délinquance. Des personnes enregistrées peuvent ne pas "
+        "résider en France; elles ne figurent alors pas dans la population résidente. L’âge et le sexe, le lieu de "
+        "résidence, la situation socio-économique, le signalement et l’activité policière peuvent différer entre les "
+        "groupes; leur effet n’est pas mesuré ici. Mis en cause ne signifie pas condamné.",
+    ]
+    rows = _safety_nationality_view("share", population_group, category)
+    if rows.empty:
+        return notes
+    is_context = rows["population_group"].eq(RESIDENT_POPULATION_LABEL)
+    shares, context = rows[~is_context], rows[is_context & rows["value"].notna()]
+    missing = shares[shares["value"].isna()]
+    if not missing.empty:
+        cells = ", ".join(f"{row.population_group} {row.period}" for row in missing.itertuples())
+        notes.append(f"Part non calculée (valeur non publiée ou total nul) : {cells}.")
+    if _nationality_group(population_group) is None:
+        absent = {"Mis en cause", "Victimes enregistrées"} - set(shares["population_group"])
+        if absent:
+            notes.append(f"Population absente de la source pour cette catégorie : {', '.join(sorted(absent))}.")
+    context_note = "Repère en tirets : part des étrangers dans la population résidente (Insee), pour la même année"
+    years_without_context = sorted(set(shares["period"]) - set(context["period"]))
+    if years_without_context:
+        context_note += f"; aucune valeur pour {', '.join(years_without_context)}, sans extrapolation"
+    provisional = context.loc[context["status"].eq("provisoire"), "period"].tolist()
+    if provisional:
+        context_note += f"; valeur provisoire pour {', '.join(provisional)}"
+    notes.append(f"{context_note}.")
+    return notes
 
 
 def _download_indicator(indicator_id: str) -> pd.DataFrame:
@@ -940,19 +1020,21 @@ def download_crime(_clicks, category, geography, metric):
 @app.callback(
     Output("crime-nationality-download", "data"),
     Input("crime-nationality-download-button", "n_clicks"),
+    State("crime-nationality-view", "value"),
     State("crime-nationality-subject", "value"),
     State("crime-nationality-category", "value"),
     prevent_initial_call=True,
 )
-def download_crime_nationality(_clicks, population_group, category):
-    frame = DATA[
-        DATA["indicator_id"].eq("recorded_safety_nationality")
-        & DATA["population_group"].eq(population_group)
-        & DATA["category"].eq(category)
-    ].copy() if not DATA.empty else pd.DataFrame()
-    keep = [column for column in COMMON_DOWNLOAD_COLUMNS if column in frame]
-    filename = f"ssmsi_nationalite_{category.lower().replace(' ', '_')}_{population_group.lower().replace(' ', '_')}.csv"
-    return dcc.send_data_frame(frame[keep].to_csv, filename, index=False)
+def download_crime_nationality(_clicks, view, population_group, category):
+    """Export exactly the rows behind the displayed nationality view."""
+    rows = _safety_nationality_view(view, population_group, category)
+    if view == "count":
+        columns = [*COMMON_DOWNLOAD_COLUMNS, "nationality"]
+        rows = rows[[column for column in columns if column in rows]]
+    group = _nationality_group(population_group) or "ensemble"
+    measure = "nombre" if view == "count" else "part_etrangers"
+    filename = f"ssmsi_nationalite_{measure}_{category.lower().replace(' ', '_')}_{group.lower().replace(' ', '_')}.csv"
+    return dcc.send_data_frame(rows.to_csv, filename, index=False)
 
 
 def update_international_country_options(region, section="existing", selected_codes=None):

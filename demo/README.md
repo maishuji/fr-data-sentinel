@@ -2,7 +2,8 @@
 
 `make demo` serves the dashboard from `demo/gold/`, a small extract of a real
 Gold table. It does not download, prepare, read or write anything in `data/`.
-The page header labels the data as a demo sample and shows its version.
+A banner at the top of the page labels the data as a demo sample. Its version is in the
+page footer and in the tooltip of the preparation date.
 
 Every row is copied unchanged from the parent table, including source ID,
 release, retrieval time, status, breaks and notes. Nothing is simulated.

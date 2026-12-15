@@ -61,6 +61,10 @@ make prepare-data
 `make refresh-data` performs both steps through the runner shared with Airflow
 and Docker Compose, and logs events to `data/logs/refresh.jsonl`.
 
+When a tab says that its data is unavailable, the Gold table has no rows for it.
+Fetch the missing source with `--source`, run `make prepare-data`, then restart
+the app. The app itself shows visitors no commands.
+
 ## Docker Compose
 
 ```bash

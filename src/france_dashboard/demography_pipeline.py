@@ -281,8 +281,14 @@ def load_demography_series(raw_root=Path("data/bronze")):
     return [frame]
 
 
-def parse_jsonstat_series(document: dict) -> list[tuple[str, float, str]]:
-    """Extract one Eurostat annual series from a filtered JSON-stat response."""
+def parse_jsonstat_series(
+    document: dict, include_missing: bool = False,
+) -> list[tuple[str, float | None, str]]:
+    """Extract one Eurostat annual series from a filtered JSON-stat response.
+
+    Periods without a value are dropped unless ``include_missing`` is set, in
+    which case they are returned as ``None`` so that their flags are not lost.
+    """
     dimension_ids = document.get("id", [])
     sizes = document.get("size", [])
     dimensions = document.get("dimension", {})
@@ -324,10 +330,10 @@ def parse_jsonstat_series(document: dict) -> list[tuple[str, float, str]]:
             value = values[flat_position]
         else:
             value = None
-        if value is None:
+        if value is None and not include_missing:
             continue
         try:
-            numeric_value = float(value)
+            numeric_value = None if value is None else float(value)
         except (TypeError, ValueError):
             continue
 

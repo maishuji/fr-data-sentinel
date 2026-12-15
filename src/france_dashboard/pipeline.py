@@ -24,9 +24,11 @@ from .demography_pipeline import load_demography_series, parse_jsonstat_series
 from .drees_pipeline import load_drees_series
 from .international_pipeline import load_international_series
 from .labour_pipeline import load_ilostat_series
-from .quality import validate_international_observations, validate_observations
+from .quality import (
+    validate_context_observations, validate_international_observations, validate_observations,
+)
 from .rsa_pipeline import load_rsa_series
-from .sources import EUROSTAT_SERIES, RAW_DOWNLOADS
+from .sources import EUROSTAT_CONTEXT_SERIES, EUROSTAT_SERIES, RAW_DOWNLOADS
 from .survey_pipeline import load_survey_series
 
 COMMON_COLUMNS = [
@@ -605,6 +607,56 @@ def load_safety_nationality_series(
     return frames
 
 
+_EUROSTAT_FLAG_LABELS = {
+    "b": "rupture de série",
+    "c": "confidentiel",
+    "d": "définition différente",
+    "e": "estimé",
+    "f": "prévision",
+    "n": "non significatif",
+    "p": "provisoire",
+    "r": "révisé",
+    "s": "estimation Eurostat",
+    "u": "peu fiable",
+}
+
+
+def _eurostat_status(flags: str) -> str:
+    """Translate Eurostat flags, keeping the raw code when one is unknown."""
+    if not flags:
+        return "published"
+    if any(flag not in _EUROSTAT_FLAG_LABELS for flag in flags):
+        return flags
+    return ", ".join(_EUROSTAT_FLAG_LABELS[flag] for flag in flags)
+
+
+def _eurostat_segments(
+    series: list[tuple[str, float | None, str]], source_id: str
+) -> list[tuple[str, float, str, str]]:
+    """Attach a break ID wherever the source breaks or changes its definition.
+
+    A flag published on a period without a value is carried to the next
+    observed period, otherwise the break would vanish with the missing value.
+    """
+    segments = []
+    pending_break = False
+    previous_definition = None
+    for period, value, flags in series:
+        pending_break = pending_break or "b" in flags
+        if value is None:
+            continue
+        definition = "d" in flags
+        break_id = ""
+        if pending_break:
+            break_id = f"{source_id}_{period}_rupture"
+        elif previous_definition is not None and definition != previous_definition:
+            break_id = f"{source_id}_{period}_définition"
+        segments.append((period, value, flags, break_id))
+        pending_break = False
+        previous_definition = definition
+    return segments
+
+
 def load_eurostat_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]:
     """Load the most recent locally fetched Eurostat series for the MVP."""
     manifest = _read_manifest(raw_root)
@@ -619,34 +671,38 @@ def load_eurostat_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFr
         source_release = document.get("updated", metadata.get("source_release", "release not recorded"))
         indicator_id = spec["indicator_id"]
         indicator = INDICATORS[indicator_id]
-        status_map = {
-            "p": "provisoire",
-            "e": "estimé",
-            "b": "rupture de série",
-            "d": "définition différente",
-            "bd": "rupture de série, définition différente",
-        }
+        is_context = source_id in EUROSTAT_CONTEXT_SERIES
+        if is_context:
+            series = _eurostat_segments(parse_jsonstat_series(document, include_missing=True), source_id)
+        else:
+            series = [(*observation, "") for observation in parse_jsonstat_series(document)]
         records = []
-        for time_code, value, source_status in parse_jsonstat_series(document):
-            records.append(
-                {
-                    "indicator_id": indicator_id,
-                    "period": str(time_code),
-                    "geography_id": "FR",
-                    "geography_name": "France",
-                    "value": value,
-                    "unit": indicator["unit"],
-                    "denominator": "",
-                    "denominator_year": "",
-                    "population_group": indicator["description"],
-                    "source_id": source_id,
-                    "source_release": source_release,
-                    "retrieved_at": metadata.get("retrieved_at", "not recorded"),
-                    "status": status_map.get(source_status, "published" if not source_status else source_status),
-                    "break_id": "",
-                    "notes": indicator["note"],
-                }
-            )
+        for time_code, value, source_status, break_id in series:
+            record = {
+                "indicator_id": indicator_id,
+                "period": str(time_code),
+                "geography_id": "FR",
+                "geography_name": "France",
+                "value": value,
+                "unit": indicator["unit"],
+                "denominator": "",
+                "denominator_year": "",
+                "population_group": indicator["description"],
+                "source_id": source_id,
+                "source_release": source_release,
+                "retrieved_at": metadata.get("retrieved_at", "not recorded"),
+                "status": _eurostat_status(source_status),
+                "break_id": break_id,
+                "notes": indicator["note"],
+            }
+            if is_context:
+                record.update({
+                    "denominator": indicator["denominator"],
+                    "measure_type": indicator["measure_type"],
+                    "source_series_id": spec["dataset"],
+                    "license": metadata.get("license", "Eurostat reuse policy"),
+                })
+            records.append(record)
         if records:
             frames.append(pd.DataFrame(records))
     return frames
@@ -787,6 +843,7 @@ def prepare_data(
     normalized = normalized[COMMON_COLUMNS]
     normalized["period"] = normalized["period"].astype(str)
     validate_observations(normalized)
+    validate_context_observations(normalized)
     validate_international_observations(normalized)
     serialized = normalized.to_csv(index=False).encode("utf-8")
     dataset_version = hashlib.sha256(serialized).hexdigest()[:16]

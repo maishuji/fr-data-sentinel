@@ -52,6 +52,13 @@ COLORS = {
     "white": "#ffffff",
     "line": "#d9e1e7",
 }
+COUNT_UNIT_PLURALS = {
+    "Victime": "victimes",
+    "Victime entendue": "victimes entendues",
+    "Infraction": "infractions",
+    "Véhicule": "véhicules",
+    "Mis en cause": "mis en cause",
+}
 # The same annual national series are offered on both sides of the comparison.
 COMPARISON_INDICATORS = (
     "real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp",
@@ -203,11 +210,14 @@ def _latest_card(indicator_id: str, frame: pd.DataFrame | None = None, category:
         else:
             digits = 0
         value_text = _format_number(value, digits)
-        unit = latest["count_unit"] if indicator_id == "recorded_safety" else latest["unit"]
+        unit = latest["unit"]
+        if indicator_id == "recorded_safety":
+            unit = COUNT_UNIT_PLURALS.get(latest["count_unit"], latest["count_unit"])
         period_text = str(latest["period"])
         status = str(latest.get("status", ""))
+    label = f"{category} — {indicator['label'].lower()}" if category else indicator["label"]
     children = [
-        html.Div(indicator["label"], style={"fontSize": "14px", "color": COLORS["muted"], "minHeight": "38px"}),
+        html.Div(label, style={"fontSize": "14px", "color": COLORS["muted"], "minHeight": "38px"}),
         html.Div(value_text, style={"fontSize": "26px", "fontWeight": 700, "color": COLORS["ink"], "margin": "12px 0 3px"}),
         html.Div(f"{unit} · {period_text}", style={"fontSize": "12px", "color": COLORS["muted"]}),
     ]

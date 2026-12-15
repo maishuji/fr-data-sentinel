@@ -123,7 +123,7 @@ class DemoLoadingTests(unittest.TestCase):
         self.assertEqual(result["rows"], manifest["rows"])
         self.assertTrue(result["layout_labelled"])
         self.assertIn(manifest["dataset_version"], result["metadata"]["dataset_version"])
-        self.assertIn(manifest["parent_dataset_version"], result["metadata"]["dataset_version"])
+        self.assertEqual(manifest["parent_dataset_version"], result["metadata"]["demo_parent_version"])
         for name, traces in result["traces"].items():
             self.assertGreater(traces, 0, name)
 

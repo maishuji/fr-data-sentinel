@@ -269,17 +269,18 @@ INTERNATIONAL_SOURCES.update({
     },
 })
 for _name, _label, _definition in (
-    ("birth_rate", "Crude birth rate", "Published live births per 1,000 inhabitants; not fertility."),
-    ("death_rate", "Crude death rate", "Published all-cause deaths per 1,000 inhabitants; not age-standardised."),
-    ("natural_change_rate", "Natural change rate", "Birth rate minus death rate within compatible WDI vintages; published national rate for TW."),
-    ("births", "Live births", "Annual registered live births."),
-    ("deaths", "Deaths", "Annual all-cause deaths."),
-    ("natural_change", "Natural change", "Annual births minus deaths; excludes migration and statistical adjustments."),
+    ("birth_rate", "Taux brut de natalité", "Published live births per 1,000 inhabitants; not fertility."),
+    ("death_rate", "Taux brut de mortalité", "Published all-cause deaths per 1,000 inhabitants; not age-standardised."),
+    ("natural_change_rate", "Taux d’accroissement naturel", "Birth rate minus death rate within compatible WDI vintages; published national rate for TW."),
+    ("births", "Naissances vivantes", "Annual registered live births."),
+    ("deaths", "Décès", "Annual all-cause deaths."),
+    ("natural_change", "Solde naturel", "Annual births minus deaths; excludes migration and statistical adjustments."),
 ):
     _rate = _name.endswith("rate")
     INTERNATIONAL_INDICATORS[f"international_{_name}"] = {
         "label": _label, "area": "Demography",
         "unit": "per 1,000 inhabitants" if _rate else "persons",
+        "display_unit": "pour 1 000 habitants" if _rate else "personnes",
         "source_id": "world_bank_wdi" if _rate else "eurostat_demography",
         "frequency": "annual", "comparability": "limited", "definition": _definition,
         "denominator": "mid-year population (WDI); national published denominator (TW)" if _rate else "not applicable",
@@ -300,6 +301,7 @@ ADDICTION_INDICATORS = {
     "addiction_recorded_alcohol_per_adult": {
         "label": "Consommation enregistrée d’alcool par adulte (15+)",
         "area": "Addictions", "unit": "litres of pure alcohol per person aged 15+",
+        "display_unit": "litres d’alcool pur par personne de 15 ans ou plus",
         "source_id": "who_gho_recorded_alcohol", "frequency": "annual", "comparability": "limited",
         "population_group": "population aged 15+", "reference_type": "recorded consumption",
         "measure_type": "consumption", "denominator": "population aged 15+",
@@ -318,6 +320,7 @@ ADDICTION_INDICATORS = {
     "addiction_drug_dependence_mortality_rate": {
         "label": "Mortalité standardisée — dépendance aux drogues et toxicomanie (Europe)",
         "area": "Addictions", "unit": "registered deaths per 100,000 population, age-standardised",
+        "display_unit": "décès enregistrés pour 100 000 habitants (standardisé par âge)",
         "source_id": "eurostat_addiction_drug_dependence_mortality", "frequency": "annual",
         "comparability": "limited", "population_group": "total population, both sexes",
         "reference_type": "age-standardised mortality rate", "measure_type": "mortality",
@@ -330,6 +333,7 @@ ADDICTION_INDICATORS = {
     "addiction_alcohol_use_disorder_crude_mortality_rate": {
         "label": "Mortalité brute attribuée aux troubles liés à l’usage d’alcool (OMS)",
         "area": "Addictions", "unit": "modelled deaths per 100,000 population",
+        "display_unit": "décès modélisés pour 100 000 habitants",
         "source_id": "who_ghe_cause_mortality", "frequency": "irregular",
         "comparability": "limited", "population_group": "all ages, both sexes",
         "reference_type": "modelled cause-specific crude mortality rate", "measure_type": "mortality",
@@ -342,6 +346,7 @@ ADDICTION_INDICATORS = {
     "addiction_drug_use_disorder_crude_mortality_rate": {
         "label": "Mortalité brute attribuée aux troubles liés à l’usage de drogues (OMS)",
         "area": "Addictions", "unit": "modelled deaths per 100,000 population",
+        "display_unit": "décès modélisés pour 100 000 habitants",
         "source_id": "who_ghe_cause_mortality", "frequency": "irregular",
         "comparability": "limited", "population_group": "all ages, both sexes",
         "reference_type": "modelled cause-specific crude mortality rate", "measure_type": "mortality",

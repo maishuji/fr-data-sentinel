@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import pandas as pd
-import plotly.express as px
+import plotly.graph_objects as go
 from dash import dcc, html
 
 from .availability import (
@@ -20,9 +19,17 @@ from .availability import (
     availability_status_counts,
     default_availability_country_codes,
 )
+from .components import graph, panel as card, source_panel
+from .figures import PATTERN_STYLE, base_figure, empty_figure, french_text, hover_template, number_token
+
+# Two status pairs share a badge colour, so chart segments also differ by pattern.
+STATUS_PATTERNS = {
+    "public": "", "public_limited": "", "proxy_only": "/", "restricted": ".",
+    "not_identified": "x", "not_reviewed": "", "not_comparable": "-",
+}
 
 
-def availability_layout(panel, button_style: dict, colors: dict):
+def availability_layout(panel, colors: dict):
     """Build the static layout for the availability tab."""
     region_options = [
         {"label": "Tous les pays du catalogue", "value": "all", "title": "Tous les pays du catalogue"},
@@ -40,7 +47,7 @@ def availability_layout(panel, button_style: dict, colors: dict):
                         style={"color": colors["muted"], "maxWidth": "980px", "lineHeight": "1.55"},
                     ),
                     html.P(
-                        f"Revue des sources européennes : {AVAILABILITY_REVIEWED_AT}. « Non identifié publiquement » signifie qu’aucun output officiel n’a été trouvé dans la revue actuelle; cela ne prouve pas que l’information n’est jamais collectée.",
+                        f"Revue des sources européennes : {AVAILABILITY_REVIEWED_AT}. « Non identifié publiquement » signifie qu’aucun output officiel n’a été trouvé dans la revue actuelle ; cela ne prouve pas que l’information n’est jamais collectée.",
                         style={"color": colors["muted"], "fontSize": "13px", "maxWidth": "980px", "lineHeight": "1.5"},
                     ),
                     html.P(
@@ -63,6 +70,7 @@ def availability_layout(panel, button_style: dict, colors: dict):
                                         options=availability_country_options("all"),
                                         value=default_availability_country_codes("all"),
                                         multi=True,
+                                        placeholder="Choisir des pays",
                                         clearable=False,
                                     ),
                                 ]
@@ -94,47 +102,28 @@ def availability_layout(panel, button_style: dict, colors: dict):
                     ),
                 ]
             ),
-            html.Div(id="availability-summary", style={"display": "flex", "gap": "12px", "flexWrap": "wrap", "marginTop": "16px"}),
-            panel(dcc.Graph(id="availability-chart", config={"displaylogo": False}), marginTop="16px"),
+            html.Div(id="availability-summary", style={"marginTop": "16px"}),
+            panel(graph("availability-chart"), marginTop="16px"),
             html.Div(id="availability-matrix", style={"marginTop": "16px"}),
             html.Div(id="availability-details", style={"marginTop": "16px"}),
-            html.Div(
-                [
-                    html.H3("Légende", style={"margin": "0 0 10px"}),
-                    html.Div(
-                        [
+            source_panel(
+                html.Div(
+                    [
+                        html.P("Les sources retenues sont liées ligne par ligne dans le tableau ci-dessus. Signification des statuts :"),
+                        *[
                             html.Div(
                                 [
-                                    html.Span(
-                                        status["label"],
-                                        style={
-                                            "display": "inline-block",
-                                            "padding": "5px 8px",
-                                            "borderRadius": "999px",
-                                            "background": status["background"],
-                                            "color": status["color"],
-                                            "fontWeight": 700,
-                                            "fontSize": "12px",
-                                        },
-                                    ),
-                                    html.Span(f" — {status['description']}", style={"color": colors["muted"], "fontSize": "13px"}),
+                                    _status_badge(status),
+                                    html.Span(f" — {french_text(definition['description'])}", style={"color": colors["muted"], "fontSize": "13px"}),
                                 ],
                                 style={"marginBottom": "7px"},
                             )
-                            for status in AVAILABILITY_STATUSES.values()
-                        ]
-                    ),
-                ],
-                style={
-                    "background": colors["white"],
-                    "border": f"1px solid {colors['line']}",
-                    "borderRadius": "12px",
-                    "padding": "18px",
-                    "marginTop": "16px",
-                },
+                            for status, definition in AVAILABILITY_STATUSES.items()
+                        ],
+                    ]
+                ),
+                ("Télécharger l’inventaire de disponibilité (CSV)", "availability-download-button", "availability-download"),
             ),
-            html.Button("Télécharger l’inventaire de disponibilité CSV", id="availability-download-button", n_clicks=0, style=button_style),
-            dcc.Download(id="availability-download"),
         ]
     )
 
@@ -143,32 +132,28 @@ def build_availability_figure(country_codes, colors: dict, area_id: str | None =
     """Build a stacked count chart without implying a quality score."""
     counts = availability_status_counts(country_codes, area_id=area_id)
     area_label = AVAILABILITY_AREAS.get(area_id, {}).get("label") if area_id else None
+    title = f"Publications statistiques par pays — {area_label or 'toutes les familles'}"
     if counts.empty:
-        figure = px.bar(title="Aucun pays sélectionné")
-    else:
-        status_order = list(AVAILABILITY_STATUSES)
-        counts["status_label"] = pd.Categorical(
-            counts["status_label"],
-            categories=[AVAILABILITY_STATUSES[status]["label"] for status in status_order],
-            ordered=True,
-        )
-        figure = px.bar(
-            counts,
-            x="country_name",
-            y="count",
-            color="status_label",
-            category_orders={"status_label": [AVAILABILITY_STATUSES[status]["label"] for status in status_order]},
-            title=f"Surface statistique publique par pays — {area_label or 'toutes les familles'}",
-            labels={"country_name": "Pays", "count": "Nombre de dimensions", "status_label": "Statut"},
-            color_discrete_map={
-                AVAILABILITY_STATUSES[status]["label"]: AVAILABILITY_STATUSES[status]["color"]
-                for status in status_order
+        return empty_figure(title, "Aucun pays sélectionné.")
+    figure = go.Figure()
+    for status, definition in AVAILABILITY_STATUSES.items():
+        rows = counts[counts["status_label"].eq(definition["label"]) & counts["count"].gt(0)]
+        if rows.empty:
+            continue
+        figure.add_trace(go.Bar(
+            x=rows["count"], y=rows["country_name"], orientation="h", name=definition["label"],
+            marker={
+                "color": definition["color"], "line": {"color": colors["white"], "width": 1},
+                "pattern": {**PATTERN_STYLE, "shape": STATUS_PATTERNS[status]},
             },
-        )
-        figure.update_layout(barmode="stack")
-    figure.update_layout(font={"color": colors["ink"]})
-    figure.update_yaxes(dtick=1, rangemode="tozero")
-    figure.update_xaxes(categoryorder="array", categoryarray=[option["label"] for option in availability_country_options("all")])
+            hovertemplate=hover_template(
+                "%{y}", ("Statut", definition["label"]), ("Nombre de dimensions", number_token("x", 0)),
+            ),
+        ))
+    base_figure(figure, title, "Nombre de dimensions par statut de publication, pas une note de qualité", value_axis="x", height=max(360, 30 * counts["country_name"].nunique() + 200))
+    figure.update_layout(barmode="stack", showlegend=True, legend={"y": -0.12, "traceorder": "normal"})
+    figure.update_xaxes(title=None, dtick=1, rangemode="tozero", showgrid=True, gridcolor=colors["grid"])
+    figure.update_yaxes(title=None, showgrid=False, autorange="reversed", categoryorder="array", categoryarray=[option["label"] for option in availability_country_options("all")])
     return figure
 
 
@@ -207,21 +192,17 @@ def render_availability_summary(country_codes, focus: str, colors: dict):
         cards.append(("France", AVAILABILITY_STATUSES[france_status]["label"]))
     return html.Div(
         [
-            html.Div(
+            card(
                 [
                     html.Div(label, style={"fontSize": "12px", "color": colors["muted"]}),
                     html.Div(value, style={"fontSize": "22px", "fontWeight": 700, "marginTop": "6px"}),
                 ],
-                style={
-                    "background": colors["white"],
-                    "border": f"1px solid {colors['line']}",
-                    "borderRadius": "10px",
-                    "padding": "14px 16px",
-                    "minWidth": "150px",
-                },
+                padding="14px 16px",
+                minWidth="150px",
             )
             for label, value in cards
-        ]
+        ],
+        style={"display": "flex", "gap": "12px", "flexWrap": "wrap"},
     )
 
 
@@ -261,7 +242,7 @@ def render_availability_matrix(country_codes, colors: dict, area_id: str | None 
             for country_code in pivot.index
         ]
     )
-    return html.Div(
+    return card(
         [
             html.H3(
                 f"Matrice de disponibilité — {AVAILABILITY_AREAS[area_id]['label']}" if area_id else "Matrice de disponibilité",
@@ -273,7 +254,7 @@ def render_availability_matrix(country_codes, colors: dict, area_id: str | None 
             ),
             html.Table([header, body], style={"width": "100%", "borderCollapse": "collapse", "background": colors["white"]}),
         ],
-        style={"padding": "18px", "border": f"1px solid {colors['line']}", "borderRadius": "10px", "overflowX": "auto"},
+        overflowX="auto",
     )
 
 
@@ -303,16 +284,16 @@ def render_availability_details(country_codes, focus: str, colors: dict):
                 [
                     html.Td(row["country_name"], style={"padding": "10px", "fontWeight": 700}),
                     html.Td(_status_badge(row["status"]), style={"padding": "10px", "verticalAlign": "top"}),
-                    html.Td(row["detail"], style={"padding": "10px", "lineHeight": "1.45", "minWidth": "300px"}),
+                    html.Td(french_text(row["detail"]), style={"padding": "10px", "lineHeight": "1.45", "minWidth": "300px"}),
                     html.Td(source_links, style={"padding": "10px", "fontSize": "12px", "minWidth": "200px"}),
                 ],
                 style={"borderTop": f"1px solid {colors['line']}"},
             )
         )
-    return html.Div(
+    return card(
         [
             html.H3(dimension["label"], style={"marginTop": 0}),
-            html.P(dimension["description"], style={"color": colors["muted"], "fontSize": "13px"}),
+            html.P(french_text(dimension["description"]), style={"color": colors["muted"], "fontSize": "13px"}),
             html.Table(
                 [
                     html.Thead(html.Tr([html.Th(label, style={"textAlign": "left", "padding": "10px"}) for label in ("Pays", "Statut", "Ce que la revue a trouvé", "Sources")])),
@@ -321,5 +302,5 @@ def render_availability_details(country_codes, focus: str, colors: dict):
                 style={"width": "100%", "borderCollapse": "collapse", "background": colors["white"]},
             ),
         ],
-        style={"padding": "18px", "border": f"1px solid {colors['line']}", "borderRadius": "10px", "overflowX": "auto"},
+        overflowX="auto",
     )

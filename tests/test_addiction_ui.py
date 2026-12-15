@@ -10,6 +10,8 @@ import pandas as pd
 
 import app as dashboard
 from france_dashboard.countries import COUNTRIES
+from france_dashboard.components import panel
+from france_dashboard.figures import format_number
 from france_dashboard.international import ADDICTION_INDICATORS, INTERNATIONAL_SOURCES
 from france_dashboard import international_page as page
 from france_dashboard.international_view import (
@@ -89,7 +91,7 @@ class AddictionUITests(unittest.TestCase):
                     gdp = data.loc[data.indicator_id.eq(SMOKING) & data.period.eq("2020")].copy()
                     gdp["indicator_id"] = "international_gdp_per_capita_ppp"
                     data = pd.concat([data, gdp], ignore_index=True)
-                layout = page.international_layout(data, dashboard._panel, {}, dashboard.COLORS)  # pylint: disable=protected-access
+                layout = page.international_layout(data, panel, dashboard.COLORS)
                 controls = {component.id: component for component in components(layout) if hasattr(component, "id")}
                 self.assertIn("international-country-selection", controls)
                 selected = controls["international-countries"].value
@@ -115,7 +117,7 @@ class AddictionUITests(unittest.TestCase):
                     self.assertEqual(empty["value"], [])
 
     def test_non_addiction_callback_keeps_previous_section_behavior(self):
-        layout = page.international_layout(snapshot(), dashboard._panel, {}, dashboard.COLORS)  # pylint: disable=protected-access
+        layout = page.international_layout(snapshot(), panel, dashboard.COLORS)
         controls = {component.id: component for component in components(layout) if hasattr(component, "id")}
         self.assertIn("international-country-selection", controls)
         selection_state = controls["international-country-selection"].data
@@ -176,7 +178,7 @@ class AddictionUITests(unittest.TestCase):
 
 
     def test_layout_and_routing_separate_addiction_from_existing_and_demography(self):
-        layout = str(page.international_layout(snapshot(), dashboard._panel, {}, dashboard.COLORS))  # pylint: disable=protected-access
+        layout = str(page.international_layout(snapshot(), panel, dashboard.COLORS))
         self.assertIn("Addictions — usages et conséquences", layout)
         options, default = page.section_indicator_options("addiction")
         self.assertEqual({option["value"] for option in options}, {SMOKING, ALCOHOL, TAIWAN, MORTALITY, GHE_ALCOHOL, GHE_DRUG})
@@ -220,7 +222,7 @@ class AddictionUITests(unittest.TestCase):
 
     def test_missing_countries_are_table_rows_even_without_common_year(self):
         table = page.international_table(snapshot(), SMOKING, ["FR", "JP", "TW"], None,
-                                         dashboard._format_number, dashboard.COLORS)  # pylint: disable=protected-access
+                                         format_number, dashboard.COLORS)
         text = str(table)
         self.assertIn("Aucune année commune", text)
         self.assertIn("Table(", text)
@@ -228,12 +230,12 @@ class AddictionUITests(unittest.TestCase):
             self.assertIn(country, text)
         self.assertNotIn("21,3", text)
         explicit = str(page.international_table(snapshot(), SMOKING, ["FR", "JP"], "2022",
-                                               dashboard._format_number, dashboard.COLORS))  # pylint: disable=protected-access
+                                               format_number, dashboard.COLORS))
         self.assertIn("21,3", explicit)
         self.assertIn("Indisponible", explicit)
         self.assertIn("Focus France", explicit)
         without_france = str(page.international_table(snapshot(), SMOKING, ["DE"], "2020",
-                                                     dashboard._format_number, dashboard.COLORS))  # pylint: disable=protected-access
+                                                     format_number, dashboard.COLORS))
         self.assertNotIn("Focus France", without_france)
 
     def test_smoking_is_unconnected_scatter_with_asymmetric_uncertainty(self):
@@ -257,12 +259,12 @@ class AddictionUITests(unittest.TestCase):
         self.assertEqual([list(trace.x) for trace in figure.data], [[2020, 2021], [2023], [2024]])
         self.assertTrue(all(not trace.connectgaps for trace in figure.data))
         table = str(page.international_table(snapshot(), ALCOHOL, ["FR"], "2024",
-                                            dashboard._format_number, dashboard.COLORS))  # pylint: disable=protected-access
+                                            format_number, dashboard.COLORS))
         self.assertIn("9,876", table)
 
     def test_intervals_are_visible_in_table(self):
         text = str(page.international_table(snapshot(), SMOKING, ["FR"], "2022",
-                                           dashboard._format_number, dashboard.COLORS))  # pylint: disable=protected-access
+                                           format_number, dashboard.COLORS))
         self.assertIn("19,1", text)
         self.assertIn("23,8", text)
         self.assertIn("Intervalle", text)
@@ -287,9 +289,10 @@ class AddictionUITests(unittest.TestCase):
             exported = dashboard.download_international(1, TAIWAN, ["FR", "TW"])
         self.assertEqual(set(pd.read_csv(io.StringIO(exported["content"])).geography_id), {"TW"})
         text = str(page.international_table(data, TAIWAN, ["FR", "TW"], "2020",
-                                           dashboard._format_number, dashboard.COLORS))  # pylint: disable=protected-access
+                                           format_number, dashboard.COLORS))
         self.assertIn("Indisponible", text)
-        self.assertIn("not_comparable", text)
+        self.assertNotIn("not_comparable", text)
+        self.assertIn("non comparable", text)
 
     def test_unusable_and_projection_rows_are_excluded_everywhere(self):
         data = snapshot()

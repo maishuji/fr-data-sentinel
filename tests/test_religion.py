@@ -85,8 +85,8 @@ class ReligionContractTests(unittest.TestCase):
         self.assertTrue(rows["uncertainty"].str.contains("Non publiée").all())
         self.assertTrue(rows["source_url"].str.startswith("https://www.insee.fr/").all())
         figure = teo2_figure(COLORS)
-        self.assertEqual(list(figure.data[0].y), list(rows["value"]))
-        self.assertEqual(list(figure.data[0].x), list(rows["category"]))
+        self.assertEqual(list(zip(figure.data[0].x, figure.data[0].y)), [
+            ("Sans religion", 51), ("Catholiques", 29), ("Musulmans", 10), ("Autres chrétiens", 9)])
         self.assertNotIn("Taïwan", rows.to_csv(index=False))
 
     def test_ons_snapshot_preserves_all_resident_denominator_and_licence(self):
@@ -101,7 +101,7 @@ class ReligionContractTests(unittest.TestCase):
         self.assertTrue(rows["source"].str.contains("main points").all())
         figure = ons_figure(COLORS)
         self.assertEqual(list(figure.data[0].y), list(rows["value"]))
-        self.assertEqual(list(figure.data[0].x), list(rows["category"]))
+        self.assertEqual(list(figure.data[0].x), ["Chrétiens", "Sans religion", "Musulmans", "Hindous"])
 
     def test_pew_excerpt_keeps_sample_limits_and_separates_affiliation(self):
         rows = pew_no_religion_rows()

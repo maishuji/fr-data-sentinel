@@ -9,7 +9,6 @@ from time import perf_counter
 import sys
 
 import pandas as pd
-import plotly.express as px
 from flask import Response, g, request
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from dash import Dash, Input, Output, State, dcc, html, no_update
@@ -23,6 +22,8 @@ from france_dashboard.international_view import build_international_figure, defa
 from france_dashboard.analysis import RESIDENT_POPULATION_LABEL, SAFETY_INDICATOR, build_comparison_frame, foreign_share_rows, safety_nationality_rows  # noqa: E402
 from france_dashboard.availability import availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
+from france_dashboard.components import EMPTY_MESSAGE, empty_state, graph, panel, source_panel  # noqa: E402
+from france_dashboard.figures import COLORS, add_line, add_top_space, base_figure, empty_figure, describe_status, format_number, french_date, french_dates, french_period, french_text, unit_digits, year_axis  # noqa: E402
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
 from france_dashboard.social_assistance_page import build_rsa_covered_figure, build_rsa_profile_figure, rsa_covered_summary, rsa_source_note, social_assistance_layout, social_assistance_rows  # noqa: E402
 from france_dashboard.education_page import build_education_figure, education_layout, education_national_summary, education_source_note  # noqa: E402
@@ -43,16 +44,6 @@ COMMON_DOWNLOAD_COLUMNS = [
     "question_wording", "fieldwork_start", "fieldwork_end", "sample_size",
     "collection_mode", "survey_institute", "commissioner", "response_basis",
 ]
-COLORS = {
-    "ink": "#162d40",
-    "muted": "#586b7c",
-    "blue": "#296b8c",
-    "teal": "#4b9b8e",
-    "gold": "#d79a36",
-    "paper": "#f3f6f8",
-    "white": "#ffffff",
-    "line": "#d9e1e7",
-}
 COUNT_UNIT_PLURALS = {
     "Victime": "victimes",
     "Victime entendue": "victimes entendues",
@@ -68,7 +59,9 @@ COMPARISON_INDICATORS = (
     "first_residence_titles", "valid_residence_titles",
     SAFETY_INDICATOR,
 )
+UNFLAGGED_STATUSES = {"published", "final or not marked provisional", ""}
 NATIONALITY_ALL_GROUPS = "all"
+NATIONALITY_STYLES = {"Mis en cause": 0, "Victimes enregistrées": 1, RESIDENT_POPULATION_LABEL: 2}
 REQUEST_COUNT = Counter(
     "france_dashboard_http_requests_total",
     "HTTP requests handled by the dashboard service.",
@@ -105,50 +98,35 @@ def load_dataset_metadata() -> dict[str, str]:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {"dataset_version": "indisponible", "built_at": "indisponible"}
-    version = str(manifest.get("dataset_version", "indisponible"))
-    if manifest.get("demo"):
-        parent = manifest.get("parent_dataset_version", "indisponible")
-        version = f"ÉCHANTILLON DE DÉMONSTRATION, données partielles — {version} (extrait de {parent})"
-    return {
-        "dataset_version": version,
+    metadata = {
+        "dataset_version": str(manifest.get("dataset_version", "indisponible")),
         "built_at": str(manifest.get("built_at", "indisponible")),
     }
+    if manifest.get("demo"):
+        metadata["demo_parent_version"] = str(manifest.get("parent_dataset_version", "indisponible"))
+    return metadata
 
 
 DATASET_METADATA = load_dataset_metadata()
 
 
-def _format_number(value: float, digits: int = 0) -> str:
-    if pd.isna(value):
-        return "Indisponible"
-    formatted = f"{value:,.{digits}f}"
-    return formatted.replace(",", " ").replace(".", ",")
+def _dataset_version_text() -> str:
+    """Describe the exact dataset version, kept out of the headline."""
+    text = f"Version des données : {DATASET_METADATA['dataset_version']}"
+    parent = DATASET_METADATA.get("demo_parent_version")
+    return f"{text} (extrait de {parent})" if parent else text
 
 
-def _base_figure(figure):
-    figure.update_layout(
-        template="plotly_white",
-        margin={"l": 16, "r": 20, "t": 54, "b": 20},
-        font={"family": "Arial, sans-serif", "color": COLORS["ink"]},
-        title={"x": 0.02, "xanchor": "left", "font": {"size": 17}},
-        hovermode="x unified",
-        legend={"orientation": "h", "y": 1.02, "x": 1, "xanchor": "right"},
+def _demo_banner():
+    """Keep the partial sample unmistakable on every tab."""
+    if "demo_parent_version" not in DATASET_METADATA:
+        return None
+    return html.Div(
+        [html.Strong("ÉCHANTILLON DE DÉMONSTRATION"), " — données partielles : certains pays, territoires, années et indicateurs sont absents."],
+        className="fdv-demo-banner",
+        role="note",
+        title=_dataset_version_text(),
     )
-    figure.update_xaxes(title=None, showgrid=False, linecolor=COLORS["line"])
-    figure.update_yaxes(gridcolor="#e7edf1", zeroline=False)
-    return figure
-
-
-def _panel(children, **style):
-    panel_style = {
-        "background": COLORS["white"],
-        "border": f"1px solid {COLORS['line']}",
-        "borderRadius": "12px",
-        "padding": "20px",
-        "boxShadow": "0 2px 8px rgba(22, 45, 64, .04)",
-    }
-    panel_style.update(style)
-    return html.Div(children, style=panel_style)
 
 
 def _source_note(indicator_id: str):
@@ -158,17 +136,18 @@ def _source_note(indicator_id: str):
     if not rows.empty:
         france_rows = rows[rows["geography_id"].eq("FR")].sort_values("period")
         latest = france_rows.iloc[-1] if not france_rows.empty else rows.iloc[-1]
-        provenance.append(f"Dernière période préparée : {latest['period']}.")
+        provenance.append(f"Dernière période disponible : {french_period(latest['period'])}.")
         if latest.get("source_release"):
-            provenance.append(f"Publication source : {latest['source_release']}.")
+            release = french_text(french_dates(latest["source_release"])).replace("estimations to", "estimations jusqu’à")
+            provenance.append(f"Publication source : {release}.")
         if latest.get("retrieved_at") and latest["retrieved_at"] != "not recorded":
-            provenance.append(f"Téléchargement : {latest['retrieved_at']}.")
-        if latest.get("status") and latest["status"] not in {"published", "final or not marked provisional"}:
-            provenance.append(f"Statut source : {latest['status']}.")
+            provenance.append(f"Téléchargement : {french_date(latest['retrieved_at'])}.")
+        if latest.get("status") and latest["status"] not in UNFLAGGED_STATUSES:
+            provenance.append(f"Statut source : {describe_status(latest['status'])}.")
     return html.Div(
         [
-            html.P(indicator["description"], style={"margin": "0 0 6px"}),
-            html.P(indicator["note"], style={"margin": "0 0 8px", "color": COLORS["muted"]}),
+            html.P(french_text(indicator["description"]), style={"margin": "0 0 6px"}),
+            html.P(french_text(indicator["note"]), style={"margin": "0 0 8px", "color": COLORS["muted"]}),
             html.P(" ".join(provenance), style={"margin": "0 0 8px", "color": COLORS["muted"], "fontSize": "12px"}) if provenance else html.Div(),
             html.A(
                 "Ouvrir la source officielle ↗",
@@ -178,18 +157,7 @@ def _source_note(indicator_id: str):
                 style={"color": COLORS["blue"], "fontWeight": 600},
             ),
         ],
-        style={"fontSize": "14px", "lineHeight": "1.5"},
-    )
-
-
-def _empty_state(topic: str):
-    return _panel(
-        [
-            html.H3(f"Données {topic} indisponibles", style={"marginTop": 0}),
-            html.P("Préparez les sources locales avant d’ouvrir le tableau de bord."),
-            html.Code("make fetch-data && make prepare-data"),
-        ],
-        borderLeft=f"4px solid {COLORS['gold']}",
+        className="fdv-note",
     )
 
 
@@ -208,21 +176,14 @@ def _latest_card(indicator_id: str, frame: pd.DataFrame | None = None, category:
     else:
         latest = rows.iloc[-1]
         value = latest["count"] if indicator_id == "recorded_safety" else latest["value"]
-        if indicator_id == "recorded_safety":
-            digits = 0
-        elif "%" in str(latest.get("unit", "")):
-            digits = 1
-        elif "millions" in str(latest.get("unit", "")):
-            digits = 1
-        else:
-            digits = 0
-        value_text = _format_number(value, digits)
+        digits = 0 if indicator_id == "recorded_safety" else unit_digits(latest["unit"])
+        value_text = format_number(value, digits)
         unit = latest["unit"]
         if indicator_id == "recorded_safety":
             unit = COUNT_UNIT_PLURALS.get(latest["count_unit"], latest["count_unit"])
         period_text = str(latest["period"])
         status = str(latest.get("status", ""))
-    label = f"{category} — {indicator['label'].lower()}" if category else indicator["label"]
+    label = f"{category} — {indicator['label'].lower()}" if category else french_text(indicator["label"])
     children = [
         html.Div(label, style={"fontSize": "14px", "color": COLORS["muted"], "minHeight": "38px"}),
         html.Div(value_text, style={"fontSize": "26px", "fontWeight": 700, "color": COLORS["ink"], "margin": "12px 0 3px"}),
@@ -230,7 +191,7 @@ def _latest_card(indicator_id: str, frame: pd.DataFrame | None = None, category:
     ]
     if status == "provisoire":
         children.append(html.Div("Valeur provisoire", style={"color": "#8a5a00", "fontSize": "12px", "marginTop": "8px"}))
-    return _panel(children, padding="18px", minWidth="190px", flex="1 1 190px")
+    return panel(children, padding="18px", minWidth="190px", flex="1 1 190px")
 
 
 def _add_series_discontinuity_markers(figure, rows: pd.DataFrame, max_gap_years: int, series_name: str = ""):
@@ -261,7 +222,7 @@ def _add_series_discontinuity_markers(figure, rows: pd.DataFrame, max_gap_years:
     minimum_year = rows["_year"].min()
     maximum_year = rows["_year"].max()
     edge_threshold = max(2, (maximum_year - minimum_year) * 0.12)
-    figure.update_layout(margin={"t": 82})
+    add_top_space(figure, 26 if len(discontinuities) == 1 else 48)
     for marker_index, (year, label) in enumerate(discontinuities):
         figure.add_vline(
             x=year,
@@ -272,7 +233,8 @@ def _add_series_discontinuity_markers(figure, rows: pd.DataFrame, max_gap_years:
         )
         figure.add_annotation(
             x=year,
-            y=1.01 + (marker_index % 2) * 0.06,
+            y=1,
+            yshift=4 + (marker_index % 2) * 22,
             xref="x",
             yref="paper",
             text=f"{int(year)} · {label}",
@@ -295,29 +257,19 @@ def _series_figure(indicator_id: str, frame: pd.DataFrame | None = None):
         rows = rows[rows["geography_id"].eq("FR")].copy()
         rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
         rows = rows.sort_values("_year")
-    if rows.empty:
-        return _base_figure(px.line(title=INDICATORS[indicator_id]["label"]))
     indicator = INDICATORS[indicator_id]
+    if rows.empty:
+        return empty_figure(indicator["label"])
     if "break_id" not in rows:
         rows["break_id"] = ""
     max_gap_years = indicator.get("max_gap_years", 1)
     gap = rows["_year"].diff().gt(max_gap_years) | rows["_year"].diff().lt(1)
     source_break = rows["break_id"].fillna("").astype(str).ne("")
     rows["_segment"] = (gap | source_break).cumsum()
-    figure = px.line(
-        rows,
-        x="_year",
-        y="value",
-        line_group="_segment",
-        markers=True,
-        title=indicator["label"],
-        hover_data=[column for column in ("status", "source_release") if column in rows],
-        color_discrete_sequence=[COLORS["blue"]],
-    )
-    figure.update_traces(line={"color": COLORS["blue"], "width": 3}, marker={"size": 7})
+    figure = base_figure(title=indicator["label"], subtitle=f"France, {rows['period'].iloc[0]}–{rows['period'].iloc[-1]}")
+    add_line(figure, rows, name=indicator["label"], unit=indicator["unit"], digits=unit_digits(indicator["unit"]), segment="_segment")
+    year_axis(figure, rows["_year"])
     figure.update_yaxes(title=indicator["unit"])
-    figure.update_xaxes(tickformat=".0f")
-    figure = _base_figure(figure)
     return _add_series_discontinuity_markers(figure, rows, max_gap_years)
 
 
@@ -335,50 +287,31 @@ def _safety_nationality_view(view: str, population_group: str | None, category: 
 def _safety_nationality_figure(view: str, population_group: str | None, category: str):
     rows = _safety_nationality_view(view, population_group, category)
     if rows.empty or rows["value"].isna().all():
-        return _base_figure(px.line(title="Aucune donnée de nationalité disponible pour cette sélection"))
+        return empty_figure("Aucune donnée de nationalité disponible pour cette sélection")
     if view == "count":
-        figure = px.line(
-            rows,
-            x="_year",
-            y="value",
-            color="nationality",
-            line_dash="population_group",
-            markers=True,
-            title=f"{category} — nombre de personnes enregistrées",
-            labels={"nationality": "Nationalité", "population_group": "Population", "_year": "Année", "value": "Nombre"},
-            hover_data=[column for column in ("status", "source_release") if column in rows],
-            color_discrete_map={"Française": COLORS["blue"], "Étrangère": COLORS["teal"]},
-            line_dash_map={"Mis en cause": "solid", "Victimes enregistrées": "dot"},
-        )
+        figure = base_figure(title=f"{category} — nombre de personnes enregistrées", subtitle="France, selon la nationalité", height=500)
+        # Colour and symbol carry the nationality, the dash carries the population.
+        for (group, nationality), points in rows.groupby(["population_group", "nationality"]):
+            add_line(
+                figure, points.assign(break_id=""), name=f"{group} — nationalité {nationality.lower()}", unit="personnes", digits=0,
+                style=0 if nationality == "Française" else 1, dash="solid" if group == "Mis en cause" else "dot", legend=True,
+            )
         y_title = "Nombre de personnes"
     else:
         rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
         # A flagged break in the Insee context series must not be bridged.
         rows["_segment"] = rows["break_id"].ne("").groupby(rows["population_group"]).cumsum()
-        figure = px.line(
-            rows,
-            x="_year",
-            y="value",
-            color="population_group",
-            line_group="_segment",
-            markers=True,
-            title=f"{category} — part des personnes étrangères (%)",
-            labels={"population_group": "Population", "_year": "Année", "value": "Part (%)"},
-            hover_data=["status", "source_release"],
-            color_discrete_map={
-                "Mis en cause": COLORS["blue"],
-                "Victimes enregistrées": COLORS["teal"],
-                RESIDENT_POPULATION_LABEL: COLORS["muted"],
-            },
-        )
+        figure = base_figure(title=f"{category} — part des personnes étrangères", subtitle="France, personnes étrangères / (françaises + étrangères)", height=500)
+        for group, points in rows.groupby("population_group", sort=False):
+            context = group == RESIDENT_POPULATION_LABEL
+            add_line(
+                figure, points, name=group, unit="%", digits=1, value_name="Part", segment="_segment", legend=True,
+                style=NATIONALITY_STYLES.get(group, 3), width=2 if context else 3, dash="dash" if context else "solid",
+            )
         y_title = "Part des personnes étrangères (%)"
-    figure.update_traces(line={"width": 3}, marker={"size": 7})
+    year_axis(figure, rows["_year"])
     figure.update_yaxes(title=y_title, rangemode="tozero")
-    figure.update_xaxes(tickformat=".0f")
-    figure = _base_figure(figure)
-    figure.update_layout(legend={"title": None, "y": -0.12, "yanchor": "top", "x": 0, "xanchor": "left"})
     if view != "count":
-        figure.update_traces(line={"width": 2, "dash": "dash"}, selector={"name": RESIDENT_POPULATION_LABEL})
         context = rows[rows["population_group"].eq(RESIDENT_POPULATION_LABEL)]
         if not context.empty:
             figure = _add_series_discontinuity_markers(figure, context, 1, "population résidente")
@@ -387,7 +320,7 @@ def _safety_nationality_figure(view: str, population_group: str | None, category
 
 def _overview_page():
     if DATA.empty:
-        return _empty_state("du tableau de bord")
+        return empty_state("du tableau de bord")
 
     economy_cards = [_latest_card(indicator_id) for indicator_id in ("real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp")]
     migration_cards = [
@@ -402,12 +335,12 @@ def _overview_page():
     crime_cards = [_latest_card("recorded_safety", category="Homicides")]
     return html.Div(
         [
-            _panel(
+            panel(
                 [
                     html.Div("QUESTION OUVERTE", style={"fontSize": "11px", "fontWeight": 700, "letterSpacing": "1.5px", "color": COLORS["blue"]}),
                     html.H2("Comment la France évolue-t-elle ?", style={"margin": "8px 0", "fontSize": "30px"}),
                     html.P(
-                        "Comparez les indicateurs, leurs périodes et leurs sources. Les tendances peuvent diverger; "
+                        "Comparez les indicateurs, leurs périodes et leurs sources. Les tendances peuvent diverger ; "
                         "aucun score unique ne résume la trajectoire du pays.",
                         style={"maxWidth": "860px", "fontSize": "16px", "lineHeight": "1.6", "color": COLORS["muted"]},
                     ),
@@ -435,18 +368,16 @@ def _economy_page():
     ]
     return html.Div(
         [
-            _empty_state("économiques") if DATA.empty or not DATA["indicator_id"].isin(["public_debt_gdp", "real_gdp_per_capita", "employment_rate", "unemployment_rate"]).any() else html.Div(),
-            _panel(
+            empty_state("économiques") if DATA.empty or not DATA["indicator_id"].isin(["public_debt_gdp", "real_gdp_per_capita", "employment_rate", "unemployment_rate"]).any() else html.Div(),
+            panel(
                 [
                     html.H2("Économie et finances publiques", style={"marginTop": 0}),
                     html.P("Les séries distinguent l’activité moyenne, le marché du travail et l’endettement public.", style={"color": COLORS["muted"]}),
                     dcc.Dropdown(id="economy-indicator", options=options, value="real_gdp_per_capita", clearable=False, style={"maxWidth": "480px"}),
                 ]
             ),
-            _panel(dcc.Graph(id="economy-chart", config={"displaylogo": False}), marginTop="16px"),
-            html.Div(id="economy-source-note", style={"marginTop": "14px"}),
-            html.Button("Télécharger les données CSV", id="economy-download-button", n_clicks=0, style=BUTTON_STYLE),
-            dcc.Download(id="economy-download"),
+            panel(graph("economy-chart"), marginTop="16px"),
+            source_panel(html.Div(id="economy-source-note"), ("Télécharger les données (CSV)", "economy-download-button", "economy-download")),
         ]
     )
 
@@ -462,22 +393,20 @@ def _migration_page():
     ]
     return html.Div(
         [
-            _empty_state("de population et d’immigration") if DATA.empty or not DATA["indicator_id"].isin(["first_residence_titles", "valid_residence_titles", "immigrant_population_share", "foreign_population_share"]).any() else html.Div(),
-            _panel(
+            empty_state("de population et d’immigration") if DATA.empty or not DATA["indicator_id"].isin(["first_residence_titles", "valid_residence_titles", "immigrant_population_share", "foreign_population_share"]).any() else html.Div(),
+            panel(
                 [
                     html.H2("Population et immigration", style={"marginTop": 0}),
                     html.P(
                         "L’Insee distingue les immigrés (lieu de naissance et nationalité à la naissance) des étrangers (nationalité actuelle). "
-                        "Les premiers titres sont un flux annuel et les titres valides un stock administratif; aucun ne mesure le solde migratoire.",
+                        "Les premiers titres sont un flux annuel et les titres valides un stock administratif ; aucun ne mesure le solde migratoire.",
                         style={"color": COLORS["muted"], "maxWidth": "900px", "lineHeight": "1.55"},
                     ),
                     dcc.Dropdown(id="migration-indicator", options=options, value="first_residence_titles", clearable=False, style={"maxWidth": "480px"}),
                 ]
             ),
-            _panel(dcc.Graph(id="migration-chart", config={"displaylogo": False}), marginTop="16px"),
-            html.Div(id="migration-source-note", style={"marginTop": "14px"}),
-            html.Button("Télécharger les données CSV", id="migration-download-button", n_clicks=0, style=BUTTON_STYLE),
-            dcc.Download(id="migration-download"),
+            panel(graph("migration-chart"), marginTop="16px"),
+            source_panel(html.Div(id="migration-source-note"), ("Télécharger les données (CSV)", "migration-download-button", "migration-download")),
         ]
     )
 
@@ -497,13 +426,13 @@ def _crime_page():
     ]
     return html.Div(
         [
-            _empty_state("de sécurité") if crime.empty else html.Div(),
-            _panel(
+            empty_state("de sécurité") if crime.empty else html.Div(),
+            panel(
                 [
                     html.H2("Sécurité et délinquance enregistrée", style={"marginTop": 0}),
                     html.P(
                         "Les enregistrements ne couvrent pas tous les faits. Selon la catégorie, l’unité compte des victimes, "
-                        "des infractions, des véhicules ou des personnes mises en cause; ces unités ne s’additionnent pas.",
+                        "des infractions, des véhicules ou des personnes mises en cause ; ces unités ne s’additionnent pas.",
                         style={"color": COLORS["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
                     ),
                     html.Div(
@@ -516,13 +445,13 @@ def _crime_page():
                     ),
                 ]
             ),
-            _panel(dcc.Graph(id="crime-chart", config={"displaylogo": False}), marginTop="16px"),
-            html.Div(id="crime-source-note", style={"marginTop": "14px"}),
+            panel(graph("crime-chart"), marginTop="16px"),
+            source_panel(html.Div(id="crime-source-note"), ("Télécharger les données (CSV)", "crime-download-button", "crime-download")),
             html.H3("Caractéristiques selon la nationalité", style={"margin": "28px 0 12px"}),
-            _panel(
+            panel(
                 [
                     html.P(
-                        "La source SSMSI distingue ici la nationalité française et étrangère; elle ne fournit pas de pays d’origine détaillé. "
+                        "La source SSMSI distingue ici la nationalité française et étrangère ; elle ne fournit pas de pays d’origine détaillé. "
                         "Les personnes mises en cause ne sont pas nécessairement condamnées.",
                         style={"color": COLORS["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
                     ),
@@ -536,26 +465,25 @@ def _crime_page():
                     ),
                 ]
             ),
-            _panel(dcc.Graph(id="crime-nationality-chart", config={"displaylogo": False}), marginTop="16px"),
-            html.Div(id="crime-nationality-source-note", style={"marginTop": "14px"}),
-            html.Button("Télécharger les données CSV", id="crime-download-button", n_clicks=0, style=BUTTON_STYLE),
-            dcc.Download(id="crime-download"),
-            html.Button("Télécharger la ventilation par nationalité", id="crime-nationality-download-button", n_clicks=0, style=BUTTON_STYLE),
-            dcc.Download(id="crime-nationality-download"),
+            panel(graph("crime-nationality-chart"), marginTop="16px"),
+            source_panel(
+                html.Div(id="crime-nationality-source-note"),
+                ("Télécharger la ventilation par nationalité (CSV)", "crime-nationality-download-button", "crime-nationality-download"),
+            ),
         ]
     )
 
 
 def _international_page():
-    return international_layout(DATA, _panel, BUTTON_STYLE, COLORS)
+    return international_layout(DATA, panel, COLORS)
 
 
 def _availability_page():
-    return availability_layout(_panel, BUTTON_STYLE, COLORS)
+    return availability_layout(panel, COLORS)
 
 
 def _social_assistance_page():
-    return social_assistance_layout(DATA, _panel, BUTTON_STYLE, COLORS, INDICATORS)
+    return social_assistance_layout(DATA, panel, COLORS, INDICATORS)
 
 
 def _comparison_page():
@@ -575,13 +503,13 @@ def _comparison_page():
     ]
     return html.Div(
         [
-            _empty_state("comparatives") if DATA.empty else html.Div(),
-            _panel(
+            empty_state("comparatives") if DATA.empty else html.Div(),
+            panel(
                 [
                     html.H2("Comparer des trajectoires", style={"marginTop": 0}),
                     html.P(
                         "Cette vue aligne deux séries nationales sur leurs années communes et fixe la première année à 100. "
-                        "Les séries de sécurité peuvent aussi porter sur une région. La vue décrit des évolutions agrégées; "
+                        "Les séries de sécurité peuvent aussi porter sur une région. La vue décrit des évolutions agrégées ; "
                         "elle ne démontre pas un lien de cause à effet.",
                         style={"color": COLORS["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
                     ),
@@ -617,27 +545,14 @@ def _comparison_page():
                     ),
                 ]
             ),
-            _panel(dcc.Graph(id="comparison-chart", config={"displaylogo": False}), marginTop="16px"),
-            html.Div(id="comparison-source-note", style={"marginTop": "14px"}),
-            html.Button("Télécharger la comparaison CSV", id="comparison-download-button", n_clicks=0, style=BUTTON_STYLE),
-            dcc.Download(id="comparison-download"),
+            panel(graph("comparison-chart"), marginTop="16px"),
+            source_panel(html.Div(id="comparison-source-note"), ("Télécharger la comparaison (CSV)", "comparison-download-button", "comparison-download")),
         ]
     )
 
 
-BUTTON_STYLE = {
-    "marginTop": "14px",
-    "background": COLORS["blue"],
-    "color": "white",
-    "border": 0,
-    "borderRadius": "8px",
-    "padding": "11px 16px",
-    "fontWeight": 600,
-    "cursor": "pointer",
-}
-
-TAB_STYLE = {"padding": "13px 17px", "fontWeight": 600, "color": COLORS["muted"]}
-TAB_SELECTED_STYLE = {"padding": "13px 17px", "fontWeight": 700, "color": COLORS["blue"], "borderTop": f"3px solid {COLORS['blue']}"}
+TAB_STYLE = {"padding": "12px 13px", "fontSize": "14px", "fontWeight": 600, "color": COLORS["muted"]}
+TAB_SELECTED_STYLE = {"padding": "12px 13px", "fontSize": "14px", "fontWeight": 700, "color": COLORS["blue"], "borderTop": f"3px solid {COLORS['blue']}"}
 
 app = Dash(__name__)
 app.title = "La France en données"
@@ -674,22 +589,26 @@ def observe_request(response):
 
 app.layout = html.Div(
     [
+        _demo_banner(),
         html.Header(
             [
-                html.Div("FRANCE / INDICATEURS", style={"fontSize": "11px", "fontWeight": 700, "letterSpacing": "1.8px", "color": COLORS["teal"]}),
+                html.Div("FRANCE / INDICATEURS", style={"fontSize": "11px", "fontWeight": 700, "letterSpacing": "1.8px", "color": COLORS["muted"]}),
                 html.H1("La France en données", style={"margin": "6px 0 4px", "fontSize": "30px"}),
                 html.Div("Des séries vérifiables, des définitions visibles, des conclusions ouvertes.", style={"color": COLORS["muted"]}),
                 html.Div(
-                    f"Version des données : {DATASET_METADATA['dataset_version']} · Dernier rafraîchissement : {DATASET_METADATA['built_at']}",
+                    f"Données préparées le {french_date(DATASET_METADATA['built_at'])}"
+                    if DATASET_METADATA["built_at"] != "indisponible" else "Date de préparation des données indisponible",
+                    title=_dataset_version_text(),
                     style={"color": COLORS["muted"], "fontSize": "12px", "marginTop": "8px"},
                 ),
             ],
-            style={"maxWidth": "1220px", "margin": "0 auto", "padding": "24px 24px 14px"},
+            className="fdv-container fdv-header",
         ),
         html.Main(
             dcc.Tabs(
                 id="dashboard-tabs",
                 value="overview",
+                mobile_breakpoint=0,
                 colors={"border": COLORS["line"], "primary": COLORS["blue"], "background": COLORS["paper"]},
                 children=[
                     dcc.Tab(label="Vue d’ensemble", value="overview", children=[_overview_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
@@ -697,7 +616,7 @@ app.layout = html.Div(
                     dcc.Tab(label="Éducation", value="education", children=[education_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Niveau de vie", value="filosofi", children=[filosofi_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Religion", value="religion", children=[religion_layout(COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
-                    dcc.Tab(label="Opinions et confiance", value="surveys", children=[survey_layout(INDICATORS, COLORS, BUTTON_STYLE)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+                    dcc.Tab(label="Opinions et confiance", value="surveys", children=[survey_layout(INDICATORS, COLORS)], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Aides sociales", value="social-assistance", children=[_social_assistance_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Population et immigration", value="migration", children=[_migration_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                     dcc.Tab(label="Sécurité", value="crime", children=[_crime_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
@@ -706,11 +625,15 @@ app.layout = html.Div(
                     dcc.Tab(label="Disponibilité des données", value="availability", children=[_availability_page()], style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
                 ],
             ),
-            style={"maxWidth": "1220px", "margin": "0 auto", "padding": "0 24px 40px"},
+            className="fdv-container fdv-main",
         ),
         html.Footer(
-            "Conçu pour une lecture descriptive. Sources et limites sont indiquées au niveau de chaque indicateur.",
-            style={"maxWidth": "1220px", "margin": "0 auto", "padding": "0 24px 28px", "color": COLORS["muted"], "fontSize": "12px"},
+            [
+                html.Div("Conçu pour une lecture descriptive. Sources et limites sont indiquées au niveau de chaque indicateur."),
+                html.Div(_dataset_version_text(), style={"marginTop": "4px"}),
+            ],
+            className="fdv-container fdv-footer",
+            style={"color": COLORS["muted"], "fontSize": "12px"},
         ),
     ],
     style={"background": COLORS["paper"], "minHeight": "100vh", "color": COLORS["ink"], "fontFamily": "Arial, sans-serif"},
@@ -718,7 +641,7 @@ app.layout = html.Div(
 
 @app.callback(Output("economy-chart", "figure"), Output("economy-source-note", "children"), Input("economy-indicator", "value"))
 def update_economy_chart(indicator_id):
-    return _series_figure(indicator_id), _panel(_source_note(indicator_id))
+    return _series_figure(indicator_id), _source_note(indicator_id)
 
 
 @app.callback(
@@ -861,38 +784,40 @@ def update_social_assistance(profile_dimension):
 
 @app.callback(Output("migration-chart", "figure"), Output("migration-source-note", "children"), Input("migration-indicator", "value"))
 def update_migration_chart(indicator_id):
-    return _series_figure(indicator_id), _panel(_source_note(indicator_id))
+    return _series_figure(indicator_id), _source_note(indicator_id)
 
 
 @app.callback(Output("crime-chart", "figure"), Output("crime-source-note", "children"), Input("crime-category", "value"), Input("crime-geography", "value"), Input("crime-metric", "value"))
 def update_crime_chart(category, geography, metric):
     if DATA.empty:
-        return _base_figure(px.line(title="Les données locales ne sont pas préparées")), _panel(_source_note("recorded_safety"))
+        return empty_figure("Données de sécurité indisponibles", EMPTY_MESSAGE), _source_note("recorded_safety")
     rows = DATA[(DATA["indicator_id"].eq("recorded_safety")) & DATA["category"].eq(category) & DATA["geography_id"].eq(geography)].sort_values("period")
     if rows.empty:
-        figure = _base_figure(px.line(title="Aucune observation disponible pour cette sélection"))
-        return figure, _panel(_source_note("recorded_safety"))
+        return empty_figure("Aucune observation disponible pour cette sélection"), _source_note("recorded_safety")
+    count_unit = rows["count_unit"].iloc[0]
     if metric == "count":
-        y_column = "count"
-        y_title = f"Nombre — unité : {rows['count_unit'].iloc[0]}"
+        unit = COUNT_UNIT_PLURALS.get(count_unit, count_unit)
+        y_column, y_title, digits = "count", f"Nombre de {unit}", 0
     else:
-        y_column = "value"
-        y_title = rows["unit"].iloc[-1]
-    title = f"{category} — {rows['geography_name'].iloc[0]}"
-    figure = px.line(rows, x="period", y=y_column, markers=True, title=title)
-    figure.update_traces(line={"color": COLORS["blue"], "width": 3}, marker={"size": 7})
-    figure.update_yaxes(title=y_title)
+        y_column, unit = "value", rows["unit"].iloc[-1]
+        y_title, digits = f"{COUNT_UNIT_PLURALS.get(count_unit, count_unit).capitalize()} {unit}", unit_digits(unit, rows["value"])
+    rows = rows.assign(_year=pd.to_numeric(rows["period"], errors="coerce"))
+    figure = base_figure(title=f"{category} — {rows['geography_name'].iloc[0]}", subtitle=f"{y_title}, faits enregistrés par la police et la gendarmerie")
+    add_line(figure, rows, name=category, unit=unit, digits=digits, y=y_column, value_name="Nombre" if metric == "count" else "Taux")
+    year_axis(figure, rows["_year"])
+    figure.update_yaxes(title=y_title, rangemode="tozero")
+    denominator_year = str(rows["denominator_year"].iloc[-1]).replace("varies by region", "variable selon la région")
     note = html.Div(
         [
             _source_note("recorded_safety"),
             html.P(
                 f"Unité de compte de cette série : {rows['count_unit'].iloc[0]}. "
-                f"Millésime du dénominateur : {rows['denominator_year'].iloc[-1]}.",
+                f"Millésime du dénominateur : {denominator_year}.",
                 style={"marginBottom": 0, "fontSize": "13px", "color": COLORS["muted"]},
             ),
         ]
     )
-    return _base_figure(figure), _panel(note)
+    return figure, note
 
 
 @app.callback(
@@ -918,7 +843,7 @@ def update_crime_nationality_chart(view, population_group, category):
         paragraphs.append(
             "Homicides : selon le SSMSI, la somme de ce fichier ne coïncide pas avec le total national publié, qui fait foi."
         )
-    return figure, _panel([*(html.P(text, style=note_style) for text in paragraphs), *sources])
+    return figure, html.Div([*(html.P(text, style=note_style) for text in paragraphs), *sources])
 
 
 def _foreign_share_notes(population_group: str | None, category: str) -> list[str]:
@@ -926,12 +851,12 @@ def _foreign_share_notes(population_group: str | None, category: str) -> list[st
     notes = [
         "Calcul : personnes étrangères / (personnes françaises + étrangères), pour la même année, la même catégorie "
         "et la même population. Les fichiers SSMSI du 29 janvier 2026 ne comportent pas de modalité « nationalité inconnue » "
-        "et leur documentation ne précise pas le traitement de ces cas; les deux groupes y totalisent l’ensemble publié. "
+        "et leur documentation ne précise pas le traitement de ces cas ; les deux groupes y totalisent l’ensemble publié. "
         "Si l’une des deux valeurs n’est pas publiée, la part n’est pas calculée.",
         "Cette part n’est ni un rapport de risque ni un taux de délinquance. Des personnes enregistrées peuvent ne pas "
-        "résider en France; elles ne figurent alors pas dans la population résidente. L’âge et le sexe, le lieu de "
+        "résider en France ; elles ne figurent alors pas dans la population résidente. L’âge et le sexe, le lieu de "
         "résidence, la situation socio-économique, le signalement et l’activité policière peuvent différer entre les "
-        "groupes; leur effet n’est pas mesuré ici. Mis en cause ne signifie pas condamné.",
+        "groupes ; leur effet n’est pas mesuré ici. Mis en cause ne signifie pas condamné.",
     ]
     rows = _safety_nationality_view("share", population_group, category)
     if rows.empty:
@@ -949,10 +874,10 @@ def _foreign_share_notes(population_group: str | None, category: str) -> list[st
     context_note = "Repère en tirets : part des étrangers dans la population résidente (Insee), pour la même année"
     years_without_context = sorted(set(shares["period"]) - set(context["period"]))
     if years_without_context:
-        context_note += f"; aucune valeur pour {', '.join(years_without_context)}, sans extrapolation"
+        context_note += f" ; aucune valeur pour {', '.join(years_without_context)}, sans extrapolation"
     provisional = context.loc[context["status"].eq("provisoire"), "period"].tolist()
     if provisional:
-        context_note += f"; valeur provisoire pour {', '.join(provisional)}"
+        context_note += f" ; valeur provisoire pour {', '.join(provisional)}"
     notes.append(f"{context_note}.")
     return notes
 
@@ -1085,13 +1010,13 @@ def update_international_period_options(indicator_id, country_codes=None, year_r
 def update_international_view(indicator_id, country_codes, period, year_range=None):
     indicator_id = indicator_id or next(iter(INTERNATIONAL_INDICATORS))
     country_codes = default_country_codes(DATA, "all") if country_codes is None else country_codes
-    figure = _base_figure(build_international_figure(DATA, indicator_id, country_codes, year_range))
+    figure = build_international_figure(DATA, indicator_id, country_codes, year_range)
     period = period or latest_period(DATA, indicator_id, country_codes, year_range)
     selected_data = DATA
     if year_range and "period" in DATA:
         selected_data = DATA[pd.to_numeric(DATA["period"], errors="coerce").between(*year_range)]
-    table = international_table(selected_data, indicator_id, country_codes, period, _format_number, COLORS)
-    note = _panel(international_source_note(selected_data, indicator_id, country_codes, COLORS))
+    table = international_table(selected_data, indicator_id, country_codes, period, format_number, COLORS)
+    note = international_source_note(selected_data, indicator_id, country_codes, COLORS)
     return figure, table, note
 
 @app.callback(
@@ -1132,7 +1057,7 @@ def update_availability_view(country_codes, focus, area_id):
     valid_focus = {option["value"] for option in focus_options}
     focus = focus if focus in valid_focus else focus_options[0]["value"]
     summary = render_availability_summary(country_codes, focus, COLORS)
-    figure = _base_figure(build_availability_figure(country_codes, COLORS, area_id))
+    figure = build_availability_figure(country_codes, COLORS, area_id)
     matrix = render_availability_matrix(country_codes, COLORS, area_id)
     details = render_availability_details(country_codes, focus, COLORS)
     return summary, figure, matrix, details
@@ -1172,8 +1097,7 @@ def _build_comparison(series_a, series_b, category, geography, metric):
         DATA, series_a, series_b, category, geography, metric
     )
     if error and comparison.empty:
-        figure = _base_figure(px.line(title=error))
-        return comparison, figure, _panel(
+        return comparison, empty_figure(error, "Aucune comparaison à afficher."), html.Div(
             [
                 html.P(error, style={"marginTop": 0}),
                 html.P(
@@ -1183,19 +1107,26 @@ def _build_comparison(series_a, series_b, category, geography, metric):
                 ),
             ]
         )
-    long = pd.concat(
-        [
-            comparison[["period", "series_a_index"]].rename(columns={"series_a_index": "index"}).assign(series=label_a),
-            comparison[["period", "series_b_index"]].rename(columns={"series_b_index": "index"}).assign(series=label_b),
-        ],
-        ignore_index=True,
-    )
-    figure = px.line(long, x="period", y="index", color="series", markers=True, title="Évolutions relatives sur la période commune")
-    figure.update_traces(line={"width": 3}, marker={"size": 7})
-    figure.update_yaxes(title="Index (première année commune = 100)")
     base_period = comparison["period"].iloc[0]
+    figure = base_figure(
+        title="Évolutions relatives sur la période commune",
+        subtitle=f"Indice, {base_period} = 100. Lecture descriptive, sans lien de cause à effet démontré.",
+    )
+    for index, (side, label) in enumerate((("series_a", label_a), ("series_b", label_b))):
+        unit = str(comparison[f"{side}_unit"].iloc[0])
+        values = comparison[f"{side}_value"]
+        rows = comparison[["period", f"{side}_index"]].assign(
+            status=comparison[f"{side}_status"],
+            _value=[f"{format_number(value, unit_digits(unit, values))} {unit}" for value in values],
+        )
+        add_line(
+            figure, rows, name=label, unit="", digits=1, style=index, x="period", y=f"{side}_index",
+            value_name="Indice", extra=(("Valeur", "_value"),), legend=True,
+        )
+    year_axis(figure, comparison["period"])
+    figure.update_yaxes(title=f"Indice ({base_period} = 100)")
     summary = html.P(
-        f"{len(comparison)} années communes, de {comparison['period'].iloc[0]} à {comparison['period'].iloc[-1]}; "
+        f"{len(comparison)} années communes, de {comparison['period'].iloc[0]} à {comparison['period'].iloc[-1]}\u202f; "
         f"chaque série vaut 100 en {base_period}. Les valeurs brutes et leurs unités restent disponibles au téléchargement.",
         style={"marginTop": 0},
     )
@@ -1203,8 +1134,8 @@ def _build_comparison(series_a, series_b, category, geography, metric):
     for column, label in (("series_a_status", f"série A, {label_a}"), ("series_b_status", f"série B, {label_b}")):
         flagged = comparison[~comparison[column].fillna("").isin(["published", "final or not marked provisional", ""])]
         if not flagged.empty:
-            statuses = "; ".join(
-                f"{status} ({', '.join(group['period'])})" for status, group in flagged.groupby(column)
+            statuses = " ; ".join(
+                f"{describe_status(status)} ({', '.join(group['period'])})" for status, group in flagged.groupby(column)
             )
             flagged_status.append(f"{label} : {statuses}")
     source_status_note = html.P(
@@ -1218,7 +1149,7 @@ def _build_comparison(series_a, series_b, category, geography, metric):
     )
     comparison_caveat = html.P(error, style={"fontSize": "13px", "color": COLORS["muted"]}) if error else html.Div()
     notes = html.Div([summary, comparison_caveat, source_status_note, limitation, _source_note(series_a), _source_note(series_b)])
-    return comparison, _base_figure(figure), _panel(notes)
+    return comparison, figure, notes
 
 
 @app.callback(

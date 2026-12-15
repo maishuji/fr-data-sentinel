@@ -32,21 +32,22 @@ class SurveyUITests(unittest.TestCase):
         self.assertEqual(str(figure.data[1].x[0])[:10], "2025-04-01")
         self.assertEqual(figure.layout.yaxis.title.text, "solde d’opinion (points)")
 
-    def test_empty_chart_and_note_explain_how_to_prepare_camme(self):
+    def test_empty_chart_and_note_do_not_expose_operator_commands(self):
         unavailable = self.frame.assign(survey_id="another_survey")
         figure = build_survey_figure(unavailable, "survey_consumer_confidence", INDICATORS, COLORS)
         note = str(survey_source_note(unavailable, "survey_consumer_confidence", INDICATORS))
 
-        self.assertIn("Données Camme absentes", figure.layout.annotations[0].text)
+        self.assertIn("enquête Camme", figure.layout.annotations[0].text)
         self.assertFalse(figure.layout.xaxis.visible)
         self.assertFalse(figure.layout.yaxis.visible)
-        self.assertIn("--source insee_camme", note)
-        self.assertIn("make prepare-data", note)
+        self.assertIn("pas encore disponibles", note)
+        self.assertNotIn("--source", note)
+        self.assertNotIn("make ", note)
 
     def test_source_note_explains_population_method_and_lack_of_per_wave_sample(self):
         note = str(survey_source_note(self.frame, "survey_consumer_confidence", INDICATORS))
         self.assertIn("Ménages de France métropolitaine", note)
-        self.assertIn("telephone", note)
+        self.assertIn("téléphone", note)
         self.assertIn("taille d’échantillon", note)
         self.assertIn(INDICATORS["survey_consumer_confidence"]["source_url"], note)
 
@@ -66,7 +67,7 @@ class SurveyUITests(unittest.TestCase):
         self.assertIn("Pour 2025 seulement", note)
         self.assertIn("Source : Baromètre d'opinion Drees", note)
         empty = build_survey_figure(self.frame, "survey_drees_poverty_past", INDICATORS, COLORS)
-        self.assertIn("Données DREES absentes", empty.layout.annotations[0].text)
+        self.assertIn("baromètre DREES", empty.layout.annotations[0].text)
 
     def test_layout_has_survey_tab_controls_and_csv_download(self):
         client = app.server.test_client()

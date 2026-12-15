@@ -77,8 +77,11 @@ class DashboardTests(unittest.TestCase):
         figure = build_education_figure(frame, "education_primary_age_foreign_share", COLORS)
         self.assertEqual(list(figure.data[0].y), ["Île-de-France"])
         self.assertEqual(list(figure.data[0].x), [6.0])
+        self.assertEqual(figure.layout.shapes[0].x0, 4.0)
+        self.assertIn("France : 4,0", figure.layout.annotations[0].text)
+        self.assertIn("Incertitude d’échantillonnage non affichée", figure.layout.title.text.replace("<br>", " "))
         summary = str(education_national_summary(frame, "education_primary_age_foreign_share", COLORS))
-        self.assertIn("4.00 %", summary)
+        self.assertIn("4,0 %", summary)
         self.assertIn("Numérateur pondéré", summary)
 
     def test_religion_snapshot_download_callbacks_export_expected_csvs(self):
@@ -216,14 +219,13 @@ class DashboardTests(unittest.TestCase):
         )
         figure = build_international_figure(frame, "international_gdp_per_capita_ppp", ["FR", "TW"])
 
-        self.assertEqual(figure.layout.legend.title.text, "Pays")
-        custom_data = str([trace.customdata for trace in figure.data])
-        self.assertIn("Taiwan (ROC)", custom_data)
-        self.assertNotIn("Taiwan, Republic of China", custom_data)
-        self.assertNotIn("Province of China", custom_data)
+        self.assertEqual({trace.name for trace in figure.data}, {"France", "Taiwan (ROC)"})
+        shown = str(figure.data)
+        self.assertNotIn("Taiwan, Republic of China", shown)
+        self.assertNotIn("Province of China", shown)
         for trace in figure.data:
-            self.assertIn("%{fullData.name}", trace.hovertemplate)
-            self.assertIn("Valeur : %{y:.2f}", trace.hovertemplate)
+            self.assertIn(trace.name, trace.hovertemplate)
+            self.assertIn("Valeur : %{y:,.0f}", trace.hovertemplate)
             self.assertNotIn("source_", trace.hovertemplate)
             self.assertNotIn("status", trace.hovertemplate)
             self.assertTrue(trace.hovertemplate.endswith("<extra></extra>"))

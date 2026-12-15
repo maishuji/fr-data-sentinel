@@ -25,7 +25,7 @@ class FilosofiUITests(unittest.TestCase):
 
     def test_national_summary_and_source_note_surface_vintage_and_break(self):
         summary = filosofi_national_summary(self.data, "filosofi_poverty_rate", COLORS)
-        self.assertIn("15.9 %", str(summary))
+        self.assertIn("15,9 %", str(summary))
         self.assertIn("Filosofi 2", str(filosofi_source_note()))
         note = str(filosofi_source_note())
         self.assertIn("rupture méthodologique", note)

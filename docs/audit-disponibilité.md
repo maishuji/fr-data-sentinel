@@ -20,7 +20,7 @@ Les liens de la matrice mènent aux sources et aux réserves détaillées par pa
 | Emploi public — 2e génération | ? | ? | ? | ? |
 | Délinquance par nationalité | [L](#tw-4) | [L](#jp-2) | [L](#kr-4) | ? |
 | Délinquance par origine / génération | [P](#tw-4) | [P](#jp-2) | ? | ? |
-| Appariement individuel immigration × crime | ? | ? | ? | ? |
+| Accès aux données individuelles appariées (accès sécurisé) | ? | ? | ? | ? |
 | Emploi des administrations publiques / emploi total | ? | [D](#jp-5) | ? | ? |
 | Emploi public / privé | [L](#tw-5) | [P](#jp-5) | ? | ? |
 | Part des fonctionnaires statutaires | ? | [P](#jp-6) | ? | ? |

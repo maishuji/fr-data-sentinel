@@ -11,11 +11,12 @@ and recorded offenses are not all crime.
 
 | Page | Headline measures | Supporting views |
 | --- | --- | --- |
-| Economy and public finances | Real GDP per capita; employment; unemployment; public debt/GDP | None |
+| Economy and public finances | Real GDP per capita; employment; unemployment; HICP inflation; public debt/GDP | None |
 | Population and migration | Immigrant share; foreign-national share; first residence titles; valid-title stock | Immigrant and foreign-national counts |
-| Safety | SSMSI recorded-offense categories with counts and compatible rates | Victims and persons “mis en cause” by French/foreign nationality |
+| Safety | SSMSI recorded-offense categories with counts and compatible rates; recorded homicide victims per 100,000 inhabitants | Victims and persons “mis en cause” by French/foreign nationality |
 | Social assistance — RSA | Share of the resident population covered by RSA | Covered-person count; adult-beneficiary profiles; ten-year year-end presence and seniority; annual RSA exit share |
 | Living standards and poverty | Filosofi 2 median living standard; poverty rate at 60% of metropolitan median | France métropolitaine, regions and departments; 2023 snapshot |
+| National context series | Life expectancy at birth; EU-SILC at-risk-of-poverty rate; tertiary attainment (25–34); early leavers (18–24); housing cost overburden | Life expectancy of women and men |
 
 The count series remain available because they answer a different question from
 shares. They are supporting views, not additional headline judgements.
@@ -45,6 +46,71 @@ The **Niveau de vie** tab displays an Insee Filosofi 2 snapshot for income year 
 | `filosofi_poverty_rate` | Published poverty rate at 60% of the metropolitan median | France métropolitaine, regions and departments; 2023 |
 
 This is a single-vintage snapshot, not a trend. The 2021 Filosofi and 2023 Filosofi 2 methods are not comparable. Commune rates are not displayed because most are suppressed. Department labels use the 2026 department-code mapping from the official French geographic API (`geo.api.gouv.fr`); the Filosofi level and code remain preserved in the exported rows. The data are attributed to Insee under Licence Ouverte 2.0, with income year, source release and retrieval metadata retained; see the [source audit](filosofi-source-audit.md) and [research roadmap](research-roadmap.md).
+
+## National context series
+
+National annual series for France. Dataset codes, dimensions and units were
+checked against the live Eurostat API on 15 December 2026. The archive starts in
+2000, like the other Eurostat series of the project.
+
+| Indicator | Eurostat dataset and filters | Unit | Values | Flags in this release |
+| --- | --- | --- | --- | --- |
+| `life_expectancy_birth_total`, `_women`, `_men` | `demo_mlexpec`; `age=Y_LT1`, `sex=T/F/M` | years | 2000–2024 | breaks 2012, 2014; 2023–2024 provisional |
+| `hicp_inflation_rate` | `prc_hicp_ainr`; `unit=RCH_A_AVG`, `coicop18=TOTAL` | % annual average change | 2000–2025 | none |
+| `at_risk_of_poverty_rate` | `ilc_li02`; `statinfo=MED_EI`, `rskpovth=B_60`, `unit=PC` | % of people in private households | 2000–2025, 2003 missing | breaks 2001, 2004, 2020, 2022 |
+| `tertiary_attainment_25_34` | `edat_lfse_03`; `isced11=ED5-8`, `age=Y25-34` | % of people aged 25–34 | 2000–2025 | breaks 2003, 2013, 2014, 2021, 2024 |
+| `early_leavers_18_24` | `edat_lfse_14`; `wstatus=POP`, `age=Y18-24` | % of people aged 18–24 | 2000–2025 | breaks 2003, 2013, 2014, 2021, 2024; definition differs since 2021 |
+| `housing_cost_overburden_rate` | `ilc_lvho07a`; `rskpovth=TOTAL`, `age=TOTAL` | % of people in private households | 2004–2025, 2021 missing | breaks 2020, 2022 |
+
+Every flag is kept in `status`. A break flag, or a change in the "definition
+differs" flag, also sets `break_id`, so charts start a new segment there. A
+break published on a year without a value moves to the next observed year.
+Missing years stay absent; nothing is interpolated.
+
+**Coverage.** Eurostat's metadata explain some of the breaks: EU-SILC added
+Guadeloupe, Martinique, French Guiana and Réunion in 2022 (Mayotte is excluded);
+the Labour Force Survey added those four departments in 2014 and Mayotte in 2024;
+mortality data exclude Saint-Barthélemy from 2012 and include Mayotte from 2014.
+The reason for the other breaks was not established.
+
+**Inflation.** `prc_hicp_aind` is frozen since February 2026, so the series uses
+its ECOICOP version 2 successor, `prc_hicp_ainr`. The international view keeps the
+IMF WEO series `international_inflation`. Over 2000–2025 the two agree for France
+within rounding (largest gap 0.041 points; Eurostat publishes one decimal). They
+are not merged: the WEO file also holds projections from 2026.
+
+**Two poverty rates, not interchangeable.** `at_risk_of_poverty_rate` is a survey
+estimate (EU-SILC) with a national median threshold; its year is the survey year
+and incomes are those of the previous calendar year. `filosofi_poverty_rate` comes
+from tax and social records and is labelled by income year. Do not subtract,
+average or chain them.
+
+### Homicide rate
+
+`homicide_victims_rate` is calculated by the project from archived sources:
+
+```text
+SSMSI homicide victims recorded in year N, sum of the 18 regions
+/ Insee resident population at 1 January N (series 001641607) × 100,000
+```
+
+- **Numerator: coherent.** All 18 regions have a count for every year. Their sum
+  equals the national total in the SSMSI victims file for 2016–2024. For 2025 the
+  regional file (25 June 2026) gives 975 and the older victims file
+  (29 January 2026) gives 998; the later file is used.
+- **Regional denominators: not coherent.** The SSMSI file repeats the 2023 census
+  population for 2024 and 2025, and the 2017 population for Mayotte in every year.
+  The existing "France (somme des régions)" aggregate of `recorded_safety`
+  therefore mixes population years, as its `denominator_year` states. It is
+  unchanged.
+- **Denominator used.** The Insee series covers the same territory, Mayotte
+  included, with one value per year. It is archived from 2018, so 2016 and 2017
+  are omitted. The 2023–2025 populations are provisional, and so are those rates.
+- **Effect.** The two methods differ by less than 0.5%: 1.421 against 1.426 per
+  100,000 in 2025.
+- **Scope.** SSMSI includes intentional assaults resulting in death and excludes
+  attempts. Eurostat's intentional-homicide series (`crim_off_cat`) is narrower:
+  882 victims and 1.28 per 100,000 in 2024, against 976 and 1.43 here.
 
 ## Education and nationality indicators
 

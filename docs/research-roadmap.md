@@ -40,14 +40,6 @@ Filosofi living standards do not measure housing costs, individual wages or curr
 
 **Status: proposed; not started under this roadmap.** Audit existing population, immigrant/foreign-national, migration-flow and age-structure measures for definitions, coverage, breaks and viable territorial/time comparisons. Formulate hypotheses in testable terms and include evidence that could disconfirm them. No single proxy or aggregate demographic trend establishes an intention or outcome described as population replacement; distinguish nationality, birthplace, immigrant status, residence and migration flows as the source permits.
 
-### 4. Food consumption and religiously certified products
-
-**Status: proposed; not started under this roadmap.** Investigate whether comparable time series exist for halal products, pork and chicken. Distinguish sales, household purchases, apparent food availability and reported consumption; record per-capita denominators, survey questions, certification definitions, price changes, imports, retail coverage and methodology changes. Representative surveys may complement market/purchase data if sampling and question wording are documented and repeated comparably. These measures describe markets or reported practices; they do not identify consumers' nationality, origin or religion and cannot independently establish demographic change.
-
-### 5. Places of worship
-
-**Status: proposed; not started under this roadmap.** Audit possible inventories and administrative, parliamentary, heritage, and religious-organization sources for mosques/prayer rooms, synagogues, Buddhist temples, Christian places and other traditions. Define whether the unit is an active place of worship, association, historic building or multipurpose room; record closures, openings, reuse, source date and coverage. The preliminary OPR source describes a participatory inventory of religious buildings across religions and periods, with over 70,000 entries/items reported, but this is not by itself a historical count by religion or a count of currently active worship sites. Do not infer believer counts or population composition directly from building counts.
-
 ## Decision gates and deliverables
 
 For each candidate, complete these gates in order:

@@ -348,6 +348,7 @@ def validate_survey_observations(frame: pd.DataFrame) -> None:
 def validate_context_observations(frame: pd.DataFrame) -> None:
     """Validate the national context series: scope, units, ranges and visible breaks."""
     sources = {spec["indicator_id"]: source_id for source_id, spec in EUROSTAT_CONTEXT_SERIES.items()}
+    sources["homicide_victims_rate"] = "ssmsi_regional_2025"
     rows = frame[frame["indicator_id"].isin(sources)]
     for indicator_id, series in rows.groupby("indicator_id"):
         values = pd.to_numeric(series["value"], errors="coerce")
@@ -368,6 +369,16 @@ def validate_context_observations(frame: pd.DataFrame) -> None:
         )
         if not all(expected):
             raise ValueError(f"Context observations have incompatible semantics: {indicator_id}.")
+
+    homicides = rows[rows["indicator_id"].eq("homicide_victims_rate")]
+    if homicides.empty:
+        return
+    counts = pd.to_numeric(homicides["count"], errors="coerce")
+    denominators = pd.to_numeric(homicides["denominator_value"], errors="coerce")
+    differences = (counts / denominators * 100_000 - pd.to_numeric(homicides["value"])).abs()
+    same_year = homicides["denominator_reference_date"].eq(homicides["period"].astype(str) + "-01-01")
+    if not differences.le(1e-9).all() or not same_year.all():
+        raise ValueError("Homicide rate does not match its count and same-year population.")
 
 
 def validate_international_observations(frame: pd.DataFrame) -> None:

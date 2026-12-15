@@ -1,0 +1,84 @@
+# Running and refreshing the dashboard
+
+## Serve existing data
+
+`make run` starts the app from the existing `data/gold/indicators.csv`. It does
+not rebuild anything, and stops with instructions when that file is missing. To
+rebuild Gold from downloaded files first:
+
+```bash
+make prepare-data
+make run
+```
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `DASH_PORT` | `8050` | HTTP port |
+| `DASH_HOST` | `0.0.0.0` | Listening address; `make demo` uses `DEMO_HOST`, `127.0.0.1` by default |
+| `FRANCE_DASHBOARD_DATA_DIR` | `data/gold` | Directory holding `indicators.csv` and `manifest.json`; when set, the app never falls back to `data/processed/` |
+
+## Download and prepare
+
+`make data` downloads every registered public release, then writes the Silver
+and Gold tables. Downloads total about 550 MB, of which about 488 MB is the
+Insee 2021 census file. `data/` is ignored by Git.
+
+- `data/bronze/`: source files as downloaded, with URL, retrieval time, licence
+  and SHA-256 in `manifest.json`.
+- `data/silver/`: normalized observations.
+- `data/gold/`: the table read by the app, its manifest with a content-derived
+  dataset version, and the generated indicator catalogue.
+- `data/processed/`: compatibility copy kept during migration.
+
+`make prepare-data` is strict. It requires valid local archives for Insee
+Camme, the DREES opinion barometer and four RSA inputs, and keeps the previous
+Gold output if any of them is missing or invalid. Fetch only these with:
+
+```bash
+uv run --locked python scripts/fetch_data.py \
+  --source insee_camme \
+  --source drees_barometer \
+  --source drees_rsa_national \
+  --source drees_rsa_profiles \
+  --source drees_rsa_eniacrams_trajectories \
+  --source insee_population_monthly_rsa
+```
+
+For exploration only, this command accepts incomplete data. Do not publish its
+output:
+
+```bash
+uv run --locked python scripts/prepare_data.py --allow-partial
+```
+
+To archive a fresh copy of every source even when one already exists:
+
+```bash
+uv run --locked python scripts/fetch_data.py --refresh
+make prepare-data
+```
+
+`make refresh-data` performs both steps through the runner shared with Airflow
+and Docker Compose, and logs events to `data/logs/refresh.jsonl`.
+
+## Docker Compose
+
+```bash
+make compose-up       # http://localhost:8050, with data/ mounted read-only
+make compose-down
+make compose-refresh  # optional pipeline profile; writes to data/
+```
+
+Compose is intended for local development and recovery.
+
+## Container, K3s and Airflow
+
+Build the image for the target architecture and publish it with an immutable
+tag. The Helm chart mounts the published Gold data read-only and exposes the app
+through an optional ingress. Kubernetes readiness and liveness probes use
+`/healthz`; `/metrics` exposes Prometheus metrics. See the
+[K3s guide](../deploy/k3s/README.md) for Raspberry Pi prerequisites and
+installation, and the [Airflow notes](../dags/README.md) for the weekly DAG.
+
+Neither the K3s deployment nor the Airflow DAG has been validated on a
+production host.

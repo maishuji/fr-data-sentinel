@@ -12,7 +12,7 @@ import pandas as pd
 import plotly.express as px
 from flask import Response, g, request
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
-from dash import Dash, Input, Output, State, dcc, html
+from dash import Dash, Input, Output, State, dcc, html, no_update
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
@@ -20,7 +20,7 @@ from france_dashboard.catalog import INDICATORS, REGIONS  # noqa: E402
 from france_dashboard.international import INTERNATIONAL_INDICATORS  # noqa: E402
 from france_dashboard.international_page import international_layout, international_source_note, international_table, section_indicator_options  # noqa: E402
 from france_dashboard.international_view import build_international_figure, default_country_codes, international_rows, latest_period, country_selection_for_section, country_selection_with_state, period_options  # noqa: E402
-from france_dashboard.analysis import build_comparison_frame  # noqa: E402
+from france_dashboard.analysis import SAFETY_INDICATOR, build_comparison_frame  # noqa: E402
 from france_dashboard.availability import availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
@@ -52,6 +52,14 @@ COLORS = {
     "white": "#ffffff",
     "line": "#d9e1e7",
 }
+# The same annual national series are offered on both sides of the comparison.
+COMPARISON_INDICATORS = (
+    "real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp",
+    "immigrant_population_share", "foreign_population_share",
+    "immigrant_population_count", "foreign_population_count",
+    "first_residence_titles", "valid_residence_titles",
+    SAFETY_INDICATOR,
+)
 REQUEST_COUNT = Counter(
     "france_dashboard_http_requests_total",
     "HTTP requests handled by the dashboard service.",
@@ -506,6 +514,10 @@ def _comparison_page():
         ]
     crime_rows = DATA[DATA["indicator_id"].eq("recorded_safety")] if not DATA.empty else pd.DataFrame()
     categories = sorted(crime_rows["category"].dropna().unique()) if not crime_rows.empty else ["Homicides"]
+    series_options = [
+        {"label": INDICATORS[key]["label"], "value": key, "title": INDICATORS[key]["label"]}
+        for key in COMPARISON_INDICATORS
+    ]
     return html.Div(
         [
             _empty_state("comparatives") if DATA.empty else html.Div(),
@@ -514,46 +526,23 @@ def _comparison_page():
                     html.H2("Comparer des trajectoires", style={"marginTop": 0}),
                     html.P(
                         "Cette vue aligne deux séries nationales sur leurs années communes et fixe la première année à 100. "
-                        "Elle décrit des évolutions agrégées; elle n’estime pas l’effet de l’immigration sur un résultat.",
+                        "Les séries de sécurité peuvent aussi porter sur une région. La vue décrit des évolutions agrégées; "
+                        "elle ne démontre pas un lien de cause à effet.",
                         style={"color": COLORS["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
                     ),
                     html.Div(
                         [
-                            html.Div(
-                                [
-                                    html.Label("Mesure migratoire"),
-                                    dcc.Dropdown(
-                                        id="comparison-migration",
-                                        options=[
-                                            {"label": INDICATORS[key]["label"], "value": key, "title": INDICATORS[key]["label"]}
-                                            for key in ("first_residence_titles", "valid_residence_titles", "immigrant_population_share", "foreign_population_share")
-                                        ],
-                                        value="first_residence_titles",
-                                        clearable=False,
-                                    ),
-                                ]
-                            ),
-                            html.Div(
-                                [
-                                    html.Label("Résultat à comparer"),
-                                    dcc.Dropdown(
-                                        id="comparison-outcome",
-                                        options=[
-                                            {"label": INDICATORS[key]["label"], "value": key, "title": INDICATORS[key]["label"]}
-                                            for key in ("real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp", "recorded_safety")
-                                        ],
-                                        value="recorded_safety",
-                                        clearable=False,
-                                    ),
-                                ]
-                            ),
+                            html.Div([html.Label("Série A"), dcc.Dropdown(id="comparison-series-a", options=series_options, value="real_gdp_per_capita", clearable=False)]),
+                            html.Div([html.Label("Série B"), dcc.Dropdown(id="comparison-series-b", options=series_options, value="employment_rate", clearable=False)]),
                             html.Div(
                                 [html.Label("Catégorie de sécurité"), dcc.Dropdown(id="comparison-category", options=[{"label": category, "value": category, "title": category} for category in categories], value="Homicides", clearable=False)],
                                 id="comparison-category-control",
+                                style={"display": "none"},
                             ),
                             html.Div(
                                 [html.Label("Territoire de sécurité"), dcc.Dropdown(id="comparison-geography", options=geography_options, value="FR", clearable=False)],
                                 id="comparison-geography-control",
+                                style={"display": "none"},
                             ),
                             html.Div(
                                 [
@@ -566,6 +555,7 @@ def _comparison_page():
                                     ),
                                 ],
                                 id="comparison-crime-measure-control",
+                                style={"display": "none"},
                             ),
                         ],
                         style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))", "gap": "14px"},
@@ -1079,9 +1069,9 @@ def download_international(_clicks, indicator_id, country_codes, year_range=None
     return dcc.send_data_frame(rows[keep].to_csv, filename, index=False)
 
 
-def _build_comparison(migration_indicator, outcome_indicator, category, geography, metric):
-    comparison, migration_label, outcome_label, error = build_comparison_frame(
-        DATA, migration_indicator, outcome_indicator, category, geography, metric
+def _build_comparison(series_a, series_b, category, geography, metric):
+    comparison, label_a, label_b, error = build_comparison_frame(
+        DATA, series_a, series_b, category, geography, metric
     )
     if error and comparison.empty:
         figure = _base_figure(px.line(title=error))
@@ -1090,15 +1080,15 @@ def _build_comparison(migration_indicator, outcome_indicator, category, geograph
                 html.P(error, style={"marginTop": 0}),
                 html.P(
                     "Les séries sont agrégées et peuvent différer par définition, période, population couverte et pratiques d’enregistrement. "
-                    "Une co-évolution n’établit pas une causalité.",
+                    "Une co-évolution ne démontre pas un lien de cause à effet.",
                     style={"color": COLORS["muted"]},
                 ),
             ]
         )
     long = pd.concat(
         [
-            comparison[["period", "migration_index"]].rename(columns={"migration_index": "index"}).assign(series=migration_label),
-            comparison[["period", "outcome_index"]].rename(columns={"outcome_index": "index"}).assign(series=outcome_label),
+            comparison[["period", "series_a_index"]].rename(columns={"series_a_index": "index"}).assign(series=label_a),
+            comparison[["period", "series_b_index"]].rename(columns={"series_b_index": "index"}).assign(series=label_b),
         ],
         ignore_index=True,
     )
@@ -1112,39 +1102,38 @@ def _build_comparison(migration_indicator, outcome_indicator, category, geograph
         style={"marginTop": 0},
     )
     flagged_status = []
-    for column, label in (("migration_status", "mesure migratoire"), ("outcome_status", "résultat")):
-        statuses = sorted(
-            status for status in comparison[column].dropna().astype(str).unique()
-            if status not in {"published", "final or not marked provisional", ""}
-        )
-        if statuses:
-            flagged_status.append(f"{label} : {', '.join(statuses)}")
+    for column, label in (("series_a_status", f"série A, {label_a}"), ("series_b_status", f"série B, {label_b}")):
+        flagged = comparison[~comparison[column].fillna("").isin(["published", "final or not marked provisional", ""])]
+        if not flagged.empty:
+            statuses = "; ".join(
+                f"{status} ({', '.join(group['period'])})" for status, group in flagged.groupby(column)
+            )
+            flagged_status.append(f"{label} : {statuses}")
     source_status_note = html.P(
-        "Statut des observations communes — " + "; ".join(flagged_status) + ".",
+        "Statut des observations communes — " + " · ".join(flagged_status) + ".",
         style={"fontSize": "13px", "color": COLORS["muted"]},
     ) if flagged_status else html.Div()
     limitation = html.P(
-                "Lecture descriptive uniquement : une mesure migratoire et un résultat peuvent évoluer ensemble "
-        "sans relation de cause à effet. L’âge, la structure urbaine, l’emploi, la population et les changements de mesure "
-        "peuvent aussi contribuer aux évolutions.",
+        "Lecture descriptive uniquement : deux séries peuvent évoluer ensemble sans relation de cause à effet, et cette vue "
+        "ne démontre pas un lien de cause à effet. D’autres facteurs et des changements de mesure peuvent contribuer aux évolutions.",
         style={"color": COLORS["muted"], "lineHeight": "1.55"},
     )
     comparison_caveat = html.P(error, style={"fontSize": "13px", "color": COLORS["muted"]}) if error else html.Div()
-    notes = html.Div([summary, comparison_caveat, source_status_note, limitation, _source_note(migration_indicator), _source_note(outcome_indicator)])
+    notes = html.Div([summary, comparison_caveat, source_status_note, limitation, _source_note(series_a), _source_note(series_b)])
     return comparison, _base_figure(figure), _panel(notes)
 
 
 @app.callback(
     Output("comparison-chart", "figure"),
     Output("comparison-source-note", "children"),
-    Input("comparison-migration", "value"),
-    Input("comparison-outcome", "value"),
+    Input("comparison-series-a", "value"),
+    Input("comparison-series-b", "value"),
     Input("comparison-category", "value"),
     Input("comparison-geography", "value"),
     Input("comparison-crime-measure", "value"),
 )
-def update_comparison_chart(migration_indicator, outcome_indicator, category, geography, metric):
-    _, figure, note = _build_comparison(migration_indicator, outcome_indicator, category, geography, metric)
+def update_comparison_chart(series_a, series_b, category, geography, metric):
+    _, figure, note = _build_comparison(series_a, series_b, category, geography, metric)
     return figure, note
 
 
@@ -1152,31 +1141,34 @@ def update_comparison_chart(migration_indicator, outcome_indicator, category, ge
     Output("comparison-category-control", "style"),
     Output("comparison-geography-control", "style"),
     Output("comparison-crime-measure-control", "style"),
-    Input("comparison-outcome", "value"),
+    Input("comparison-series-a", "value"),
+    Input("comparison-series-b", "value"),
 )
-def toggle_crime_controls(outcome_indicator):
+def toggle_crime_controls(series_a, series_b):
     show = {"display": "block"}
     hide = {"display": "none"}
-    style = show if outcome_indicator == "recorded_safety" else hide
+    style = show if SAFETY_INDICATOR in (series_a, series_b) else hide
     return style, style, style
 
 
 @app.callback(
     Output("comparison-download", "data"),
     Input("comparison-download-button", "n_clicks"),
-    State("comparison-migration", "value"),
-    State("comparison-outcome", "value"),
+    State("comparison-series-a", "value"),
+    State("comparison-series-b", "value"),
     State("comparison-category", "value"),
     State("comparison-geography", "value"),
     State("comparison-crime-measure", "value"),
     prevent_initial_call=True,
 )
-def download_comparison(_clicks, migration_indicator, outcome_indicator, category, geography, metric):
-    comparison, _, _ = _build_comparison(migration_indicator, outcome_indicator, category, geography, metric)
-    filename = f"comparison_{migration_indicator}_{outcome_indicator}.csv"
-    if outcome_indicator == "recorded_safety":
-        filename = f"comparison_{migration_indicator}_{category.lower().replace(' ', '_')}_{geography}.csv"
-    return dcc.send_data_frame(comparison.to_csv, filename, index=False)
+def download_comparison(_clicks, series_a, series_b, category, geography, metric):
+    comparison, _, _ = _build_comparison(series_a, series_b, category, geography, metric)
+    if comparison.empty:
+        return no_update
+    filename = f"comparison_{series_a}_{series_b}"
+    if SAFETY_INDICATOR in (series_a, series_b):
+        filename += f"_{category.lower().replace(' ', '_')}_{geography}"
+    return dcc.send_data_frame(comparison.to_csv, f"{filename}.csv", index=False)
 
 
 if __name__ == "__main__":

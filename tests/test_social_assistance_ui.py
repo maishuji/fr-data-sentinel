@@ -183,7 +183,7 @@ class SocialAssistanceUITests(unittest.TestCase):
         self.assertIn("5,33 %", summary)
         self.assertIn("3 658 700", summary)
         self.assertIn("68 606 000", summary)
-        self.assertIn("2025-01-01", summary)
+        self.assertIn("1er janvier 2025", summary)
         self.assertIn("31 décembre 2024", summary)
         self.assertIn("personnes à charge", summary)
 
@@ -216,9 +216,10 @@ class SocialAssistanceUITests(unittest.TestCase):
         )
 
         self.assertEqual({trace.name for trace in sex.data}, {"Femmes", "Hommes"})
+        self.assertEqual([trace.name for trace in family.data], ["2024"])
         self.assertEqual(
-            {trace.name for trace in family.data},
-            {"femmes seules sans personne à charge", "autres adultes bénéficiaires"},
+            list(family.data[0].y),
+            ["femmes seules sans personne à charge", "autres adultes bénéficiaires"],
         )
         self.assertEqual(sex.layout.yaxis.title.text, "% des adultes bénéficiaires du RSA")
         self.assertNotIn("raison", str(family).lower())
@@ -229,7 +230,7 @@ class SocialAssistanceUITests(unittest.TestCase):
         ))
 
         for text in (
-            "2024-12-31",
+            "31 décembre 2024",
             "2 048 400",
             "Licence Ouverte v2.0",
             "31 décembre N",

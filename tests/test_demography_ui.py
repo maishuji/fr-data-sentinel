@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pandas as pd
 
 import app as dashboard
+from france_dashboard.figures import format_number
 from france_dashboard.international_page import international_source_note, international_table, section_indicator_options
 from france_dashboard.international_view import (
     DEMOGRAPHY_COUNTRIES, build_international_figure, international_rows,
@@ -70,7 +71,7 @@ class DemographyUITests(unittest.TestCase):
         self.assertTrue(latest_comparison_rows(snapshot(), RATE, ["FR", "JP"], None).empty)
 
     def test_table_reports_missing_and_preserves_rate_precision(self):
-        table = international_table(snapshot(), RATE, ["FR", "DE", "TW"], "2024", dashboard._format_number, COLORS)  # pylint: disable=protected-access
+        table = international_table(snapshot(), RATE, ["FR", "DE", "TW"], "2024", format_number, COLORS)
         text = str(table)
         self.assertIn("Germany", text)
         self.assertIn("Indisponible", text)
@@ -83,7 +84,8 @@ class DemographyUITests(unittest.TestCase):
         figure = build_international_figure(snapshot(), RATE, ["FR"], [2020, 2024])
         self.assertEqual([list(trace.x) for trace in figure.data], [[2020, 2021], [2023], [2024]])
         self.assertTrue(all(not trace.connectgaps for trace in figure.data))
-        self.assertIn("world_bank_wdi", str(figure.data[0].customdata))
+        self.assertIn("World Bank", str(figure.data[0].customdata))
+        self.assertIn("rupture de série", str(figure.data[2].customdata))
         figure = build_international_figure(snapshot(), RATE, ["TW"], [2024, 2025])
         self.assertEqual(list(figure.data[0].x), [2024, 2025])
         self.assertEqual(figure.data[0].name, "Taiwan (ROC)")

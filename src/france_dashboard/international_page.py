@@ -7,7 +7,9 @@ import json
 import pandas as pd
 from dash import dcc, html
 
+from .components import graph, panel as card, source_panel
 from .countries import COUNTRY_GROUPS, display_source_entity
+from .figures import describe_status, unit_digits
 from .international import INTERNATIONAL_INDICATORS, INTERNATIONAL_SOURCES
 from .international_view import (
     international_rows,
@@ -17,8 +19,13 @@ from .international_view import (
     latest_period,
     period_options,
     is_addiction_indicator,
+    source_name,
     TAIWAN_SMOKING_INDICATOR,
 )
+
+COMPARABILITY_LABELS = {
+    "comparable": "comparable", "limited": "comparabilité limitée", "not_comparable": "non comparable",
+}
 
 
 def _available_indicators(data: pd.DataFrame) -> list[str]:
@@ -30,14 +37,15 @@ def _available_indicators(data: pd.DataFrame) -> list[str]:
     return [key for key in existing if key in available]
 
 
-def international_layout(data: pd.DataFrame, panel, button_style: dict, colors: dict):
+def international_layout(data: pd.DataFrame, panel, colors: dict):
     """Build the international tab layout from the current gold snapshot."""
     indicator_ids = _available_indicators(data) or [option["value"] for option in section_indicator_options("existing")[0]]
     default_indicator = indicator_ids[0]
     countries = default_country_codes(data, "all")
     options = period_options(data, default_indicator)
     selected_period = latest_period(data, default_indicator, countries)
-    years = pd.to_numeric(data.get("period", pd.Series(dtype=str)), errors="coerce").dropna()
+    international = data[data["comparison_group"].eq("international")] if "comparison_group" in data else data
+    years = pd.to_numeric(international.get("period", pd.Series(dtype=str)), errors="coerce").dropna()
     first_year = min(2000, int(years.min())) if not years.empty else 2000
     last_year = max(2025, int(years.max())) if not years.empty else 2025
     region_options = [{"label": "Tous les pays disponibles", "value": "all", "title": "Tous les pays disponibles"}]
@@ -67,6 +75,7 @@ def international_layout(data: pd.DataFrame, panel, button_style: dict, colors: 
                                     html.Label("Pays"),
                                     dcc.Dropdown(
                                         id="international-countries",
+                                        placeholder="Choisir",
                                         options=country_options("all"),
                                         value=countries,
                                         multi=True,
@@ -93,6 +102,7 @@ def international_layout(data: pd.DataFrame, panel, button_style: dict, colors: 
                                     html.Label("Période affichée dans le tableau"),
                                     dcc.Dropdown(
                                         id="international-period",
+                                        placeholder="Choisir",
                                         options=options,
                                         value=selected_period,
                                         clearable=False,
@@ -104,12 +114,13 @@ def international_layout(data: pd.DataFrame, panel, button_style: dict, colors: 
                     ),
                 ]
             ),
-            panel([html.Label("Période des courbes et de l’export"), dcc.RangeSlider(id="international-years", min=first_year, max=last_year, value=[first_year, last_year], step=1, marks={2000: "2000", 2010: "2010", 2020: "2020", 2025: "2025"}, tooltip={"placement": "bottom", "always_visible": True})], marginTop="16px"),
-            panel(dcc.Graph(id="international-chart", config={"displaylogo": False}), marginTop="16px"),
+            panel([html.Label("Période des courbes et de l’export"), dcc.RangeSlider(id="international-years", min=first_year, max=last_year, value=[first_year, last_year], step=1, marks={year: str(year) for year in range(1920, 2061, 20) if first_year <= year <= last_year}, tooltip={"placement": "bottom", "always_visible": True})], marginTop="16px"),
+            panel(graph("international-chart"), marginTop="16px"),
             html.Div(id="international-table", style={"marginTop": "16px"}),
-            html.Div(id="international-source-note", style={"marginTop": "14px"}),
-            html.Button("Télécharger les données internationales CSV", id="international-download-button", n_clicks=0, style=button_style),
-            dcc.Download(id="international-download"),
+            source_panel(
+                html.Div(id="international-source-note"),
+                ("Télécharger les données internationales (CSV)", "international-download-button", "international-download"),
+            ),
             dcc.Store(id="international-country-selection", data={"section": "existing"}),
         ]
     )
@@ -120,7 +131,7 @@ def international_source_note(data: pd.DataFrame, indicator_id: str, country_cod
     indicator = INTERNATIONAL_INDICATORS[indicator_id]
     rows = international_rows(data, indicator_id, country_codes)
     periods = sorted(rows["period"].astype(str).unique()) if not rows.empty else []
-    statuses = sorted(rows["status"].astype(str).unique()) if not rows.empty else []
+    statuses = sorted({describe_status(status) for status in rows["status"]} - {""}) if not rows.empty else []
     details = [
         html.P(indicator["definition"], style={"margin": "0 0 6px"}),
         html.P(
@@ -130,8 +141,8 @@ def international_source_note(data: pd.DataFrame, indicator_id: str, country_cod
         ),
         html.P(indicator["coverage_note"], style={"margin": "0 0 6px", "color": colors["muted"]}),
         html.P(
-            ("Provenance réelle : " + "; ".join(
-                f"{source_id} — {INTERNATIONAL_SOURCES.get(source_id, {}).get('publisher', source_id)}"
+            ("Provenance réelle : " + " ; ".join(
+                f"{source_name(source_id)} ({source_id})"
                 for source_id in sorted(rows["source_id"].dropna().unique())
             ) + ". " if not rows.empty else "Aucune source disponible pour la sélection. ") +
             f"Périodes disponibles pour la sélection : {', '.join(periods[-5:]) if periods else 'aucune'}.",
@@ -141,7 +152,7 @@ def international_source_note(data: pd.DataFrame, indicator_id: str, country_cod
     if statuses:
         details.append(
             html.P(
-                "Statuts présents : " + "; ".join(statuses) + ".",
+                "Statuts présents : " + " ; ".join(statuses) + ".",
                 style={"margin": "0 0 8px", "color": colors["muted"], "fontSize": "13px"},
             )
         )
@@ -158,9 +169,9 @@ def international_source_note(data: pd.DataFrame, indicator_id: str, country_cod
             html.H3("Addictions — usages et conséquences"),
             html.P("La consommation n’est pas la dépendance : ces indicateurs ne mesurent ni les diagnostics de dépendance ni l’ensemble des conséquences sanitaires. Les projections sont exclues."),
             html.P("WHO : tabac fumé actuel, 15+, estimations modélisées standardisées par âge ; ce ne sont pas des observations directes d’enquête. Alcool : litres d’alcool pur enregistrés par adulte de 15+, série annuelle ; l’alcool non enregistré est exclu."),
-            html.P("Taiwan (ROC) est indisponible dans ces séries WHO. HPA : cigarettes actuelles, enquête nationale ajustée, 18+ ; contexte séparé non comparable (not_comparable), jamais superposé à la définition WHO 15+."),
-            html.P("Eurostat : taux standardisé de décès enregistrés pour dépendance aux drogues/toxicomanie (ICD-10 F11–F16, F18–F19), cohorte européenne limitée. Ce n’est pas le taux de tous les décès induits par les drogues ni une mesure de prévalence; les drapeaux de définition source sont conservés."),
-            html.P("OMS — estimations GHE : taux brut modélisé de décès attribués aux troubles liés à l’usage d’alcool (cause 860) ou de drogues (cause 870), années de référence discontinues. Ce ne sont ni la prévalence des troubles, ni la consommation, ni le taux standardisé Eurostat, ni le décompte direct des décès induits par les drogues; Taiwan (ROC) est hors du fichier source."),
+            html.P("Taiwan (ROC) est indisponible dans ces séries WHO. HPA : cigarettes actuelles, enquête nationale ajustée, 18+ ; contexte séparé non comparable, jamais superposé à la définition WHO 15+."),
+            html.P("Eurostat : taux standardisé de décès enregistrés pour dépendance aux drogues/toxicomanie (ICD-10 F11–F16, F18–F19), cohorte européenne limitée. Ce n’est pas le taux de tous les décès induits par les drogues ni une mesure de prévalence ; les drapeaux de définition source sont conservés."),
+            html.P("OMS — estimations GHE : taux brut modélisé de décès attribués aux troubles liés à l’usage d’alcool (cause 860) ou de drogues (cause 870), années de référence discontinues. Ce ne sont ni la prévalence des troubles, ni la consommation, ni le taux standardisé Eurostat, ni le décompte direct des décès induits par les drogues ; Taiwan (ROC) est hors du fichier source."),
             html.P(f"Population : {indicator.get('population_group', indicator['denominator'])}. "
                    f"Référence : {indicator.get('reference_type', 'voir les statuts source')}. "
                    f"Mesure : {indicator.get('measure_type', indicator['definition'])}."),
@@ -230,12 +241,11 @@ def international_table(data: pd.DataFrame, indicator_id: str, country_codes: li
     if is_addiction_indicator(indicator_id):
         return _addiction_table(rows, indicator_id, country_codes, period, format_number, colors)
     if rows.empty:
-        return html.Div(
+        return card(
             html.P("Aucune année commune / observation disponible pour cette période. " + missing_note, style={"color": colors["muted"]}),
-            style={"padding": "16px", "border": f"1px solid {colors['line']}", "borderRadius": "10px"},
         )
     indicator = INTERNATIONAL_INDICATORS[indicator_id]
-    digits = 3 if indicator_id.endswith("rate") and indicator["area"] == "Demography" else (1 if "%" in indicator["unit"] else 0)
+    digits = unit_digits(indicator["unit"])
     header = html.Thead(html.Tr([html.Th(label, style={"textAlign": "left", "padding": "9px"}) for label in ("Pays", "Entité source", "Source", "Valeur", "Période", "Statut")]))
     body = html.Tbody(
         [
@@ -243,23 +253,23 @@ def international_table(data: pd.DataFrame, indicator_id: str, country_codes: li
                 [
                     html.Td(row["geography_name"], style={"padding": "9px"}),
                     html.Td("Taiwan (ROC)" if row["geography_id"] == "TW" else display_source_entity(row["geography_id"], row.get("source_entity", "")), style={"padding": "9px", "color": colors["muted"]}),
-                    html.Td(row.get("source_id", ""), style={"padding": "9px"}),
+                    html.Td(source_name(row.get("source_id", "")), title=row.get("source_id", ""), style={"padding": "9px"}),
                     html.Td(f"{format_number(row['value'], digits)} {indicator.get('display_unit', indicator['unit'])}", style={"padding": "9px"}),
                     html.Td(str(row["period"]), style={"padding": "9px"}),
-                    html.Td(str(row.get("status", "")), style={"padding": "9px", "color": colors["muted"]}),
+                    html.Td(describe_status(row.get("status", "")), style={"padding": "9px", "color": colors["muted"]}),
                 ],
                 style={"borderTop": f"1px solid {colors['line']}"},
             )
             for _, row in rows.iterrows()
         ]
     )
-    return html.Div(
+    return card(
         [
-            html.H3(f"Comparaison au {period or 'dernier millésime disponible'}", style={"marginTop": 0}),
+            html.H3(f"Comparaison — {period or 'dernier millésime disponible'}", style={"marginTop": 0}),
             html.P(missing_note, style={"color": colors["muted"]}),
             html.Table([header, body], style={"width": "100%", "borderCollapse": "collapse", "background": colors["white"]}),
         ],
-        style={"padding": "18px", "border": f"1px solid {colors['line']}", "borderRadius": "10px", "overflowX": "auto"},
+        overflowX="auto",
     )
 
 
@@ -279,7 +289,7 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
                   if is_addiction_indicator(key)]
     coverage = {key: international_rows(data, key) for key, _ in indicators}
     header = html.Thead(html.Tr([html.Th("Pays")] + [
-        html.Th(f"{indicator['label']} — {indicator['unit']} — "
+        html.Th(f"{indicator['label']} — {indicator.get('display_unit', indicator['unit'])} — "
                 + ("18+ national" if key == TAIWAN_SMOKING_INDICATOR
                    else indicator.get("cohort_label", "WHO 15+") if "geographies" in indicator
                    else "WHO 15+"))
@@ -292,7 +302,7 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
             rows = coverage[key]
             country = rows[rows["geography_id"].eq(option["value"])] if not rows.empty else rows
             if country.empty:
-                label = "Indisponible — aucune observation utilisable dans le gold courant"
+                label = "Indisponible — aucune observation utilisable dans les données affichées"
                 if key == TAIWAN_SMOKING_INDICATOR and option["value"] != "TW":
                     label = "Indisponible — hors contexte national Taiwan (ROC), 18+"
                 elif "geographies" in indicator and option["value"] not in indicator["geographies"]:
@@ -317,7 +327,7 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
             cells.append(html.Td(label, style={"padding": "9px", "color": colors["muted"]}))
         body.append(html.Tr(cells, style={"borderTop": f"1px solid {colors['line']}"}))
     return html.Div([
-        html.H3("Disponibilité pays × indicateur — gold courant"),
+        html.H3("Disponibilité par pays et par indicateur"),
         html.P("Couverture réelle dans la plage d’années affichée, valeurs finies hors projections. Une disponibilité ne garantit pas une année commune ; aucune valeur antérieure n’est reportée."),
         html.Table([header, html.Tbody(body)], style={"width": "100%", "borderCollapse": "collapse"}),
     ], style={"overflowX": "auto"})
@@ -326,7 +336,7 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
 def _addiction_value(row, indicator, digits, format_number):
     if row is None:
         return "Indisponible"
-    return f"{format_number(row['value'], digits)} {indicator['unit']}"
+    return f"{format_number(row['value'], digits)} {indicator.get('display_unit', indicator['unit'])}"
 
 
 def _addiction_interval(row, digits, format_number):
@@ -341,7 +351,7 @@ def _addiction_interval(row, digits, format_number):
 def _addiction_table(rows, indicator_id, country_codes, period, format_number, colors):
     """Keep every selected country visible, including incompatible/missing profiles."""
     indicator = INTERNATIONAL_INDICATORS[indicator_id]
-    digits = 3 if indicator_id == "addiction_recorded_alcohol_per_adult" else 2 if indicator.get("measure_type") == "mortality" else 1
+    digits = unit_digits(indicator["unit"])
     countries = [option for option in country_options() if country_codes is None or option["value"] in country_codes]
     available = {row["geography_id"]: row for _, row in rows.iterrows()}
     header = html.Thead(html.Tr([html.Th(label, style={"textAlign": "left", "padding": "9px"})
@@ -351,13 +361,14 @@ def _addiction_table(rows, indicator_id, country_codes, period, format_number, c
         row = available.get(option["value"])
         status = "Indisponible pour la période sélectionnée" if period else "Indisponible — aucune année commune"
         if row is not None:
-            status = f"{row.get('status', '')} / {row.get('comparability', indicator['comparability'])}"
+            comparability = row.get("comparability", indicator["comparability"])
+            status = f"{describe_status(row.get('status', ''))} / {COMPARABILITY_LABELS.get(comparability, comparability)}"
         elif indicator_id == TAIWAN_SMOKING_INDICATOR and option["value"] != "TW":
             status += " — hors contexte national Taiwan (ROC), non comparable"
         elif indicator_id != TAIWAN_SMOKING_INDICATOR and option["value"] == "TW":
             status += " — hors WHO"
         values = [option["label"], display_source_entity(option["value"], row.get("source_entity", "") if row is not None else ""),
-                  row.get("source_id", "") if row is not None else "Indisponible",
+                  source_name(row.get("source_id", "")) if row is not None else "Indisponible",
                   _addiction_value(row, indicator, digits, format_number),
                   _addiction_interval(row, digits, format_number), str(period) if period else "—", status]
         body.append(html.Tr([html.Td(value, style={"padding": "9px"}) for value in values],
@@ -373,4 +384,4 @@ def _addiction_table(rows, indicator_id, country_codes, period, format_number, c
         details.extend([html.H3("Focus France — même jeu de données et même période"),
                         html.P(_addiction_value(available.get("FR"), indicator, digits, format_number))])
     details.append(html.Table([header, html.Tbody(body)], style={"width": "100%", "borderCollapse": "collapse", "background": colors["white"]}))
-    return html.Div(details, style={"padding": "18px", "border": f"1px solid {colors['line']}", "borderRadius": "10px", "overflowX": "auto"})
+    return card(details, overflowX="auto")

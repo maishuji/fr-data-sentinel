@@ -85,7 +85,8 @@ class ComparisonTests(unittest.TestCase):
         for indicator_id in (GDP, SAFETY):
             with self.subTest(indicator_id=indicator_id):
                 figure, note = dashboard.update_comparison_chart(indicator_id, indicator_id, "Homicides", "FR", "rate")
-                self.assertEqual(figure.layout.title.text, SAME_SERIES_MESSAGE)
+                title = figure.layout.title.text.replace("<br>", " ").replace("\u00a0", " ")
+                self.assertEqual(title, SAME_SERIES_MESSAGE)
                 self.assertIn(SAME_SERIES_MESSAGE, str(note))
                 self.assertIs(
                     dashboard.download_comparison(1, indicator_id, indicator_id, "Homicides", "FR", "rate"), no_update

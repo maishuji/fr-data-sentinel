@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 
 from .countries import COUNTRIES, COUNTRY_GROUPS, display_source_entity
-from .international import INTERNATIONAL_INDICATORS
+from .figures import (
+    COLORWAY, NARROW_SPACE, add_line, base_figure, empty_figure, format_number, hover_template,
+    number_token, status_lines, unit_digits, year_axis,
+)
+from .international import INTERNATIONAL_INDICATORS, INTERNATIONAL_SOURCES
 
 DEMOGRAPHY_COUNTRIES = ("FR", "DE", "NL", "SE", "DK", "GB", "JP", "KR", "TW")
 ADDICTION_DEFAULT_COUNTRIES = ("FR", "JP", "KR", "TW", "DE", "GB", "NL", "SE", "DK", "ES", "IT")
 TAIWAN_SMOKING_INDICATOR = "addiction_taiwan_current_cigarette_smoking_share"
+# A country keeps the same colour, symbol and dash whatever the selection. The
+# first eight are the default selection and use distinct colours.
+COUNTRY_STYLE_ORDER = ("FR", "DE", "ES", "IT", "JP", "KR", "TW", "CN", "GB", "NL", "SE", "DK", "BE", "CH", "PL")
 
 
 def is_addiction_indicator(indicator_id: str) -> bool:
@@ -148,119 +154,131 @@ def latest_period(data: pd.DataFrame, indicator_id: str, country_codes=None, yea
     return max(common, key=float) if common else None
 
 
+def _country_style(code: str) -> int:
+    """Return the stable style slot of a country."""
+    return COUNTRY_STYLE_ORDER.index(code) if code in COUNTRY_STYLE_ORDER else len(COUNTRY_STYLE_ORDER)
+
+
+def source_name(source_id: str) -> str:
+    """Name a publisher instead of showing its internal identifier."""
+    if source_id == "taiwan_dgbas_sector_shares":
+        source_id = "taiwan_dgbas_unemployment"  # Same publisher, another dataset.
+    return INTERNATIONAL_SOURCES.get(source_id, {}).get("publisher", "source non précisée")
+
+
+def _source_names(rows: pd.DataFrame) -> list[str]:
+    """Return the publisher of each observation."""
+    return [source_name(source_id) for source_id in rows.get("source_id", pd.Series("", index=rows.index))]
+
+
+def _international_subtitle(indicator_id: str) -> str:
+    """State the reading limits that must stay attached to the chart."""
+    indicator = INTERNATIONAL_INDICATORS[indicator_id]
+    interrupted = "Lacunes et ruptures : lignes interrompues."
+    text = f"Séries annuelles. {interrupted}"
+    if indicator_id == TAIWAN_SMOKING_INDICATOR:
+        text = "Contexte national Taiwan (ROC), 18+ : non comparable aux séries WHO 15+."
+    elif indicator["source_id"] == "who_gho_smoking":
+        text = "WHO 15+ : estimations modélisées standardisées par âge, points irréguliers sans interpolation."
+    elif is_addiction_indicator(indicator_id) and indicator["frequency"] == "irregular":
+        text = "Estimations modélisées, taux bruts pour les années de référence, sans interpolation."
+    elif is_addiction_indicator(indicator_id):
+        mortality = indicator["measure_type"] == "mortality"
+        text = f"{'Décès enregistrés, taux standardisé par âge' if mortality else 'Consommation enregistrée, 15+'}. {interrupted}"
+    elif indicator["area"] == "Demography":
+        rate = indicator_id.endswith("rate")
+        text = f"{'Taux bruts non standardisés par âge' if rate else 'Nombres annuels'}. {interrupted}"
+    elif indicator["frequency"] == "assessment_cycle":
+        text = "Élèves de 15 ans, dernier cycle d’évaluation. Incertitude d’échantillonnage non affichée."
+    return text
+
+
+def _assessment_figure(rows: pd.DataFrame, title: str, subtitle: str, unit: str):
+    """Show one assessment cycle as horizontal bars, with France emphasised."""
+    rows = rows.sort_values(["value"], ascending=True)
+    digits = unit_digits(unit)
+    suffix = f"{NARROW_SPACE}%" if unit == "%" else ""
+    figure = go.Figure(go.Bar(
+        x=rows["value"], y=rows["geography_name"], orientation="h", name=title,
+        marker={"color": [COLORWAY[0] if code == "FR" else "#8fa6b5" for code in rows["geography_id"]]},
+        text=rows["value"], texttemplate=number_token("text", digits) + suffix, textposition="outside", cliponaxis=False,
+        customdata=list(zip(rows["period"], status_lines(rows), _source_names(rows))),
+        hovertemplate=hover_template(
+            "%{y}", ("Cycle", "%{customdata[0]}"), ("Valeur", f"{number_token('x', digits)} {unit}"),
+            ("Source", "%{customdata[2]}"), suffix="%{customdata[1]}",
+        ),
+    ))
+    base_figure(figure, title, subtitle, value_axis="x", height=max(340, 30 * len(rows) + 150))
+    figure.update_xaxes(title=unit, range=[0, float(rows["value"].max()) * 1.12], showgrid=True, gridcolor="#e7edf1")
+    figure.update_yaxes(title="Pays", showgrid=False)
+    return figure
+
+
+def _uncertainty(country: pd.DataFrame) -> tuple[dict, pd.Series]:
+    """Return asymmetric error bars and their display text when the source gives bounds."""
+    missing = pd.Series(float("nan"), index=country.index)
+    lower, upper = country.get("value_lower", missing), country.get("value_upper", missing)
+    below = (country["value"] - lower).where(lower.le(country["value"]))
+    above = (upper - country["value"]).where(upper.ge(country["value"]))
+    if below.isna().all() and above.isna().all():
+        return {}, pd.Series("non fourni", index=country.index)
+    text = pd.Series([
+        f"{format_number(low, 1)} à {format_number(high, 1)}" if pd.notna(low) and pd.notna(high) else "non fourni"
+        for low, high in zip(lower, upper)
+    ], index=country.index)
+    return {"type": "data", "symmetric": False, "array": above, "arrayminus": below, "thickness": 1.2}, text
+
+
 def build_international_figure(
     data: pd.DataFrame,
     indicator_id: str,
     country_codes: list[str] | tuple[str, ...] | None = None,
     year_range=None,
 ):
-    """Build the international trend figure without applying dashboard styling."""
+    """Build the international trend figure with the shared dashboard style."""
     rows = international_rows(data, indicator_id, country_codes)
     indicator = INTERNATIONAL_INDICATORS[indicator_id]
+    title = indicator["label"]
     if year_range and not rows.empty:
         rows = rows[rows["_year"].between(*year_range)]
     if rows.empty:
-        if is_addiction_indicator(indicator_id):
-            return go.Figure(layout={"title": f"Aucune donnée disponible — {indicator['label']}"})
-        return px.line(title=f"Aucune donnée disponible — {indicator['label']}")
-    hover_columns = [
-        column
-        for column in ("source_entity", "source_id", "status", "source_release", "comparability", "break_id")
-        if column in rows
-    ]
-    labels = {"geography_name": "Pays", "source_entity": "Entité source"}
-    precise_value = (
-        (indicator["area"] == "Demography" and indicator_id.endswith("rate"))
-        or is_addiction_indicator(indicator_id)
-    )
-    value_format = ".3f" if precise_value else ".2f"
-    value_unit = indicator.get("display_unit", indicator["unit"])
-    point_hovertemplate = (
-        f"<b>%{{fullData.name}}</b><br>Valeur : "
-        f"%{{y:{value_format}}} {value_unit}<extra></extra>"
-    )
-    if is_addiction_indicator(indicator_id) and indicator["frequency"] == "irregular":
-        uncertainty = {}
-        if "value_upper" in rows:
-            rows["_error_upper"] = (rows["value_upper"] - rows["value"]).where(rows["value_upper"].ge(rows["value"]))
-            uncertainty["error_y"] = "_error_upper"
-        if "value_lower" in rows:
-            rows["_error_lower"] = (rows["value"] - rows["value_lower"]).where(rows["value_lower"].le(rows["value"]))
-            uncertainty["error_y_minus"] = "_error_lower"
-        figure = px.scatter(
-            rows, x="_year", y="value", color="geography_name", title=indicator["label"],
-            labels=labels, hover_data=hover_columns + [column for column in ("value_lower", "value_upper") if column in rows],
-            **uncertainty,
-        )
-        note = ("Contexte national Taiwan (ROC), 18+ : non comparable aux séries WHO 15+."
-                if indicator_id == TAIWAN_SMOKING_INDICATOR
-                else "WHO 15+ : estimations modélisées standardisées par âge, points irréguliers sans interpolation.")
-        figure.add_annotation(text=note, x=0, y=1.12, xref="paper", yref="paper", showarrow=False)
-        figure.update_traces(hovertemplate=point_hovertemplate)
-        figure.update_yaxes(title=value_unit)
-        figure.update_xaxes(title="Année", tickformat=".0f")
-        return figure
+        return empty_figure(f"Aucune donnée disponible — {title}")
+    unit = indicator.get("display_unit", indicator["unit"])
+    subtitle = _international_subtitle(indicator_id)
     if indicator["frequency"] == "assessment_cycle":
-        ranking_rows = rows.sort_values("value", ascending=True)
-        figure = px.bar(
-            ranking_rows,
-            x="value",
-            y="geography_name",
-            orientation="h",
-            text="value",
-            title=indicator["label"],
-            labels={**labels, "value": indicator.get("display_unit", indicator["unit"])},
-            hover_data=hover_columns,
-        )
-        figure.update_traces(
-            texttemplate="%{text:.0f}",
-            textposition="outside",
-            cliponaxis=False,
-            hovertemplate=(
-                f"<b>%{{y}}</b><br>Valeur : "
-                f"%{{x:{value_format}}} {value_unit}<extra></extra>"
-            ),
-        )
-        figure.update_xaxes(title=indicator.get("display_unit", indicator["unit"]), rangemode="tozero")
-        figure.update_yaxes(title="Pays", automargin=True)
-        return figure
+        # Cycles are never mixed: each bar belongs to the latest one available.
+        return _assessment_figure(rows[rows["_year"].eq(rows["_year"].max())], title, subtitle, unit)
 
-    segments = []
-    for _, country in rows.groupby("geography_id", sort=False):
-        gap = country["_year"].diff().gt(1)
-        breaks = country.get("break_id", pd.Series("", index=country.index)).fillna("").ne("")
-        country = country.copy()
-        country["_segment"] = (gap | breaks).cumsum().astype(str)
-        segments.append(country)
-    rows = pd.concat(segments)
-    figure = px.line(
-        rows,
-        x="_year",
-        y="value",
-        color="geography_name",
-        line_group="_segment",
-        markers=True,
-        title=indicator["label"],
-        labels=labels,
-        hover_data={**{column: True for column in hover_columns},
-                    "value": ":.3f" if (indicator["area"] == "Demography" and indicator_id.endswith("rate")) or is_addiction_indicator(indicator_id) else True},
-    )
-    figure.update_traces(connectgaps=False, hovertemplate=point_hovertemplate)
-    if indicator["area"] == "Demography":
-        figure.update_yaxes(tickformat=".3f" if indicator_id.endswith("rate") else ",.0f")
-        figure.add_annotation(text="Lacunes et ruptures : lignes interrompues. Taux bruts non standardisés par âge.",
-                              x=0, y=1.12, xref="paper", yref="paper", showarrow=False)
-        if "natural_change" in indicator_id:
-            figure.add_hline(y=0, line_dash="dot")
-    if is_addiction_indicator(indicator_id):
-        figure.update_yaxes(tickformat=".3f")
-        note = ("Contexte national Taiwan (ROC), 18+ : non comparable aux séries WHO 15+."
-                if indicator_id == TAIWAN_SMOKING_INDICATOR
-                else "Consommation enregistrée, 15+ ; lacunes et ruptures : lignes interrompues.")
-        figure.add_annotation(text=note,
-                              x=0, y=1.12, xref="paper", yref="paper", showarrow=False)
-    figure.update_yaxes(title=value_unit)
-    figure.update_xaxes(title="Année", tickformat=".0f")
+    irregular = is_addiction_indicator(indicator_id) and indicator["frequency"] == "irregular"
+    digits = unit_digits(indicator["unit"])
+    countries = sorted(rows.groupby("geography_id", sort=False), key=lambda item: _country_style(item[0]))
+    figure = base_figure(title=title, subtitle=subtitle, height=460 + 8 * len(countries))
+    for code, country in countries:
+        country = country.sort_values("_year").copy()
+        country["_source"] = _source_names(country)
+        extra = [("Source", "_source")]
+        error = {}
+        if irregular:
+            error, country["_interval"] = _uncertainty(country)
+            extra.insert(0, ("Intervalle source", "_interval"))
+            country["_segment"] = 0
+        else:
+            breaks = country.get("break_id", pd.Series("", index=country.index)).fillna("").ne("")
+            country["_segment"] = (country["_year"].diff().gt(1) | breaks).cumsum()
+        first_trace = len(figure.data)
+        add_line(
+            figure, country, name=str(country["geography_name"].iloc[-1]), unit=unit, digits=digits,
+            style=_country_style(code), segment="_segment", legend=True, extra=tuple(extra),
+            width=3.5 if code == "FR" else 2,
+        )
+        for trace in figure.data[first_trace:]:
+            trace.marker.size = 7
+            if irregular:
+                trace.update(mode="markers", error_y=error)
+    year_axis(figure, rows["_year"])
+    figure.update_yaxes(title=unit)
+    if "natural_change" in indicator_id:
+        figure.add_hline(y=0, line_dash="dot", line_color="#586b7c")
     return figure
 
 

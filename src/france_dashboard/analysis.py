@@ -6,112 +6,106 @@ import pandas as pd
 
 from .catalog import INDICATORS
 
+SAFETY_INDICATOR = "recorded_safety"
+SAME_SERIES_MESSAGE = "Les séries A et B sont identiques : choisissez deux séries différentes pour les comparer."
+
+_SERIES_COLUMNS = ("unit", "source_id", "source_release", "retrieved_at", "status", "break_id", "notes")
+
+
+def _select_series(
+    indicators: pd.DataFrame,
+    indicator_id: str,
+    prefix: str,
+    crime_category: str,
+    geography_id: str,
+    crime_measure: str,
+) -> tuple[pd.DataFrame, str]:
+    """Select one annual series and prefix its columns, whichever side it is on."""
+    rows = indicators[indicators["indicator_id"].eq(indicator_id)].copy()
+    label = INDICATORS[indicator_id]["label"]
+    if indicator_id == SAFETY_INDICATOR:
+        rows = rows[rows["category"].eq(crime_category) & rows["geography_id"].eq(geography_id)]
+        label = crime_category
+        if crime_measure == "count":
+            rows["value"] = rows["count"]
+            rows["unit"] = rows["count_unit"]
+        if not rows.empty:
+            if geography_id != "FR" and "geography_name" in rows:
+                label = f"{label} — {rows['geography_name'].iloc[0]}"
+            label = f"{label} — {rows['unit'].iloc[0]}"
+    else:
+        rows = rows[rows["geography_id"].eq("FR")]
+    if "break_id" not in rows:
+        rows["break_id"] = ""
+    rows["break_id"] = rows["break_id"].fillna("").astype(str)
+    rows["period"] = rows["period"].astype(str)
+    rows = rows[["period", "value", *_SERIES_COLUMNS]]
+    return rows.rename(columns={column: f"{prefix}_{column}" for column in ("value", *_SERIES_COLUMNS)}), label
+
+
+def _first_break_year(rows: pd.DataFrame, prefix: str, first_common_year: int) -> int | None:
+    """Return the first flagged break after the base year of the comparison."""
+    years = pd.to_numeric(rows.loc[rows[f"{prefix}_break_id"].ne(""), "period"], errors="coerce").dropna()
+    years = years[years.gt(first_common_year)]
+    return None if years.empty else int(years.min())
+
 
 def build_comparison_frame(
     indicators: pd.DataFrame,
-    migration_indicator: str,
-    outcome_indicator: str,
+    series_a: str,
+    series_b: str,
     crime_category: str = "Homicides",
     geography_id: str = "FR",
     crime_measure: str = "rate",
 ) -> tuple[pd.DataFrame, str, str, str]:
-    """Return exact-year overlaps indexed to 100 at the first common observation."""
+    """Return exact-year overlaps of two series indexed to 100 at the first common year.
+
+    Both sides are treated identically. The safety options apply to whichever
+    side is the recorded-safety series. Comparisons stop before the first break
+    flagged by either series after the base year.
+    """
     empty = pd.DataFrame()
-    migration_label = INDICATORS[migration_indicator]["label"]
-    if outcome_indicator == "recorded_safety":
-        outcome_label = crime_category
-    else:
-        outcome_label = INDICATORS[outcome_indicator]["label"]
+    labels = [INDICATORS[series_a]["label"], INDICATORS[series_b]["label"]]
+    if series_a == series_b:
+        return empty, *labels, SAME_SERIES_MESSAGE
     if indicators.empty or "indicator_id" not in indicators:
-        return empty, migration_label, outcome_label, "Aucune donnée locale préparée."
+        return empty, *labels, "Aucune donnée locale préparée."
 
-    migration = indicators[
-        indicators["indicator_id"].eq(migration_indicator) & indicators["geography_id"].eq("FR")
-    ].copy()
-    if "break_id" not in migration:
-        migration["break_id"] = ""
-    migration = migration[
-        ["period", "value", "unit", "source_id", "source_release", "retrieved_at", "status", "break_id", "notes"]
-    ]
-    migration = migration.rename(
-        columns={
-            "value": "migration_value",
-            "unit": "migration_unit",
-            "source_id": "migration_source_id",
-            "source_release": "migration_source_release",
-            "retrieved_at": "migration_retrieved_at",
-            "status": "migration_status",
-            "break_id": "migration_break_id",
-            "notes": "migration_notes",
-        }
-    )
-    migration["period"] = migration["period"].astype(str)
-    break_rows = migration[migration["migration_break_id"].fillna("").astype(str).ne("")].copy()
-    break_note = ""
-    if not break_rows.empty:
-        break_years = pd.to_numeric(break_rows["period"], errors="coerce").dropna()
-        if not break_years.empty:
-            break_start = int(break_years.min())
-            migration = migration[pd.to_numeric(migration["period"], errors="coerce").lt(break_start)]
-            break_note = (
-                f"Comparaison limitée aux années antérieures à {break_start}, "
-                f"car la série « {migration_label} » signale une rupture en {break_start}."
-            )
+    options = (crime_category, geography_id, crime_measure)
+    rows_a, labels[0] = _select_series(indicators, series_a, "series_a", *options)
+    rows_b, labels[1] = _select_series(indicators, series_b, "series_b", *options)
+    if rows_a.empty or rows_b.empty:
+        return empty, *labels, "Une des deux séries n’est pas disponible."
 
-    outcome_rows = indicators[indicators["indicator_id"].eq(outcome_indicator)].copy()
-    if outcome_indicator == "recorded_safety":
-        outcome_rows = outcome_rows[
-            outcome_rows["category"].eq(crime_category) & outcome_rows["geography_id"].eq(geography_id)
+    overlap = rows_a.merge(rows_b, on="period", how="inner", validate="one_to_one")
+    overlap["_year"] = pd.to_numeric(overlap["period"], errors="coerce")
+    overlap = overlap.dropna(subset=["_year", "series_a_value", "series_b_value"]).sort_values("_year")
+
+    note = ""
+    if not overlap.empty:
+        first_year = int(overlap["_year"].iloc[0])
+        breaks = [
+            (year, label)
+            for rows, prefix, label in ((rows_a, "series_a", labels[0]), (rows_b, "series_b", labels[1]))
+            if (year := _first_break_year(rows, prefix, first_year)) is not None
         ]
-        if crime_measure == "count":
-            outcome_rows["outcome_value"] = outcome_rows["count"]
-            outcome_rows["outcome_unit"] = outcome_rows["count_unit"]
-        else:
-            outcome_rows["outcome_value"] = outcome_rows["value"]
-            outcome_rows["outcome_unit"] = outcome_rows["unit"]
-    else:
-        outcome_rows = outcome_rows[outcome_rows["geography_id"].eq("FR")]
-        outcome_rows["outcome_value"] = outcome_rows["value"]
-        outcome_rows["outcome_unit"] = outcome_rows["unit"]
-    outcome = outcome_rows[
-        ["period", "outcome_value", "outcome_unit", "source_id", "source_release", "retrieved_at", "status", "notes"]
-    ].copy()
-    outcome = outcome.rename(
-        columns={
-            "source_id": "outcome_source_id",
-            "source_release": "outcome_source_release",
-            "retrieved_at": "outcome_retrieved_at",
-            "status": "outcome_status",
-            "notes": "outcome_notes",
-        }
-    )
+        if breaks:
+            limit = min(year for year, _ in breaks)
+            overlap = overlap[overlap["_year"].lt(limit)]
+            reasons = " et ".join(f"la série « {label} » signale une rupture en {year}" for year, label in breaks)
+            note = f"Comparaison limitée aux années antérieures à {limit}, car {reasons}."
 
-    if migration.empty or outcome.empty:
-        return empty, migration_label, outcome_label, "Une des deux séries n’est pas disponible."
-    outcome["period"] = outcome["period"].astype(str)
-    overlap = migration.merge(outcome, on="period", how="inner", validate="one_to_one")
-    overlap["_sort_year"] = pd.to_numeric(overlap["period"], errors="coerce")
-    overlap = overlap.dropna(subset=["_sort_year"]).sort_values("_sort_year").drop(columns="_sort_year")
-    overlap = overlap.dropna(subset=["migration_value", "outcome_value"])
     if len(overlap) < 2:
         message = "Moins de deux années communes : comparaison impossible."
-        if break_note:
-            message = f"{message} {break_note}"
-        return empty, migration_label, outcome_label, message
-
-    migration_base = float(overlap["migration_value"].iloc[0])
-    outcome_base = float(overlap["outcome_value"].iloc[0])
-    if migration_base == 0 or outcome_base == 0:
+        return empty, *labels, f"{message} {note}".strip()
+    base_a = float(overlap["series_a_value"].iloc[0])
+    base_b = float(overlap["series_b_value"].iloc[0])
+    if base_a == 0 or base_b == 0:
         message = "La première valeur commune est nulle; l’index base 100 ne peut pas être calculé."
-        if break_note:
-            message = f"{message} {break_note}"
-        return empty, migration_label, outcome_label, message
+        return empty, *labels, f"{message} {note}".strip()
 
-    overlap["migration_index"] = overlap["migration_value"] / migration_base * 100
-    overlap["outcome_index"] = overlap["outcome_value"] / outcome_base * 100
-    overlap["migration_label"] = migration_label
-    if outcome_indicator == "recorded_safety":
-        overlap["outcome_label"] = f"{outcome_label} — {overlap['outcome_unit'].iloc[0]}"
-    else:
-        overlap["outcome_label"] = outcome_label
-    return overlap.reset_index(drop=True), migration_label, str(overlap["outcome_label"].iloc[0]), break_note
+    overlap = overlap.drop(columns="_year").reset_index(drop=True)
+    overlap["series_a_index"] = overlap["series_a_value"] / base_a * 100
+    overlap["series_b_index"] = overlap["series_b_value"] / base_b * 100
+    overlap["series_a_label"], overlap["series_b_label"] = labels
+    return overlap, *labels, note

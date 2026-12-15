@@ -317,8 +317,8 @@ class DescriptiveComparisonTests(unittest.TestCase):
 
         self.assertEqual(error, "")
         self.assertEqual(comparison["period"].tolist(), ["2019", "2021"])
-        self.assertEqual(comparison["migration_index"].tolist(), [100, 150])
-        self.assertEqual(comparison["outcome_index"].tolist(), [100, 200])
+        self.assertEqual(comparison["series_a_index"].tolist(), [100, 150])
+        self.assertEqual(comparison["series_b_index"].tolist(), [100, 200])
 
     def test_stops_migration_comparison_before_flagged_series_break(self):
         rows = []

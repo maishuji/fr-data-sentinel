@@ -30,7 +30,8 @@ from france_dashboard.filosofi_page import INDICATORS as FILOSOFI_INDICATORS, bu
 from france_dashboard.religion_page import build_religion_figure, religion_export_rows, religion_layout, religion_source_note, religion_summary, religion_table  # noqa: E402
 from france_dashboard.religion_snapshot import ons_religion_rows, pew_no_religion_rows, teo2_affiliation_rows  # noqa: E402
 
-GOLD_DATA_PATH = Path("data/gold/indicators.csv")
+DATA_DIR_OVERRIDE = os.environ.get("FRANCE_DASHBOARD_DATA_DIR", "")
+GOLD_DATA_PATH = Path(DATA_DIR_OVERRIDE or "data/gold") / "indicators.csv"
 LEGACY_DATA_PATH = Path("data/processed/indicators.csv")
 COMMON_DOWNLOAD_COLUMNS = [
     "indicator_id", "period", "geography_id", "geography_name", "comparison_group", "source_entity", "comparability", "reference_type", "reference_date", "window_start", "window_end", "age_group", "source_series_id", "source_maturity", "measure_type", "value", "value_lower", "value_upper", "unit",
@@ -81,7 +82,8 @@ REQUEST_LATENCY = Histogram(
 
 
 def load_indicators() -> pd.DataFrame:
-    data_path = GOLD_DATA_PATH if GOLD_DATA_PATH.exists() else LEGACY_DATA_PATH
+    # An explicit directory must never silently fall back to the user's own data.
+    data_path = GOLD_DATA_PATH if DATA_DIR_OVERRIDE or GOLD_DATA_PATH.exists() else LEGACY_DATA_PATH
     if not data_path.exists():
         return pd.DataFrame()
     frame = pd.read_csv(data_path, dtype={"period": str, "geography_id": str}, keep_default_na=False)
@@ -103,8 +105,12 @@ def load_dataset_metadata() -> dict[str, str]:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {"dataset_version": "indisponible", "built_at": "indisponible"}
+    version = str(manifest.get("dataset_version", "indisponible"))
+    if manifest.get("demo"):
+        parent = manifest.get("parent_dataset_version", "indisponible")
+        version = f"ÉCHANTILLON DE DÉMONSTRATION, données partielles — {version} (extrait de {parent})"
     return {
-        "dataset_version": str(manifest.get("dataset_version", "indisponible")),
+        "dataset_version": version,
         "built_at": str(manifest.get("built_at", "indisponible")),
     }
 

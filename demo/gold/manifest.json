@@ -1,0 +1,139 @@
+{
+  "demo": true,
+  "dataset_version": "f0c5078246fb4d95",
+  "parent_dataset_version": "20030572a6ea44d3",
+  "built_at": "2026-10-31T22:05:56+00:00",
+  "schema": "common-observation-v6",
+  "rows": 2395,
+  "indicators": 36,
+  "sha256": "f0c5078246fb4d95665c6a96b0551dd0a1e7a9314f30a340e92de83f8af3cce7",
+  "modification_notice": "Subset of normalized public data; values and provenance columns are unchanged from the parent Gold table. Publishers do not endorse this extract.",
+  "selection_rules": [
+    "All rows are kept for redistributable sources unless a rule below applies.",
+    "ssmsi_regional_2025: all categories and years, geographies FR, 11, 93 only.",
+    "insee_camme: months from 2020-01.",
+    "eurostat_demography, ilostat, world_bank_wdi: years from 2018, countries FR, DE, NL, SE, DK, ES, IT, JP, KR where the source covers them.",
+    "eurostat_demography: GB excluded because Eurostat restricts commercial reuse of data for countries outside the EU, EFTA and candidate countries."
+  ],
+  "sources": {
+    "drees_barometer": {
+      "publisher": "Drees",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "drees_rsa_eniacrams_trajectories": {
+      "publisher": "Drees",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "drees_rsa_national": {
+      "publisher": "Drees",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "drees_rsa_profiles": {
+      "publisher": "Drees",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "eurostat_demography": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_employment_rate": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_gdp_per_capita": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_gov_debt": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_unemployment": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "ilostat": {
+      "publisher": "International Labour Organization",
+      "license": "Creative Commons Attribution 4.0 International",
+      "license_url": "https://www.ilo.org/rights-and-permissions"
+    },
+    "insee_camme": {
+      "publisher": "Insee",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.insee.fr/fr/information/2008466"
+    },
+    "insee_immigrant_population_2026": {
+      "publisher": "Insee",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.insee.fr/fr/information/2008466"
+    },
+    "insee_rp2021_individuals": {
+      "publisher": "Insee",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.insee.fr/fr/information/2008466"
+    },
+    "interior_first_titles_2023": {
+      "publisher": "Ministère de l’Intérieur — DSED",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "interior_titles_2025": {
+      "publisher": "Ministère de l’Intérieur — DSED",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "interior_valid_titles_2023": {
+      "publisher": "Ministère de l’Intérieur — DSED",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "ssmsi_regional_2025": {
+      "publisher": "Ministère de l’Intérieur — SSMSI",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "ssmsi_suspects_characteristics_2026": {
+      "publisher": "Ministère de l’Intérieur — SSMSI",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "ssmsi_victims_characteristics_2026": {
+      "publisher": "Ministère de l’Intérieur — SSMSI",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "taiwan_hpa_smoking": {
+      "publisher": "Taiwan (ROC) Health Promotion Administration",
+      "license": "Open Government Data License 1.0",
+      "license_url": "https://data.gov.tw/license"
+    },
+    "world_bank_wdi": {
+      "publisher": "World Bank",
+      "license": "Creative Commons Attribution 4.0 International",
+      "license_url": "https://datacatalog.worldbank.org/public-licenses"
+    }
+  },
+  "excluded_sources": {
+    "imf_weo": "IMF terms restrict commercial reuse; no open licence established.",
+    "oecd_pisa": "Licence of the PISA 2025 report not established; earlier PISA content was non-commercial.",
+    "taiwan_dgbas_sector_shares": "Registry records only generic website terms.",
+    "taiwan_dgbas_unemployment": "Registry records only generic website terms.",
+    "taiwan_moe": "Registry records only generic website terms.",
+    "taiwan_moi": "Registry asks to verify reuse conditions before redistribution.",
+    "unesco_uis": "Registry records only generic terms; share-alike obligations not reviewed.",
+    "who_gho_recorded_alcohol": "WHO legacy dataset terms restrict reuse.",
+    "who_gho_smoking": "WHO legacy dataset terms restrict reuse."
+  },
+  "missing_from_parent": [
+    "insee_filosofi_2023"
+  ]
+}

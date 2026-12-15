@@ -7,7 +7,7 @@ Le catalogue mesure la surface statistique publique, pas l’existence certaine 
 ## Familles de KPI
 
 - **Immigration et marché du travail** : personnes nées à l’étranger, descendants d’immigrés, chômage des deux groupes et emploi public des descendants.
-- **Sécurité et appariement** : nationalité, origine ou génération dans les statistiques pénales, et possibilité documentée d’un appariement individuel.
+- **Sécurité et justice** : nationalité, origine ou génération dans les statistiques pénales, et possibilité documentée d’un appariement individuel.
 - **Emploi public et rémunération** : emploi des administrations publiques, public/privé, statut de fonctionnaire, rémunération et écart salarial ajusté.
 - **Finances publiques** : dépenses publiques, rémunération des agents et consommation intermédiaire des administrations.
 - **Entreprises contrôlées par l’État** : empreinte des entreprises publiques et part public/privé selon le contrôle.

@@ -67,7 +67,7 @@ AVAILABILITY_AREAS = {
         "description": "Population immigrée, descendants, chômage et accès au service public.",
     },
     "crime_and_linkage": {
-        "label": "Sécurité et appariement",
+        "label": "Sécurité et justice",
         "description": "Délinquance par nationalité, origine ou génération et accès aux appariements.",
     },
     "public_employment": {
@@ -129,7 +129,7 @@ AVAILABILITY_DIMENSIONS = {
     },
     "individual_linkage": {
         "area_id": "crime_and_linkage",
-        "label": "Appariement individuel immigration × crime",
+        "label": "Accès aux données individuelles appariées (accès sécurisé)",
         "short_label": "Appariement",
         "description": "Possibilité documentée de relier des données individuelles de population et de justice, sous conditions.",
     },

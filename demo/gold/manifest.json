@@ -1,12 +1,12 @@
 {
   "demo": true,
-  "dataset_version": "f0c5078246fb4d95",
-  "parent_dataset_version": "20030572a6ea44d3",
-  "built_at": "2026-10-31T22:05:56+00:00",
+  "dataset_version": "1424e6b0448c9abc",
+  "parent_dataset_version": "65bfb819aa0ffd82",
+  "built_at": "2026-12-15T21:32:51+00:00",
   "schema": "common-observation-v6",
-  "rows": 2395,
-  "indicators": 36,
-  "sha256": "f0c5078246fb4d95665c6a96b0551dd0a1e7a9314f30a340e92de83f8af3cce7",
+  "rows": 2826,
+  "indicators": 47,
+  "sha256": "1424e6b0448c9abc64a9d5a7c3c487a88c5d60878c84d39d843d8340be4a8e73",
   "modification_notice": "Subset of normalized public data; values and provenance columns are unchanged from the parent Gold table. Publishers do not endorse this extract.",
   "selection_rules": [
     "All rows are kept for redistributable sources unless a rule below applies.",
@@ -36,7 +36,17 @@
       "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
       "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
     },
+    "eurostat_at_risk_of_poverty": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
     "eurostat_demography": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_early_leavers": {
       "publisher": "Eurostat",
       "license": "Eurostat reuse policy (source acknowledgement)",
       "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
@@ -56,6 +66,36 @@
       "license": "Eurostat reuse policy (source acknowledgement)",
       "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
     },
+    "eurostat_hicp_inflation": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_housing_cost_overburden": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_life_expectancy_men": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_life_expectancy_total": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_life_expectancy_women": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_tertiary_attainment": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
     "eurostat_unemployment": {
       "publisher": "Eurostat",
       "license": "Eurostat reuse policy (source acknowledgement)",
@@ -67,6 +107,11 @@
       "license_url": "https://www.ilo.org/rights-and-permissions"
     },
     "insee_camme": {
+      "publisher": "Insee",
+      "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+      "license_url": "https://www.insee.fr/fr/information/2008466"
+    },
+    "insee_filosofi_2023": {
       "publisher": "Insee",
       "license": "Licence Ouverte / Open Licence 2.0 (Etalab)",
       "license_url": "https://www.insee.fr/fr/information/2008466"
@@ -133,7 +178,5 @@
     "who_gho_recorded_alcohol": "WHO legacy dataset terms restrict reuse.",
     "who_gho_smoking": "WHO legacy dataset terms restrict reuse."
   },
-  "missing_from_parent": [
-    "insee_filosofi_2023"
-  ]
+  "missing_from_parent": []
 }

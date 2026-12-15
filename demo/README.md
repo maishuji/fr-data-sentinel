@@ -16,8 +16,6 @@ exclusion.
   GHO series, and the Taiwanese DGBAS, MOE and MOI series. Their recorded terms
   are restrictive or do not clearly allow redistribution. Exclusion is a
   cautious choice, not a legal conclusion.
-- **Absent from the parent Gold table:** Insee Filosofi 2. The **Niveau de vie**
-  tab therefore has no data in the demo.
 - **Reduced:** regional recorded crime covers France, Île-de-France and
   Provence-Alpes-Côte d'Azur; Camme starts in January 2020; international
   series start in 2018 for a subset of countries.

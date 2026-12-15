@@ -14,7 +14,7 @@ are in [Running and refreshing the dashboard](operations.md).
 
 Downloaded releases, their retrieval metadata, and SHA-256 hashes are stored under `data/bronze/`. Normalized observations are written to `data/silver/`, and the app-facing gold table is written to `data/gold/` with a content-derived dataset version. Processed observations include source IDs, release details, units, denominators, and caveat notes. Source definitions and limitations are documented in the app, the public [indicator catalogue](indicator-catalog.md), and the generated `data/gold/indicator_catalog.json`.
 
-The dashboard is descriptive. Recorded crime is not all crime, “mis en cause” is not equivalent to conviction, and an aggregate relationship between migration and an outcome does not establish causation. Comparative charts stop before a flagged migration-series break, and time-series charts separate observations at reported breaks or gaps longer than the source’s expected cadence.
+The dashboard is descriptive. Recorded crime is not all crime, “mis en cause” is not equivalent to conviction, and an aggregate relationship between two series does not establish causation. Comparative charts stop before a flagged break in either series, and time-series charts separate observations at reported breaks or gaps longer than the source’s expected cadence.
 
 ## International demography
 

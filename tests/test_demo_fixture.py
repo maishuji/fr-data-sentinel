@@ -17,7 +17,7 @@ from scripts.build_demo_fixture import EXCLUDED, REDISTRIBUTABLE, build_demo_fix
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "demo" / "gold"
-MAX_FIXTURE_BYTES = 1_500_000
+MAX_FIXTURE_BYTES = 2_000_000
 
 # Runs in a fresh interpreter because app.py loads its data at import time.
 LOADING_PROBE = """
@@ -29,11 +29,12 @@ points = {
     "economy": app.update_economy_chart("real_gdp_per_capita")[0],
     "migration": app.update_migration_chart("first_residence_titles")[0],
     "crime": app.update_crime_chart("Homicides", "FR", "rate")[0],
-    "crime_nationality": app.update_crime_nationality_chart("Mis en cause", "Homicides")[0],
+    "crime_nationality": app.update_crime_nationality_chart("share", "all", "Homicides")[0],
     "education": app.update_education_nationality("education_primary_age_foreign_share")[0],
+    "filosofi": app.update_filosofi_view("filosofi_poverty_rate", "REG")[0],
     "surveys": app.update_survey_chart("survey_consumer_confidence")[0],
     "social_assistance": app.build_rsa_covered_figure(data, app.INDICATORS, app.COLORS),
-    "comparison": app.update_comparison_chart("first_residence_titles", "recorded_safety", "Homicides", "FR", "rate")[0],
+    "comparison": app.update_comparison_chart("real_gdp_per_capita", "employment_rate", "Homicides", "FR", "rate")[0],
     "international": app.update_international_view("international_unemployment_rate", ["FR", "DE"], None)[0],
 }
 print(json.dumps({

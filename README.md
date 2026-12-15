@@ -51,7 +51,7 @@ make demo
 
 Open <http://localhost:8050>. Dependencies are installed on the first run. The demo uses a small committed extract of real published values, so no dataset is downloaded and `data/` is left untouched. Use `DASH_PORT=8051 make demo` if the port is taken.
 
-The extract omits sources whose redistribution terms are restrictive or unclear, and has no Filosofi data. See [demo contents and licences](demo/README.md).
+The extract omits sources whose redistribution terms are restrictive or unclear. See [demo contents and licences](demo/README.md).
 
 ## Full data run
 

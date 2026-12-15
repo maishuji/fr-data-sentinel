@@ -7,6 +7,9 @@ import pandas as pd
 from .catalog import INDICATORS
 
 SAFETY_INDICATOR = "recorded_safety"
+SAFETY_NATIONALITY_INDICATOR = "recorded_safety_nationality"
+FOREIGN_POPULATION_INDICATOR = "foreign_population_share"
+RESIDENT_POPULATION_LABEL = "Part des étrangers dans la population résidente (Insee)"
 SAME_SERIES_MESSAGE = "Les séries A et B sont identiques : choisissez deux séries différentes pour les comparer."
 
 _SERIES_COLUMNS = ("unit", "source_id", "source_release", "retrieved_at", "status", "break_id", "notes")
@@ -109,3 +112,99 @@ def build_comparison_frame(
     overlap["series_b_index"] = overlap["series_b_value"] / base_b * 100
     overlap["series_a_label"], overlap["series_b_label"] = labels
     return overlap, *labels, note
+
+
+def safety_nationality_rows(
+    indicators: pd.DataFrame, category: str, population_group: str | None = None
+) -> pd.DataFrame:
+    """Return national counts by nationality; ``None`` keeps both population groups.
+
+    Values of cells that the source does not release stay missing.
+    """
+    if indicators.empty or "indicator_id" not in indicators:
+        return pd.DataFrame()
+    rows = indicators[
+        indicators["indicator_id"].eq(SAFETY_NATIONALITY_INDICATOR)
+        & indicators["category"].eq(category)
+        & indicators["geography_id"].eq("FR")
+    ].copy()
+    if population_group is not None:
+        rows = rows[rows["population_group"].eq(population_group)]
+    withheld = rows["status"].ne("published")
+    rows.loc[withheld, [column for column in ("value", "count") if column in rows]] = float("nan")
+    rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
+    return rows.sort_values(["population_group", "nationality", "_year"]).reset_index(drop=True)
+
+
+def foreign_share_rows(
+    indicators: pd.DataFrame, category: str, population_group: str | None = None
+) -> pd.DataFrame:
+    """Return foreign / (French + foreign) shares plus the resident-population context.
+
+    A share exists only when both counts are published for the same year,
+    category and population group. Context values are exact-year matches: years
+    without an Insee value have no context row.
+    """
+    counts = safety_nationality_rows(indicators, category, population_group)
+    if counts.empty:
+        return pd.DataFrame()
+    years = sorted(counts["period"].unique())
+    records = []
+    for group, group_rows in counts.groupby("population_group"):
+        by_cell = group_rows.set_index(["period", "nationality"])["value"]
+        source = group_rows.iloc[-1]
+        for period in years:
+            french = by_cell.get((period, "Française"), float("nan"))
+            foreign = by_cell.get((period, "Étrangère"), float("nan"))
+            total = french + foreign
+            available = pd.notna(total) and total > 0
+            records.append(
+                {
+                    "period": period,
+                    "geography_id": "FR",
+                    "geography_name": "France",
+                    "category": category,
+                    "population_group": group,
+                    "measure": "Part des personnes étrangères",
+                    "value": foreign / total * 100 if available else float("nan"),
+                    "unit": "%",
+                    "foreign_count": foreign,
+                    "french_count": french,
+                    "denominator": "personnes françaises + étrangères",
+                    "denominator_value": total if available else float("nan"),
+                    "source_id": source["source_id"],
+                    "source_release": source["source_release"],
+                    "retrieved_at": source["retrieved_at"],
+                    "status": "calculé" if available else "non calculé : valeur non publiée ou total nul",
+                    "break_id": "",
+                    "notes": source["notes"],
+                }
+            )
+    context = indicators[
+        indicators["indicator_id"].eq(FOREIGN_POPULATION_INDICATOR)
+        & indicators["geography_id"].eq("FR")
+        & indicators["period"].astype(str).isin(years)
+    ]
+    for _, row in context.sort_values("period").iterrows():
+        records.append(
+            {
+                "period": str(row["period"]),
+                "geography_id": "FR",
+                "geography_name": "France",
+                "category": "",
+                "population_group": RESIDENT_POPULATION_LABEL,
+                "measure": INDICATORS[FOREIGN_POPULATION_INDICATOR]["label"],
+                "value": row["value"],
+                "unit": "%",
+                "denominator": "population résidente",
+                "source_id": row["source_id"],
+                "source_release": row["source_release"],
+                "retrieved_at": row["retrieved_at"],
+                "status": row["status"],
+                "break_id": row.get("break_id", ""),
+                "notes": row["notes"],
+            }
+        )
+    shares = pd.DataFrame(records)
+    shares["break_id"] = shares["break_id"].fillna("")
+    return shares

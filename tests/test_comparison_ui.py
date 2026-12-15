@@ -8,7 +8,7 @@ import pandas as pd
 from dash import no_update
 
 import app as dashboard
-from app import _comparison_page
+from app import _comparison_page, _latest_card
 from france_dashboard.analysis import SAME_SERIES_MESSAGE, build_comparison_frame
 
 GDP, EMPLOYMENT, TITLES, SAFETY = "real_gdp_per_capita", "employment_rate", "first_residence_titles", "recorded_safety"
@@ -110,6 +110,11 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(payload["filename"], f"comparison_{GDP}_{SAFETY}_homicides_FR.csv")
         self.assertIn("provisoire (2023)", str(note))
         self.assertIn("ne démontre pas un lien de cause à effet", str(note))
+
+    def test_overview_card_names_homicides_with_a_plural_unit(self):
+        card = str(_latest_card(SAFETY, category="Homicides"))
+        self.assertIn("Homicides", card)
+        self.assertIn("victimes · 2024", card)
 
 
 if __name__ == "__main__":

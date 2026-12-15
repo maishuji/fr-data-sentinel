@@ -7,10 +7,12 @@ import re
 
 import pandas as pd
 
+from .catalog import INDICATORS
 from .countries import COUNTRIES, display_country_name
 from .drees_pipeline import DREES_QUESTIONS
 from .international import ADDICTION_INDICATORS, INTERNATIONAL_INDICATORS
 from .rsa_pipeline import RSA_YEARS
+from .sources import EUROSTAT_CONTEXT_SERIES
 
 REQUIRED_COLUMNS = {
     "indicator_id",
@@ -341,6 +343,31 @@ def validate_survey_observations(frame: pd.DataFrame) -> None:
                 or drees.loc[~recent, "fieldwork_start"].fillna("").ne("").any()
                 or drees.loc[~recent, "fieldwork_end"].fillna("").ne("").any()):
             raise ValueError("DREES 2025 methodology must not be applied to 2024.")
+
+
+def validate_context_observations(frame: pd.DataFrame) -> None:
+    """Validate the national context series: scope, units, ranges and visible breaks."""
+    sources = {spec["indicator_id"]: source_id for source_id, spec in EUROSTAT_CONTEXT_SERIES.items()}
+    rows = frame[frame["indicator_id"].isin(sources)]
+    for indicator_id, series in rows.groupby("indicator_id"):
+        values = pd.to_numeric(series["value"], errors="coerce")
+        unit = INDICATORS[indicator_id]["unit"]
+        # Inflation can be negative; every other unit here is bounded below by zero.
+        lower = -100 if indicator_id == "hicp_inflation_rate" else 0
+        upper = 100 if unit.startswith("%") else 120
+        breaks = series["break_id"].fillna("").astype(str).ne("")
+        flagged = series["status"].astype(str).str.contains("rupture")
+        expected = (
+            series["geography_id"].eq("FR").all(),
+            series["source_id"].eq(sources[indicator_id]).all(),
+            series["unit"].eq(unit).all(),
+            series["period"].astype(str).str.fullmatch(r"(19|20)\d{2}").all(),
+            values.notna().all(),
+            values.between(lower, upper).all(),
+            not (flagged & ~breaks).any(),
+        )
+        if not all(expected):
+            raise ValueError(f"Context observations have incompatible semantics: {indicator_id}.")
 
 
 def validate_international_observations(frame: pd.DataFrame) -> None:

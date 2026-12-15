@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 import requests
 
 from .sources import (
-    DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_SERIES,
+    DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_LICENSE_URL, EUROSTAT_SERIES,
     DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, FILOSOFI_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS,
     INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS, SURVEY_DOWNLOADS,
 )
@@ -460,6 +460,8 @@ def fetch_all(
                 "source_url": response.url,
                 "dataset_url": spec["source_url"],
                 "license": "Eurostat reuse policy",
+                "license_url": EUROSTAT_LICENSE_URL,
+                "attribution": f"Source: Eurostat ({spec['dataset']})",
                 "source_release": document.get("updated", "not provided"),
                 "http_status": response.status_code,
                 "content_type": response.headers.get("content-type", ""),

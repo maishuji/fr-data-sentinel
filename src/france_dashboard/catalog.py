@@ -319,6 +319,78 @@ INDICATORS = {
             "Les faits enregistrés ne couvrent pas toute la délinquance."
         ),
     },
+    "life_expectancy_birth_total": {
+        "label": "Espérance de vie à la naissance — ensemble",
+        "area": "Santé",
+        "unit": "années",
+        "description": "Nombre moyen d’années que vivrait un nouveau-né si les conditions de mortalité de l’année restaient inchangées.",
+        "source_id": "eurostat_life_expectancy_total",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/demo_mlexpec/default/table?lang=fr",
+        "note": "Source : Eurostat (demo_mlexpec). Ruptures signalées en 2012 et 2014, années où la source exclut Saint-Barthélemy puis inclut Mayotte; 2023 et 2024 sont provisoires. Ce n’est pas une prévision de la durée de vie d’une génération.",
+    },
+    "life_expectancy_birth_women": {
+        "label": "Espérance de vie à la naissance — femmes",
+        "area": "Santé",
+        "unit": "années",
+        "description": "Nombre moyen d’années que vivrait une fille née dans l’année si les conditions de mortalité de l’année restaient inchangées.",
+        "source_id": "eurostat_life_expectancy_women",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/demo_mlexpec/default/table?lang=fr",
+        "note": "Source : Eurostat (demo_mlexpec). Ruptures signalées en 2012 et 2014, années où la source exclut Saint-Barthélemy puis inclut Mayotte; 2023 et 2024 sont provisoires. Ce n’est pas une prévision de la durée de vie d’une génération.",
+    },
+    "life_expectancy_birth_men": {
+        "label": "Espérance de vie à la naissance — hommes",
+        "area": "Santé",
+        "unit": "années",
+        "description": "Nombre moyen d’années que vivrait un garçon né dans l’année si les conditions de mortalité de l’année restaient inchangées.",
+        "source_id": "eurostat_life_expectancy_men",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/demo_mlexpec/default/table?lang=fr",
+        "note": "Source : Eurostat (demo_mlexpec). Ruptures signalées en 2012 et 2014, années où la source exclut Saint-Barthélemy puis inclut Mayotte; 2023 et 2024 sont provisoires. Ce n’est pas une prévision de la durée de vie d’une génération.",
+    },
+    "hicp_inflation_rate": {
+        "label": "Inflation annuelle moyenne (IPCH)",
+        "area": "Économie",
+        "unit": "% de variation annuelle moyenne",
+        "description": "Variation de la moyenne annuelle de l’indice des prix à la consommation harmonisé (IPCH), ensemble des produits, par rapport à l’année précédente.",
+        "source_id": "eurostat_hicp_inflation",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_ainr/default/table?lang=fr",
+        "note": "Source : Eurostat (prc_hicp_ainr, ECOICOP v2). Indice européen, distinct de l’IPC national de l’Insee. La vue internationale utilise l’inflation du FMI (WEO), qui ajoute des projections; les deux séries ne sont pas fusionnées.",
+    },
+    "at_risk_of_poverty_rate": {
+        "label": "Taux de risque de pauvreté (enquête EU-SILC)",
+        "area": "Niveau de vie et pauvreté",
+        "unit": "% de la population des ménages ordinaires",
+        "description": "Part des personnes dont le revenu disponible équivalent, après transferts sociaux, est inférieur à 60 % de la médiane nationale.",
+        "source_id": "eurostat_at_risk_of_poverty",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/ilc_li02/default/table?lang=fr",
+        "note": "Source : Eurostat (ilc_li02). L’année est celle de l’enquête; les revenus sont ceux de l’année précédente. Estimation par enquête, non interchangeable avec le taux de pauvreté Filosofi, issu de sources fiscales et sociales. Ruptures en 2001, 2004, 2020 et 2022 (ajout de quatre départements d’outre-mer); 2003 manquante.",
+    },
+    "tertiary_attainment_25_34": {
+        "label": "Diplômés du supérieur parmi les 25–34 ans",
+        "area": "Éducation",
+        "unit": "% de la population de 25 à 34 ans",
+        "description": "Part des personnes de 25 à 34 ans dont le plus haut diplôme obtenu relève de l’enseignement supérieur (CITE 2011, niveaux 5 à 8).",
+        "source_id": "eurostat_tertiary_attainment",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/edat_lfse_03/default/table?lang=fr",
+        "note": "Source : Eurostat (edat_lfse_03), enquête sur les forces de travail. Ruptures signalées en 2003, 2013, 2014, 2021 et 2024; les niveaux de part et d’autre d’une rupture ne se comparent pas directement.",
+    },
+    "early_leavers_18_24": {
+        "label": "Sortants précoces du système éducatif (18–24 ans)",
+        "area": "Éducation",
+        "unit": "% de la population de 18 à 24 ans",
+        "description": "Part des 18–24 ans ayant au plus un niveau de premier cycle du secondaire (CITE 2011, niveaux 0 à 2) et n’ayant suivi ni études ni formation, formelles ou non, au cours des quatre semaines précédant l’enquête.",
+        "source_id": "eurostat_early_leavers",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/edat_lfse_14/default/table?lang=fr",
+        "note": "Source : Eurostat (edat_lfse_14), enquête sur les forces de travail. Ruptures signalées en 2003, 2013, 2014, 2021 et 2024; Eurostat signale une définition différente pour la France depuis 2021. Ce n’est pas un décompte annuel d’élèves quittant l’école.",
+    },
+    "housing_cost_overburden_rate": {
+        "label": "Taux de surcharge des coûts du logement",
+        "area": "Logement",
+        "unit": "% de la population des ménages ordinaires",
+        "description": "Part des personnes vivant dans un ménage dont les coûts totaux de logement, nets des allocations logement, dépassent 40 % du revenu disponible, lui aussi net de ces allocations.",
+        "source_id": "eurostat_housing_cost_overburden",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/ilc_lvho07a/default/table?lang=fr",
+        "note": "Source : Eurostat (ilc_lvho07a), enquête EU-SILC. Ruptures signalées en 2020 et 2022 (ajout de quatre départements d’outre-mer); aucune valeur publiée pour 2021. Le seuil de 40 % est une convention statistique, pas un loyer moyen.",
+    },
 }
 
 
@@ -352,6 +424,14 @@ _INDICATOR_CONTRACT_ROWS = [
     ("survey_drees_inequality_future", "supporting", "weighted_response_share", "Pourcentage pondéré de la réponse « Vont plutôt augmenter » pour IN03.", "Base brute de la question DREES.", "France métropolitaine", "Annuel, 2024–2025 seulement", "Anticipations subjectives, pas une prévision."),
     ("survey_drees_poverty_past", "supporting", "weighted_response_share", "Pourcentage pondéré de la réponse « Ont augmenté » pour PE01.", "Base brute de la question DREES.", "France métropolitaine", "Annuel, 2024–2025 seulement", "Opinions sur la pauvreté, pas un taux de pauvreté ; 2020–2021 exclus du pilote."),
     ("survey_drees_poverty_future", "supporting", "weighted_response_share", "Pourcentage pondéré de la réponse « Vont plutôt augmenter » pour PE02.", "Base brute de la question DREES.", "France métropolitaine", "Annuel, 2024–2025 seulement", "Anticipations subjectives, pas une prévision."),
+    ("life_expectancy_birth_total", "included", "period_life_expectancy", "Valeur publiée par Eurostat à l’âge « moins d’un an », calculée à partir des taux de mortalité par âge de l’ensemble de la population de l’année.", "Aucun; nombre moyen d’années issu d’une table de mortalité du moment", "France y compris départements d’outre-mer; Mayotte incluse depuis 2014, Saint-Barthélemy exclue depuis 2012", "2000–2024 dans le millésime du 10 décembre 2026; annuel", "Indicateur conjoncturel, sensible aux épisodes comme l’épidémie de Covid-19; ne mesure ni l’espérance de vie en bonne santé ni les écarts sociaux; ruptures en 2012 et 2014; 2023–2024 provisoires."),
+    ("life_expectancy_birth_women", "supporting", "period_life_expectancy", "Valeur publiée par Eurostat à l’âge « moins d’un an », calculée à partir des taux de mortalité par âge des femmes de l’année.", "Aucun; nombre moyen d’années issu d’une table de mortalité du moment", "France y compris départements d’outre-mer; Mayotte incluse depuis 2014, Saint-Barthélemy exclue depuis 2012", "2000–2024 dans le millésime du 10 décembre 2026; annuel", "Indicateur conjoncturel, sensible aux épisodes comme l’épidémie de Covid-19; ne mesure ni l’espérance de vie en bonne santé ni les écarts sociaux; ruptures en 2012 et 2014; 2023–2024 provisoires."),
+    ("life_expectancy_birth_men", "supporting", "period_life_expectancy", "Valeur publiée par Eurostat à l’âge « moins d’un an », calculée à partir des taux de mortalité par âge des hommes de l’année.", "Aucun; nombre moyen d’années issu d’une table de mortalité du moment", "France y compris départements d’outre-mer; Mayotte incluse depuis 2014, Saint-Barthélemy exclue depuis 2012", "2000–2024 dans le millésime du 10 décembre 2026; annuel", "Indicateur conjoncturel, sensible aux épisodes comme l’épidémie de Covid-19; ne mesure ni l’espérance de vie en bonne santé ni les écarts sociaux; ruptures en 2012 et 2014; 2023–2024 provisoires."),
+    ("hicp_inflation_rate", "included", "annual_rate_of_change", "Moyenne annuelle de l’IPCH de l’année N / moyenne annuelle de N-1, moins 1, × 100; taux publié par Eurostat.", "Moyenne annuelle de l’IPCH de l’année précédente", "France (code FR de l’IPCH); dépenses monétaires de consommation finale des ménages", "2000–2025 dans le millésime du 17 septembre 2026; annuel", "Publié à une décimale; diffère de l’IPC de l’Insee par son champ et sa méthode; ne décrit pas l’inflation vécue par chaque ménage. Une baisse du taux n’est pas une baisse des prix."),
+    ("at_risk_of_poverty_rate", "included", "poverty_rate", "Personnes sous 60 % du revenu disponible équivalent médian national / population des ménages ordinaires × 100; valeur publiée.", "Population vivant en ménage ordinaire", "France métropolitaine jusqu’en 2021; depuis 2022, inclut aussi la Guadeloupe, la Martinique, la Guyane et La Réunion, sans Mayotte", "Enquêtes 2000–2025 (revenus de l’année précédente), 2003 manquante; annuel", "Enquête par sondage, soumise à une marge d’erreur; ménages ordinaires seulement. Seuil relatif : mesure un bas revenu par rapport à la médiane, pas la privation matérielle. Non comparable à Filosofi; 2000–2002 antérieures à EU-SILC et arrondies à l’unité; ruptures en 2001, 2004, 2020 et 2022."),
+    ("tertiary_attainment_25_34", "included", "share", "Personnes de 25 à 34 ans diplômées du supérieur (CITE 5–8) / population du même âge × 100; valeur publiée.", "Population de 25 à 34 ans vivant en ménage ordinaire", "France; départements d’outre-mer inclus depuis 2014 et Mayotte depuis 2024", "2000–2025 dans le millésime du 10 décembre 2026; annuel", "Mesure le stock de diplômés résidents, quel que soit le pays du diplôme; ne dit rien du niveau des acquis ni de l’insertion; ruptures en 2003, 2013, 2014, 2021 et 2024."),
+    ("early_leavers_18_24", "included", "share", "Personnes de 18 à 24 ans au plus diplômées du premier cycle du secondaire et sans formation récente / population du même âge × 100; valeur publiée.", "Population de 18 à 24 ans vivant en ménage ordinaire, hors non-réponses sur le diplôme ou la formation", "France; départements d’outre-mer inclus depuis 2014 et Mayotte depuis 2024", "2000–2025 dans le millésime du 10 décembre 2026; annuel", "Stock dans une tranche d’âge, pas un flux annuel de décrocheurs; définition différente signalée depuis 2021; ruptures en 2003, 2013, 2014, 2021 et 2024."),
+    ("housing_cost_overburden_rate", "included", "share", "Personnes des ménages consacrant plus de 40 % du revenu disponible au logement, allocations logement déduites / population des ménages ordinaires × 100; valeur publiée.", "Population vivant en ménage ordinaire", "France métropolitaine jusqu’en 2021; depuis 2022, inclut aussi la Guadeloupe, la Martinique, la Guyane et La Réunion, sans Mayotte", "Enquêtes 2004–2025, 2021 manquante; annuel", "Enquête par sondage, soumise à une marge d’erreur; ménages ordinaires seulement. Ne distingue pas ici locataires et propriétaires; le remboursement du capital d’emprunt n’est pas compté dans les coûts; ruptures en 2020 et 2022."),
 ]
 INDICATOR_CONTRACTS = {
     indicator_id: {
@@ -391,12 +471,22 @@ for _indicator_id, _contract in ADDICTION_INDICATORS.items():
     }
 
 INDICATOR_ORDER_BY_AREA = {
-    "Économie": ["real_gdp_per_capita", "employment_rate", "unemployment_rate", "public_debt_gdp"],
+    "Économie": [
+        "real_gdp_per_capita", "employment_rate", "unemployment_rate",
+        "hicp_inflation_rate", "public_debt_gdp",
+    ],
     "Population et immigration": [
         "immigrant_population_share", "foreign_population_share",
         "first_residence_titles", "valid_residence_titles",
     ],
-    "Niveau de vie et pauvreté": ["filosofi_median_living_standard", "filosofi_poverty_rate"],
+    "Niveau de vie et pauvreté": [
+        "filosofi_median_living_standard", "filosofi_poverty_rate", "at_risk_of_poverty_rate",
+    ],
+    "Santé": [
+        "life_expectancy_birth_total", "life_expectancy_birth_women", "life_expectancy_birth_men",
+    ],
+    "Logement": ["housing_cost_overburden_rate"],
+    "Éducation": ["tertiary_attainment_25_34", "early_leavers_18_24"],
     "Aides sociales — RSA": [
         "rsa_covered_population_share", "rsa_covered_population_count",
         "rsa_minima_presence_years_10y_mean",

@@ -395,6 +395,62 @@ EUROSTAT_SERIES = {
     },
 }
 
+# Context series shown next to the headline indicators. Their break and definition
+# flags always open a new chart segment (see load_eurostat_series).
+EUROSTAT_CONTEXT_SERIES: dict[str, dict[str, Any]] = {
+    "eurostat_life_expectancy_total": {
+        "dataset": "demo_mlexpec",
+        "filters": {"freq": "A", "unit": "YR", "sex": "T", "age": "Y_LT1", "geo": "FR"},
+        "indicator_id": "life_expectancy_birth_total",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/demo_mlexpec/default/table?lang=fr",
+    },
+    "eurostat_life_expectancy_women": {
+        "dataset": "demo_mlexpec",
+        "filters": {"freq": "A", "unit": "YR", "sex": "F", "age": "Y_LT1", "geo": "FR"},
+        "indicator_id": "life_expectancy_birth_women",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/demo_mlexpec/default/table?lang=fr",
+    },
+    "eurostat_life_expectancy_men": {
+        "dataset": "demo_mlexpec",
+        "filters": {"freq": "A", "unit": "YR", "sex": "M", "age": "Y_LT1", "geo": "FR"},
+        "indicator_id": "life_expectancy_birth_men",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/demo_mlexpec/default/table?lang=fr",
+    },
+    # ECOICOP v2 dataset; prc_hicp_aind has been frozen by Eurostat since February 2026.
+    "eurostat_hicp_inflation": {
+        "dataset": "prc_hicp_ainr",
+        "filters": {"freq": "A", "unit": "RCH_A_AVG", "coicop18": "TOTAL", "geo": "FR"},
+        "indicator_id": "hicp_inflation_rate",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_ainr/default/table?lang=fr",
+    },
+    "eurostat_at_risk_of_poverty": {
+        "dataset": "ilc_li02",
+        "filters": {"freq": "A", "statinfo": "MED_EI", "unit": "PC", "rskpovth": "B_60", "sex": "T", "age": "TOTAL", "geo": "FR"},
+        "indicator_id": "at_risk_of_poverty_rate",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/ilc_li02/default/table?lang=fr",
+    },
+    "eurostat_tertiary_attainment": {
+        "dataset": "edat_lfse_03",
+        "filters": {"freq": "A", "sex": "T", "age": "Y25-34", "unit": "PC", "isced11": "ED5-8", "geo": "FR"},
+        "indicator_id": "tertiary_attainment_25_34",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/edat_lfse_03/default/table?lang=fr",
+    },
+    "eurostat_early_leavers": {
+        "dataset": "edat_lfse_14",
+        "filters": {"freq": "A", "sex": "T", "wstatus": "POP", "age": "Y18-24", "unit": "PC", "geo": "FR"},
+        "indicator_id": "early_leavers_18_24",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/edat_lfse_14/default/table?lang=fr",
+    },
+    "eurostat_housing_cost_overburden": {
+        "dataset": "ilc_lvho07a",
+        "filters": {"freq": "A", "unit": "PC", "rskpovth": "TOTAL", "age": "TOTAL", "sex": "T", "geo": "FR"},
+        "indicator_id": "housing_cost_overburden_rate",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/ilc_lvho07a/default/table?lang=fr",
+    },
+}
+EUROSTAT_SERIES.update(EUROSTAT_CONTEXT_SERIES)
+
+EUROSTAT_LICENSE_URL = "https://ec.europa.eu/eurostat/help/copyright-notice"
 EUROSTAT_API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
 
 DEMOGRAPHY_WDI_COUNTRIES = {

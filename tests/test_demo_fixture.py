@@ -1,0 +1,152 @@
+"""Integrity and offline loading checks for the committed demo sample."""
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import pandas as pd
+
+import app as dashboard
+from scripts.build_demo_fixture import EXCLUDED, REDISTRIBUTABLE, build_demo_fixture, select_demo_rows
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / "demo" / "gold"
+MAX_FIXTURE_BYTES = 1_500_000
+
+# Runs in a fresh interpreter because app.py loads its data at import time.
+LOADING_PROBE = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import app
+data = app.DATA
+points = {
+    "economy": app.update_economy_chart("real_gdp_per_capita")[0],
+    "migration": app.update_migration_chart("first_residence_titles")[0],
+    "crime": app.update_crime_chart("Homicides", "FR", "rate")[0],
+    "crime_nationality": app.update_crime_nationality_chart("Mis en cause", "Homicides")[0],
+    "education": app.update_education_nationality("education_primary_age_foreign_share")[0],
+    "surveys": app.update_survey_chart("survey_consumer_confidence")[0],
+    "social_assistance": app.build_rsa_covered_figure(data, app.INDICATORS, app.COLORS),
+    "comparison": app.update_comparison_chart("first_residence_titles", "recorded_safety", "Homicides", "FR", "rate")[0],
+    "international": app.update_international_view("international_unemployment_rate", ["FR", "DE"], None)[0],
+}
+print(json.dumps({
+    "rows": len(data),
+    "metadata": app.DATASET_METADATA,
+    "layout_labelled": "ÉCHANTILLON DE DÉMONSTRATION" in str(app.app.layout),
+    "traces": {name: len(figure.data) for name, figure in points.items()},
+}))
+"""
+
+
+def load_app(data_dir: Path, working_dir: Path) -> dict:
+    environment = {**os.environ, "FRANCE_DASHBOARD_DATA_DIR": str(data_dir), "PYTHONIOENCODING": "utf-8"}
+    result = subprocess.run(
+        [sys.executable, "-c", LOADING_PROBE, str(ROOT)],
+        cwd=working_dir, env=environment, capture_output=True, encoding="utf-8", check=False,
+    )
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return json.loads(result.stdout.splitlines()[-1])
+
+
+class DemoFixtureIntegrityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.content = (DEMO / "indicators.csv").read_bytes()
+        cls.manifest = json.loads((DEMO / "manifest.json").read_text(encoding="utf-8"))
+        cls.frame = pd.read_csv(DEMO / "indicators.csv", dtype=str, keep_default_na=False)
+
+    def test_manifest_matches_committed_bytes(self):
+        digest = hashlib.sha256(self.content).hexdigest()
+        self.assertEqual(self.manifest["sha256"], digest)
+        self.assertEqual(self.manifest["dataset_version"], digest[:16])
+        self.assertEqual(self.manifest["rows"], len(self.frame))
+        self.assertEqual(self.manifest["indicators"], self.frame["indicator_id"].nunique())
+        self.assertLess(len(self.content), MAX_FIXTURE_BYTES)
+
+    def test_only_redistributable_sources_are_committed_with_their_terms(self):
+        sources = set(self.frame["source_id"])
+        self.assertLessEqual(sources, set(REDISTRIBUTABLE))
+        self.assertFalse(sources & set(EXCLUDED))
+        self.assertEqual(sources, set(self.manifest["sources"]))
+        for terms in self.manifest["sources"].values():
+            self.assertTrue(terms["publisher"] and terms["license"])
+            self.assertTrue(terms["license_url"].startswith("https://"))
+
+    def test_every_row_keeps_its_provenance(self):
+        for column in ("source_id", "source_release", "retrieved_at", "status", "unit"):
+            self.assertFalse(self.frame[column].str.strip().eq("").any(), column)
+
+    def test_fixture_is_not_git_ignored(self):
+        if not (ROOT / ".git").exists():
+            self.skipTest("not a Git checkout")
+        for name in ("indicators.csv", "manifest.json"):
+            result = subprocess.run(
+                ["git", "check-ignore", "--no-index", "-q", f"demo/gold/{name}"], cwd=ROOT, check=False,
+            )
+            self.assertEqual(result.returncode, 1, name)
+
+
+class DemoBuilderTests(unittest.TestCase):
+    def test_selection_drops_unreviewed_sources_and_keeps_values_verbatim(self):
+        gold = pd.DataFrame({
+            "source_id": ["eurostat_gov_debt", "imf_weo", "unknown_source", "ilostat", "eurostat_demography"],
+            "geography_id": ["FR", "FR", "FR", "FR", "GB"],
+            "period": ["2020", "2020", "2020", "2010", "2020"],
+            "value": ["114.60", "1", "2", "3", "4"],
+        })
+        self.assertEqual(select_demo_rows(gold)["value"].tolist(), ["114.60"])
+
+    def test_rebuilding_from_the_sample_is_reproducible(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            build_demo_fixture(DEMO, Path(temporary))
+            self.assertEqual((Path(temporary) / "indicators.csv").read_bytes(), (DEMO / "indicators.csv").read_bytes())
+
+    def test_builder_refuses_to_overwrite_its_input(self):
+        with self.assertRaisesRegex(ValueError, "must differ"):
+            build_demo_fixture(DEMO, DEMO)
+
+
+class DemoLoadingTests(unittest.TestCase):
+    def test_demo_renders_tabs_and_is_labelled_without_user_data(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            result = load_app(DEMO, Path(temporary))
+        manifest = json.loads((DEMO / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["rows"], manifest["rows"])
+        self.assertTrue(result["layout_labelled"])
+        self.assertIn(manifest["dataset_version"], result["metadata"]["dataset_version"])
+        self.assertIn(manifest["parent_dataset_version"], result["metadata"]["dataset_version"])
+        for name, traces in result["traces"].items():
+            self.assertGreater(traces, 0, name)
+
+    def test_explicit_directory_never_falls_back_to_user_data(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            legacy = root / "legacy.csv"
+            legacy.write_bytes((DEMO / "indicators.csv").read_bytes())
+            with (
+                patch.object(dashboard, "GOLD_DATA_PATH", root / "missing.csv"),
+                patch.object(dashboard, "LEGACY_DATA_PATH", legacy),
+            ):
+                with patch.object(dashboard, "DATA_DIR_OVERRIDE", str(root)):
+                    self.assertTrue(dashboard.load_indicators().empty)
+                with patch.object(dashboard, "DATA_DIR_OVERRIDE", ""):
+                    self.assertFalse(dashboard.load_indicators().empty)
+
+    def test_regular_manifest_is_not_labelled_as_demo(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "manifest.json").write_text('{"dataset_version": "abc", "built_at": "now"}', encoding="utf-8")
+            with patch.object(dashboard, "GOLD_DATA_PATH", root / "indicators.csv"):
+                self.assertEqual(dashboard.load_dataset_metadata(), {"dataset_version": "abc", "built_at": "now"})
+
+
+if __name__ == "__main__":
+    unittest.main()

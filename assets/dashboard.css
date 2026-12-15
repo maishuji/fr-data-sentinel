@@ -1,0 +1,169 @@
+/* Page frame, shared controls and narrow-screen rules. */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #f3f6f8;
+    -webkit-text-size-adjust: 100%;
+}
+
+.fdv-container {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+.fdv-header {
+    padding-top: 24px;
+    padding-bottom: 14px;
+}
+
+.fdv-main {
+    padding-bottom: 32px;
+}
+
+.fdv-footer {
+    padding-bottom: 28px;
+    overflow-wrap: anywhere;
+}
+
+.fdv-demo-banner {
+    padding: 9px 24px;
+    border-bottom: 1px solid #e3c98f;
+    background: #fff4dc;
+    color: #6b4500;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: center;
+}
+
+.fdv-section {
+    margin: 32px 0 8px;
+}
+
+.fdv-scroll {
+    overflow-x: auto;
+}
+
+.fdv-container a {
+    color: #135c8c;
+}
+
+.fdv-panel > p:first-child {
+    margin-top: 0;
+}
+
+.fdv-panel label:has(+ .dash-dropdown) {
+    display: block;
+    margin-bottom: 4px;
+}
+
+.fdv-panel .dash-dropdown + label {
+    margin-top: 10px;
+}
+
+.fdv-note + .fdv-note {
+    margin-top: 16px;
+}
+
+/* Source and downloads, closing every section. */
+.fdv-source {
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.fdv-source-title {
+    margin: 0 0 10px;
+    font-size: 15px;
+}
+
+.fdv-source table {
+    overflow-wrap: normal;
+}
+
+.fdv-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.fdv-button {
+    padding: 9px 14px;
+    border: 1px solid #135c8c;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #135c8c;
+    font: 600 14px Arial, sans-serif;
+    cursor: pointer;
+}
+
+.fdv-button:hover {
+    background: #e9f1f6;
+}
+
+.fdv-button:focus-visible {
+    outline: 3px solid #c28a16;
+    outline-offset: 2px;
+}
+
+/* One-line tab bar: it scrolls instead of clipping or stacking labels. */
+#dashboard-tabs {
+    display: flex;
+    flex-flow: row nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+
+#dashboard-tabs > .tab {
+    flex: 0 0 auto;
+    width: auto;
+    white-space: nowrap;
+}
+
+.tab-content,
+.tab-content > div {
+    min-width: 0;
+}
+
+.tab-content {
+    padding-top: 16px;
+}
+
+@media (max-width: 640px) {
+    .fdv-container {
+        padding-right: 10px;
+        padding-left: 10px;
+    }
+
+    .fdv-demo-banner {
+        padding: 8px 12px;
+        text-align: left;
+    }
+
+    /* Inline card padding is set in Python. */
+    .fdv-panel {
+        padding: 14px 12px !important;
+    }
+
+    /* Titles need the full width; pinch and double tap replace the mode bar. */
+    .modebar-container {
+        display: none;
+    }
+
+    /* Wide tables scroll inside their card instead of squeezing columns. */
+    .fdv-panel table {
+        min-width: 760px;
+    }
+
+    h2 {
+        font-size: 21px !important;
+        line-height: 1.25;
+    }
+}

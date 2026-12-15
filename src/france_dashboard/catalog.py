@@ -391,6 +391,15 @@ INDICATORS = {
         "source_url": "https://ec.europa.eu/eurostat/databrowser/view/ilc_lvho07a/default/table?lang=fr",
         "note": "Source : Eurostat (ilc_lvho07a), enquête EU-SILC. Ruptures signalées en 2020 et 2022 (ajout de quatre départements d’outre-mer); aucune valeur publiée pour 2021. Le seuil de 40 % est une convention statistique, pas un loyer moyen.",
     },
+    "homicide_victims_rate": {
+        "label": "Victimes d’homicide enregistrées pour 100 000 habitants",
+        "area": "Sécurité",
+        "unit": "victimes pour 100 000 habitants",
+        "description": "Victimes d’homicide enregistrées par la police et la gendarmerie dans l’année, y compris les coups et blessures volontaires suivis de mort, rapportées à la population au 1er janvier de la même année.",
+        "source_id": "ssmsi_regional_2025",
+        "source_url": "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales",
+        "note": "Calcul du projet : somme des 18 régions SSMSI / population nationale Insee. Hors tentatives d’homicide. Peut différer légèrement du taux pour 1 000 de l’onglet Sécurité, fondé sur les populations régionales du fichier SSMSI (millésime 2023 repris en 2024 et 2025). Les populations 2023 à 2025 sont provisoires.",
+    },
 }
 
 
@@ -432,6 +441,7 @@ _INDICATOR_CONTRACT_ROWS = [
     ("tertiary_attainment_25_34", "included", "share", "Personnes de 25 à 34 ans diplômées du supérieur (CITE 5–8) / population du même âge × 100; valeur publiée.", "Population de 25 à 34 ans vivant en ménage ordinaire", "France; départements d’outre-mer inclus depuis 2014 et Mayotte depuis 2024", "2000–2025 dans le millésime du 10 décembre 2026; annuel", "Mesure le stock de diplômés résidents, quel que soit le pays du diplôme; ne dit rien du niveau des acquis ni de l’insertion; ruptures en 2003, 2013, 2014, 2021 et 2024."),
     ("early_leavers_18_24", "included", "share", "Personnes de 18 à 24 ans au plus diplômées du premier cycle du secondaire et sans formation récente / population du même âge × 100; valeur publiée.", "Population de 18 à 24 ans vivant en ménage ordinaire, hors non-réponses sur le diplôme ou la formation", "France; départements d’outre-mer inclus depuis 2014 et Mayotte depuis 2024", "2000–2025 dans le millésime du 10 décembre 2026; annuel", "Stock dans une tranche d’âge, pas un flux annuel de décrocheurs; définition différente signalée depuis 2021; ruptures en 2003, 2013, 2014, 2021 et 2024."),
     ("housing_cost_overburden_rate", "included", "share", "Personnes des ménages consacrant plus de 40 % du revenu disponible au logement, allocations logement déduites / population des ménages ordinaires × 100; valeur publiée.", "Population vivant en ménage ordinaire", "France métropolitaine jusqu’en 2021; depuis 2022, inclut aussi la Guadeloupe, la Martinique, la Guyane et La Réunion, sans Mayotte", "Enquêtes 2004–2025, 2021 manquante; annuel", "Enquête par sondage, soumise à une marge d’erreur; ménages ordinaires seulement. Ne distingue pas ici locataires et propriétaires; le remboursement du capital d’emprunt n’est pas compté dans les coûts; ruptures en 2020 et 2022."),
+    ("homicide_victims_rate", "included", "rate", "Victimes d’homicide enregistrées, somme des 18 régions SSMSI / population Insee au 1er janvier de la même année × 100 000.", "Population résidente Insee au 1er janvier de l’année (série 001641607)", "France métropolitaine et cinq départements et régions d’outre-mer, Mayotte incluse; lieu de commission", "2018–2025; annuel. 2016 et 2017 omises : population non archivée. Une année sans les 18 régions serait omise.", "Faits enregistrés dans l’année, révisables; petits effectifs, donc variations annuelles à interpréter avec prudence. Champ plus large que l’homicide intentionnel diffusé par Eurostat : les niveaux ne sont pas interchangeables."),
 ]
 INDICATOR_CONTRACTS = {
     indicator_id: {
@@ -487,6 +497,7 @@ INDICATOR_ORDER_BY_AREA = {
     ],
     "Logement": ["housing_cost_overburden_rate"],
     "Éducation": ["tertiary_attainment_25_34", "early_leavers_18_24"],
+    "Sécurité": ["homicide_victims_rate"],
     "Aides sociales — RSA": [
         "rsa_covered_population_share", "rsa_covered_population_count",
         "rsa_minima_presence_years_10y_mean",

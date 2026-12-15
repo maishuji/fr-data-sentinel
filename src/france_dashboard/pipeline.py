@@ -27,7 +27,7 @@ from .labour_pipeline import load_ilostat_series
 from .quality import (
     validate_context_observations, validate_international_observations, validate_observations,
 )
-from .rsa_pipeline import load_rsa_series
+from .rsa_pipeline import load_rsa_series, parse_insee_population
 from .sources import EUROSTAT_CONTEXT_SERIES, EUROSTAT_SERIES, RAW_DOWNLOADS
 from .survey_pipeline import load_survey_series
 
@@ -607,6 +607,68 @@ def load_safety_nationality_series(
     return frames
 
 
+HOMICIDE_POPULATION_SOURCE_ID = "insee_population_monthly_rsa"
+
+
+def load_homicide_rate(
+    safety: pd.DataFrame | None, raw_root: Path = Path("data/bronze")
+) -> list[pd.DataFrame]:
+    """Rate SSMSI homicide victims against one national Insee population series.
+
+    The regional file cannot supply the denominator: it repeats the 2023 census
+    population for 2024 and 2025 and the 2017 one for Mayotte. A year is
+    published only when all regions have a count and the Insee population at
+    1 January of the same year is archived; other years are left out.
+    """
+    if safety is None or safety.empty:
+        return []
+    metadata = _read_manifest(raw_root).get("sources", {}).get(HOMICIDE_POPULATION_SOURCE_ID, {})
+    path = raw_root / metadata["path"] if metadata.get("path") else None
+    if path is None or not path.is_file():
+        return []
+    population = {row["period"]: row for row in parse_insee_population(path.read_bytes())}
+    homicides = safety[safety["category"].eq("Homicides") & safety["count_unit"].eq("Victime")]
+    regional = homicides[homicides["geography_id"].isin(REGIONS) & homicides["count"].notna()]
+    indicator = INDICATORS["homicide_victims_rate"]
+    records = []
+    for _, national in homicides[homicides["geography_id"].eq("FR")].iterrows():
+        year = national["period"]
+        denominator = population.get(f"{year}-01")
+        covered = set(regional.loc[regional["period"].eq(year), "geography_id"])
+        if denominator is None or covered != set(REGIONS):
+            continue
+        provisional = denominator["status"].upper() == "P"
+        records.append({
+            "indicator_id": "homicide_victims_rate",
+            "period": year,
+            "geography_id": "FR",
+            "geography_name": "France",
+            "value": national["count"] / denominator["value"] * 100_000,
+            "unit": indicator["unit"],
+            "denominator": indicator["denominator"],
+            "denominator_year": year,
+            "population_group": indicator["description"],
+            "source_id": national["source_id"],
+            "source_release": national["source_release"],
+            "retrieved_at": national["retrieved_at"],
+            # The rate is as provisional as the population it is divided by.
+            "status": "provisoire" if provisional else "published",
+            "break_id": "",
+            "notes": indicator["note"],
+            "count_unit": "victimes",
+            "count": national["count"],
+            "denominator_value": denominator["value"],
+            "denominator_source_id": HOMICIDE_POPULATION_SOURCE_ID,
+            "denominator_source_release": denominator["last_update"],
+            "denominator_retrieved_at": metadata.get("retrieved_at", "not recorded"),
+            "denominator_reference_date": f"{year}-01-01",
+            "denominator_status": "provisoire" if provisional else "final or not marked provisional",
+            "measure_type": indicator["measure_type"],
+            "license": RAW_DOWNLOADS["ssmsi_regional_2025"]["license"],
+        })
+    return [pd.DataFrame(records)] if records else []
+
+
 _EUROSTAT_FLAG_LABELS = {
     "b": "rupture de série",
     "c": "confidentiel",
@@ -798,6 +860,7 @@ def prepare_data(
     safety = load_recorded_safety(raw_root, fallback_root)
     if safety is not None and not safety.empty:
         tables.append(safety)
+    tables.extend(load_homicide_rate(safety, raw_root))
     tables.extend(load_safety_nationality_series(raw_root, fallback_root))
     tables.extend(load_eurostat_series(raw_root))
     tables.extend(load_international_series(raw_root))

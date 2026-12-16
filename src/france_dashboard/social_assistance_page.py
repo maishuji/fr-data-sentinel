@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 import plotly.graph_objects as go
 from dash import dcc, html
+from plotly.subplots import make_subplots
 
 from .components import EMPTY_MESSAGE, graph, source_panel
 from .figures import (
-    COLORWAY, NARROW_SPACE, PATTERN_STYLE, PATTERNS, add_line, base_figure, empty_figure, format_number,
-    french_date, hover_template, number_token, status_lines, wrap_text, year_axis,
+    COLORWAY, DASHES, NARROW_SPACE, PATTERN_STYLE, PATTERNS, SYMBOLS, add_line, add_top_space, base_figure, empty_figure, format_number,
+    french_date, hover_template, number_token, status_lines, year_axis,
 )
 
 RSA_SHARE_INDICATOR = "rsa_covered_population_share"
@@ -110,32 +113,56 @@ def _rsa_sex_figure(rows: pd.DataFrame, title: str):
     return figure
 
 
+def _family_configuration(category: str) -> tuple[str, str]:
+    """Split « femmes seules avec 1 personne à charge » into its group and size."""
+    match = re.fullmatch(r"((?:femmes|hommes) (?:seule?s|en couple)) (sans|avec) (.+)", category)
+    if not match:
+        return "autres adultes", category
+    return match[1], "0" if match[2] == "sans" else re.sub(r" personnes? à charge", "", match[3])
+
+
 def _rsa_family_figure(rows: pd.DataFrame, title: str, colors: dict):
-    """Rank the many family configurations in the latest year, with the first year as a marker."""
-    first, last = int(rows["_year"].min()), int(rows["_year"].max())
-    latest = rows[rows["_year"].eq(last)].sort_values("value")
-    columns = ["period", "count", "denominator_value", "_status"]
-    figure = go.Figure(go.Bar(
-        x=latest["value"], y=latest["category"], orientation="h", name=str(last),
-        marker={"color": colors["blue"]}, customdata=latest[columns].to_numpy(),
-        hovertemplate=_profile_hover("%{y}", "x"),
-    ))
-    subtitle = f"Allocataires et conjoints, situation au 31 décembre {last}."
-    if first != last:
-        earlier = rows[rows["_year"].eq(first)]
-        figure.add_trace(go.Scatter(
-            x=earlier["value"], y=earlier["category"], mode="markers", name=str(first),
-            marker={"symbol": "diamond", "size": 10, "color": COLORWAY[1], "line": {"color": colors["ink"], "width": 1}},
-            customdata=earlier[columns].to_numpy(), hovertemplate=_profile_hover("%{y}", "x"),
-        ))
-        subtitle += f" Losanges : {first}. Années intermédiaires dans le fichier CSV."
-    base_figure(figure, title, subtitle, value_axis="x", height=max(340, 34 * len(latest) + 190))
-    figure.update_layout(showlegend=first != last, legend={"y": -0.1})
-    figure.update_xaxes(title="% des adultes bénéficiaires", rangemode="tozero", showgrid=True, gridcolor=colors["grid"])
-    figure.update_yaxes(
-        title=None, showgrid=False, categoryorder="array", categoryarray=list(latest["category"]),
-        tickmode="array", tickvals=list(latest["category"]), ticktext=[wrap_text(name, 26) for name in latest["category"]],
+    """Draw every published year in one small multiple per sex and couple status."""
+    rows = rows.assign(**dict(zip(("_group", "_size"), zip(*rows["category"].map(_family_configuration)))))
+    groups = list(dict.fromkeys(rows["_group"]))
+    sizes = [", ".join(dict.fromkeys(rows.loc[rows["_group"].eq(group), "_size"])) for group in groups]
+    figure = make_subplots(
+        rows=len(groups), cols=1, shared_xaxes=True, vertical_spacing=0.32 / len(groups) if len(groups) > 1 else 0,
+        subplot_titles=[
+            group.capitalize() if group == "autres adultes" else f"{group.capitalize()} ({size})"
+            for group, size in zip(groups, sizes)
+        ],
     )
+    legend = set()
+    for panel_row, group in enumerate(groups, start=1):
+        group_rows = rows[rows["_group"].eq(group)]
+        for index, (size, points) in enumerate(group_rows.groupby("_size", sort=False)):
+            points = points.sort_values("_year")
+            slot = int(size[0]) if size[0].isdigit() else index
+            dependants = f"{slot} personne{'s' if slot > 1 else ''} à charge"
+            name = {3: "3 (ou 3 et plus)", 4: "4 et plus", 2: "2 (ou 2 et plus)"}.get(slot, dependants)
+            figure.add_trace(go.Scatter(
+                x=points["_year"], y=points["value"], mode="lines+markers", connectgaps=False,
+                name=name, legendgroup=name, showlegend=name not in legend, meta=points["category"].iloc[0],
+                line={"color": COLORWAY[slot], "width": 2.5, "dash": DASHES[slot]},
+                marker={"color": COLORWAY[slot], "symbol": SYMBOLS[slot], "size": 7},
+                customdata=points[["period", "count", "denominator_value", "_status"]].to_numpy(),
+                hovertemplate=_profile_hover(points["category"].iloc[0], "y"),
+            ), row=panel_row, col=1)
+            legend.add(name)
+    years = sorted(rows["_year"].unique())
+    base_figure(
+        figure, title,
+        f"Situation au 31 décembre, {years[0]}–{years[-1]}. Entre parenthèses\u202f: nombre de personnes à charge. "
+        "Chaque graphique a sa propre échelle.",
+        height=190 * len(groups) + 130,
+    )
+    add_top_space(figure, 24)
+    figure.update_layout(legend={"y": -0.06})
+    figure.update_annotations(font={"size": 13, "color": colors["ink"]}, x=0, xanchor="left")
+    year_axis(figure, years)
+    figure.update_xaxes(showticklabels=True, range=[years[0] - 0.4, years[-1] + 0.4])
+    figure.update_yaxes(rangemode="tozero", ticksuffix=f"{NARROW_SPACE}%", nticks=5)
     return figure
 
 

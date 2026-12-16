@@ -25,12 +25,12 @@ AVAILABILITY_STATUSES = {
     },
     "public_limited": {
         "label": "Publié, limité",
-        "description": "Publié, mais périodique, agrégé ou défini par un proxy.",
+        "description": "Publié, mais périodique, agrégé ou défini par un indicateur approché.",
         "color": "#8a5a00",
         "background": "#fff4dc",
     },
     "proxy_only": {
-        "label": "Proxy seulement",
+        "label": "Indicateur approché seulement",
         "description": "Une variable ou une population proche est publiée, sans mesurer directement la dimension visée.",
         "color": "#8a5a00",
         "background": "#fff4dc",
@@ -264,7 +264,7 @@ AVAILABILITY_SOURCES = {
     "uk_ons_population": {
         "label": "UK ONS — migration and ethnicity",
         "url": "https://www.ons.gov.uk/peoplepopulationandcommunity/culturalidentity/ethnicity",
-        "note": "Les recensements et enquêtes ONS mesurent plusieurs proxys de l’origine et de la génération, avec des définitions propres au Royaume-Uni.",
+        "note": "Les recensements et enquêtes ONS mesurent plusieurs indicateurs approchés de l’origine et de la génération, avec des définitions propres au Royaume-Uni.",
     },
     "oecd_government_at_a_glance": {
         "label": "OCDE — Government at a Glance 2025",
@@ -522,7 +522,7 @@ AVAILABILITY_PROFILES = {
     "GB": {
         **COMMON_PROFILE,
         "first_generation": _entry("public_limited", "Les recensements et enquêtes mesurent le pays de naissance, avec des découpages propres au Royaume-Uni.", "uk_ons_population"),
-        "second_generation": _entry("public_limited", "Les catégories d’ethnicité et les variables de naissance des parents sont des proxys, pas une définition unique de 2e génération.", "uk_ons_population"),
+        "second_generation": _entry("public_limited", "Les catégories d’ethnicité et les variables de naissance des parents sont des indicateurs approchés, pas une définition unique de 2e génération.", "uk_ons_population"),
         "crime_nationality": _entry("proxy_only", "La publication pénale examinée est ventilée par ethnicité; cela ne remplace pas une ventilation par génération migratoire.", "uk_moj_ethnicity"),
         "crime_migration_background": _entry("public_limited", "Le ministère publie des résultats par ethnicité dans la justice pénale, mais le concept n’est pas harmonisé avec les catégories françaises.", "uk_moj_ethnicity"),
         "individual_linkage": _entry("restricted", "Les sorties publiques examinées ne constituent pas un appariement individuel ouvert entre génération et crime.", "uk_moj_ethnicity"),

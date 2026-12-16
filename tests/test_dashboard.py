@@ -179,7 +179,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("11 186", crime_details)
         self.assertIn("https://www.npa.gov.tw/", crime_details)
         finance_details = str(render_availability_details(["TW"], "government_expenditure", COLORS))
-        self.assertIn("Proxy seulement", finance_details)
+        self.assertIn("Indicateur approché seulement", finance_details)
         self.assertIn("fonds de sécurité sociale", finance_details)
         self.assertIn("https://www.mof.gov.tw/", finance_details)
 

@@ -31,7 +31,7 @@ INDICATORS = {
         "description": "Chômeurs de 15 à 74 ans rapportés à la population active de ce groupe.",
         "source_id": "eurostat_unemployment",
         "source_url": "https://ec.europa.eu/eurostat/databrowser/view/une_rt_a/default/table?lang=fr",
-        "note": "Définition BIT issue de l’enquête sur les forces de travail.",
+        "note": "Définition BIT issue de l’enquête sur les forces de travail. Eurostat signale une définition différente pour la France depuis 2021, année d’entrée en vigueur des définitions opérationnelles du statut d’activité du règlement (UE) 2019/1700; la comparaison entre 2020 et 2021 demande de la prudence.",
     },
     "employment_rate": {
         "label": "Taux d’emploi (20–64 ans)",
@@ -40,7 +40,7 @@ INDICATORS = {
         "description": "Part des personnes employées parmi la population âgée de 20 à 64 ans.",
         "source_id": "eurostat_employment_rate",
         "source_url": "https://ec.europa.eu/eurostat/databrowser/view/lfsi_emp_a/default/table?lang=fr",
-        "note": "Enquête européenne sur les forces de travail, personnes de 20 à 64 ans; les ruptures et définitions suivent les indicateurs Eurostat.",
+        "note": "Enquête européenne sur les forces de travail, personnes de 20 à 64 ans; les ruptures et définitions suivent les indicateurs Eurostat. Eurostat signale une définition différente pour la France depuis 2021, année d’entrée en vigueur des définitions opérationnelles du statut d’activité du règlement (UE) 2019/1700; la comparaison entre 2020 et 2021 demande de la prudence.",
     },
     "immigrant_population_share": {
         "label": "Part de la population immigrée",
@@ -398,7 +398,7 @@ INDICATORS = {
         "description": "Victimes d’homicide enregistrées par la police et la gendarmerie dans l’année, y compris les coups et blessures volontaires suivis de mort, rapportées à la population au 1er janvier de la même année.",
         "source_id": "ssmsi_regional_2025",
         "source_url": "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales",
-        "note": "Calcul du projet : somme des 18 régions SSMSI / population nationale Insee. Hors tentatives d’homicide. Peut différer légèrement du taux pour 1 000 de l’onglet Sécurité, fondé sur les populations régionales du fichier SSMSI (millésime 2023 repris en 2024 et 2025). Les populations 2023 à 2025 sont provisoires.",
+        "note": "Calcul du projet : somme des 18 régions SSMSI / population nationale Insee. Hors tentatives d’homicide. Les taux régionaux reposent sur un autre dénominateur, les populations régionales du fichier SSMSI (millésime 2023 repris en 2024 et 2025); ils ne se recoupent donc pas exactement avec ce taux national. Les populations 2023 à 2025 sont provisoires.",
     },
 }
 

@@ -113,8 +113,8 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(routing.resolve(None, None, CHOICES).page, routing.HOME)
 
     def test_address_sets_the_view_and_its_control(self):
-        result = send("/securite", "?indicateur=vols-avec-armes", changed=("url.pathname", "url.search"))
-        self.assertEqual(result["crime-category"]["value"], "Vols avec armes")
+        result = send("/securite", "?indicateur=cambriolages-de-logement", changed=("url.pathname", "url.search"))
+        self.assertEqual(result["crime-category"]["value"], "Cambriolages de logement")
         self.assertFalse(result["page-securite"]["hidden"])
         self.assertTrue(result["page-accueil"]["hidden"])
         self.assertFalse(result["block-securite-faits-enregistres"]["hidden"])

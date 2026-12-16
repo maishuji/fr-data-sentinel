@@ -60,8 +60,8 @@ remain available from 2016, and other categories keep their published unit.
 **Labour series.** Eurostat flags a different definition for France from 2021 in
 `une_rt_a` and `lfsi_emp_a`. Updated labour-status definitions under Regulation
 (EU) 2019/1700 [took effect that year](https://ec.europa.eu/eurostat/cache/metadata/EN/lfsi_esms.htm).
-The charts mark 2021 and interrupt the line. The two-series comparison does not:
-it only stops at breaks recorded in `break_id`.
+The charts mark 2021 and interrupt the line. The two-series comparison stops
+before that year.
 
 ## International demography
 

@@ -7,7 +7,7 @@ import json
 import pandas as pd
 from dash import dcc, html
 
-from .components import graph, panel as card, source_panel
+from .components import control, graph, panel as card, source_panel
 from .countries import COUNTRY_GROUPS, display_source_entity
 from .figures import describe_status, unit_digits
 from .international import INTERNATIONAL_INDICATORS, INTERNATIONAL_SOURCES
@@ -19,6 +19,8 @@ from .international_view import (
     latest_period,
     period_options,
     is_addiction_indicator,
+    available_indicators,
+    section_indicators,
     source_name,
     TAIWAN_SMOKING_INDICATOR,
 )
@@ -28,19 +30,9 @@ COMPARABILITY_LABELS = {
 }
 
 
-def _available_indicators(data: pd.DataFrame) -> list[str]:
-    existing = [key for key, indicator in INTERNATIONAL_INDICATORS.items()
-                if indicator["area"] not in {"Demography", "Addictions"}]
-    if data.empty or "comparison_group" not in data:
-        return existing
-    available = set(data.loc[data["comparison_group"].eq("international"), "indicator_id"])
-    return [key for key in existing if key in available]
-
-
 def international_layout(data: pd.DataFrame, panel, colors: dict):
     """Build the international tab layout from the current gold snapshot."""
-    indicator_ids = _available_indicators(data) or [option["value"] for option in section_indicator_options("existing")[0]]
-    default_indicator = indicator_ids[0]
+    indicator_options, default_indicator = section_indicator_options("existing", data)
     countries = default_country_codes(data, "all")
     options = period_options(data, default_indicator)
     selected_period = latest_period(data, default_indicator, countries)
@@ -62,65 +54,41 @@ def international_layout(data: pd.DataFrame, panel, colors: dict):
                     ),
                     html.Div(
                         [
-                            html.Div(
-                                [
-                                    html.Label("Section"),
-                                    dcc.Dropdown(id="international-section", options=[{"label": "Économie, travail et éducation", "value": "existing", "title": "Économie, travail et éducation"}, {"label": "Démographie — taux et volumes", "value": "demography", "title": "Démographie — taux et volumes"}, {"label": "Addictions — usages et conséquences", "value": "addiction", "title": "Addictions — usages et conséquences"}], value="existing", clearable=False),
-                                    html.Label("Famille géographique"),
-                                    dcc.Dropdown(id="international-region", options=region_options, value="all", clearable=False),
-                                ]
-                            ),
-                            html.Div(
-                                [
-                                    html.Label("Pays"),
-                                    dcc.Dropdown(
-                                        id="international-countries",
-                                        placeholder="Choisir",
-                                        options=country_options("all"),
-                                        value=countries,
-                                        multi=True,
-                                        clearable=False,
-                                    ),
-                                ]
-                            ),
-                            html.Div(
-                                [
-                                    html.Label("Indicateur"),
-                                    dcc.Dropdown(
-                                        id="international-indicator",
-                                        options=[
-                                            {"label": INTERNATIONAL_INDICATORS[indicator_id]["label"], "value": indicator_id, "title": INTERNATIONAL_INDICATORS[indicator_id]["label"]}
-                                            for indicator_id in indicator_ids
-                                        ],
-                                        value=default_indicator,
-                                        clearable=False,
-                                    ),
-                                ]
-                            ),
-                            html.Div(
-                                [
-                                    html.Label("Période affichée dans le tableau"),
-                                    dcc.Dropdown(
-                                        id="international-period",
-                                        placeholder="Choisir",
-                                        options=options,
-                                        value=selected_period,
-                                        clearable=False,
-                                    ),
-                                ]
-                            ),
+                            control("Famille géographique", dcc.Dropdown(id="international-region", options=region_options, value="all", clearable=False)),
+                            control("Pays", dcc.Dropdown(
+                                id="international-countries",
+                                placeholder="Choisir",
+                                options=country_options("all"),
+                                value=countries,
+                                multi=True,
+                                clearable=False,
+                            )),
+                            control("Indicateur", dcc.Dropdown(
+                                id="international-indicator",
+                                options=indicator_options,
+                                value=default_indicator,
+                                clearable=False,
+                            )),
+                            control("Période affichée dans le tableau", dcc.Dropdown(
+                                id="international-period",
+                                placeholder="Choisir",
+                                options=options,
+                                value=selected_period,
+                                clearable=False,
+                            )),
                         ],
                         style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))", "gap": "14px"},
                     ),
                 ]
             ),
-            panel([html.Label("Période des courbes et de l’export"), dcc.RangeSlider(id="international-years", min=first_year, max=last_year, value=[first_year, last_year], step=1, marks={year: str(year) for year in range(1920, 2061, 20) if first_year <= year <= last_year}, tooltip={"placement": "bottom", "always_visible": True})], marginTop="16px"),
+            panel([control("Période des courbes et de l’export", dcc.RangeSlider(id="international-years", min=first_year, max=last_year, value=[first_year, last_year], step=1, marks={year: str(year) for year in range(1920, 2061, 20) if first_year <= year <= last_year}, tooltip={"placement": "bottom", "always_visible": True}))], marginTop="16px"),
             panel(graph("international-chart"), marginTop="16px"),
             html.Div(id="international-table", style={"marginTop": "16px"}),
             source_panel(
                 html.Div(id="international-source-note"),
                 ("Télécharger les données internationales (CSV)", "international-download-button", "international-download"),
             ),
+            dcc.Store(id="international-section", data="existing"),
             dcc.Store(id="international-country-selection", data={"section": "existing"}),
         ]
     )
@@ -273,14 +241,23 @@ def international_table(data: pd.DataFrame, indicator_id: str, country_codes: li
     )
 
 
-def section_indicator_options(section):
-    """Route each family separately, independently of snapshot availability."""
-    area = {"demography": "Demography", "addiction": "Addictions"}.get(section)
-    options = [{"label": indicator["label"], "value": key, "title": indicator["label"]}
-               for key, indicator in INTERNATIONAL_INDICATORS.items()
-               if (indicator["area"] == area if area else indicator["area"] not in {"Demography", "Addictions"})]
-    default = {"demography": "international_birth_rate", "addiction": "addiction_current_smoking_share"}.get(section)
-    return options, default or options[0]["value"]
+def section_indicator_options(section, data: pd.DataFrame | None = None):
+    """Return the options of one family and its default indicator.
+
+    With ``data``, indicators absent from a partial dataset stay listed but
+    disabled, and the default is one that has observations when possible.
+    """
+    keys = section_indicators(section)
+    default = {"demography": "international_birth_rate", "addiction": "addiction_current_smoking_share"}.get(section, keys[0])
+    options = [{"label": INTERNATIONAL_INDICATORS[key]["label"], "value": key, "title": INTERNATIONAL_INDICATORS[key]["label"]}
+               for key in keys]
+    available = [] if data is None else available_indicators(data, section)
+    if not available:
+        return options, default
+    for option in options:
+        if option["value"] not in available:
+            option.update(label=f"{option['label']} (absent de ces données)", disabled=True)
+    return options, default if default in available else available[0]
 
 
 def addiction_availability_matrix(data: pd.DataFrame, colors: dict):

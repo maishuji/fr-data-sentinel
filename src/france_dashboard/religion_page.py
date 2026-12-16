@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from dash import dcc, html
 
-from .components import graph, panel, source_panel
+from .components import control, graph, panel, source_panel
 from .figures import NARROW_SPACE, PATTERN_STYLE, PATTERNS, base_figure, french_dates, french_text, hover_template, number_token
 from .religion import build_religion_availability
 from .religion_snapshot import ONS_SOURCE_URL, PEW_FACTS_URL, PEW_SOURCE_URL, PEW_TRANSLATION_DISCLAIMER, SOURCE_URL, UNIVERSE, ons_religion_rows, pew_no_religion_rows, teo2_affiliation_rows
@@ -38,28 +38,22 @@ def religion_layout(colors: dict[str, str]) -> html.Div:
                 style=text_style,
             ),
             html.Div([
-                html.Div([
-                    html.Label("Dimension mesurée"),
-                    dcc.Dropdown(
-                        id="religion-construct",
-                        options=[{"label": "Toutes les dimensions", "value": "all"}] + [
-                            {"label": label, "value": value} for value, label in CONSTRUCTS
-                        ],
-                        value="all",
-                        clearable=False,
-                    ),
-                ]),
-                html.Div([
-                    html.Label("Statut"),
-                    dcc.Dropdown(
-                        id="religion-status",
-                        options=[{"label": "Tous les statuts", "value": "all"}] + [
-                            {"label": label, "value": value} for value, label in STATUS_LABELS.items()
-                        ],
-                        value="all",
-                        clearable=False,
-                    ),
-                ]),
+                control("Dimension mesurée", dcc.Dropdown(
+                    id="religion-construct",
+                    options=[{"label": "Toutes les dimensions", "value": "all"}] + [
+                        {"label": label, "value": value} for value, label in CONSTRUCTS
+                    ],
+                    value="all",
+                    clearable=False,
+                )),
+                control("Statut", dcc.Dropdown(
+                    id="religion-status",
+                    options=[{"label": "Tous les statuts", "value": "all"}] + [
+                        {"label": label, "value": value} for value, label in STATUS_LABELS.items()
+                    ],
+                    value="all",
+                    clearable=False,
+                )),
             ], style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(240px, 1fr))", "gap": "14px", "maxWidth": "760px"}),
         ]),
         html.Div(id="religion-summary", style={"marginTop": "16px"}),

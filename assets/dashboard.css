@@ -18,11 +18,12 @@ body {
 }
 
 .fdv-header {
-    padding-top: 24px;
-    padding-bottom: 14px;
+    padding-top: 18px;
+    padding-bottom: 10px;
 }
 
 .fdv-main {
+    padding-top: 16px;
     padding-bottom: 32px;
 }
 
@@ -55,15 +56,6 @@ body {
 
 .fdv-panel > p:first-child {
     margin-top: 0;
-}
-
-.fdv-panel label:has(+ .dash-dropdown) {
-    display: block;
-    margin-bottom: 4px;
-}
-
-.fdv-panel .dash-dropdown + label {
-    margin-top: 10px;
 }
 
 .fdv-note + .fdv-note {
@@ -107,33 +99,358 @@ body {
     background: #e9f1f6;
 }
 
-.fdv-button:focus-visible {
+[hidden] {
+    display: none !important;
+}
+
+.fdv-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.fdv-skip {
+    position: absolute;
+    z-index: 2000;
+    top: -60px;
+    left: 12px;
+    padding: 10px 14px;
+    border-radius: 0 0 8px 8px;
+    background: #162d40;
+    color: #ffffff;
+}
+
+.fdv-skip:focus {
+    top: 0;
+}
+
+a:focus-visible,
+summary:focus-visible,
+.fdv-button:focus-visible,
+.fdv-radios input:focus-visible,
+.fdv-scroll:focus-visible,
+.rc-slider-handle:focus-visible {
     outline: 3px solid #c28a16;
     outline-offset: 2px;
 }
 
-/* One-line tab bar: it scrolls instead of clipping or stacking labels. */
-#dashboard-tabs {
-    display: flex;
-    flex-flow: row nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: thin;
+.dash-dropdown .Select.is-focused:not(.is-open) > .Select-control {
+    border-color: #135c8c;
+    box-shadow: 0 0 0 3px #c28a16;
 }
 
-#dashboard-tabs > .tab {
+#contenu:focus {
+    outline: none;
+}
+
+.fdv-figure {
+    position: relative;
+    margin: 0;
+}
+
+.fdv-title {
+    margin: 0 0 4px;
+    font-size: 28px;
+}
+
+.fdv-notice {
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-left: 4px solid #c28a16;
+    background: #ffffff;
+}
+
+/* One-line main navigation: it scrolls instead of clipping or stacking labels. */
+.fdv-nav {
+    position: relative;
+    border-bottom: 1px solid #d9e1e7;
+}
+
+.fdv-nav ul,
+.fdv-subnav ul {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.fdv-nav ul {
+    position: relative;
+    justify-content: space-between;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.fdv-nav li {
     flex: 0 0 auto;
-    width: auto;
+}
+
+.fdv-nav a {
+    display: block;
+    padding: 13px 12px 10px;
+    border-bottom: 3px solid transparent;
+    color: #586b7c;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
     white-space: nowrap;
 }
 
-.tab-content,
-.tab-content > div {
+.fdv-nav a:focus-visible {
+    outline-offset: -3px;
+}
+
+.fdv-nav a:hover {
+    color: #135c8c;
+}
+
+.fdv-nav a[aria-current] {
+    border-bottom-color: #135c8c;
+    color: #135c8c;
+}
+
+/* Fade and arrow on the side where more tabs are hidden. */
+.fdv-nav::before,
+.fdv-nav::after {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    display: none;
+    align-items: center;
+    width: 44px;
+    color: #135c8c;
+    font-size: 24px;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.fdv-nav::before {
+    left: 0;
+    content: "\2039" / "";
+    background: linear-gradient(to left, rgba(243, 246, 248, 0), #f3f6f8 60%);
+}
+
+.fdv-nav::after {
+    right: 0;
+    justify-content: flex-end;
+    content: "\203A" / "";
+    background: linear-gradient(to right, rgba(243, 246, 248, 0), #f3f6f8 60%);
+}
+
+.fdv-nav.fdv-more-left::before,
+.fdv-nav.fdv-more-right::after {
+    display: flex;
+}
+
+.fdv-subnav {
+    margin-bottom: 14px;
+}
+
+.fdv-subnav ul {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.fdv-subnav a {
+    display: block;
+    padding: 8px 14px;
+    border: 1px solid #b9c7d1;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #162d40;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.fdv-subnav a:hover {
+    border-color: #135c8c;
+}
+
+.fdv-subnav a[aria-current] {
+    border-color: #135c8c;
+    background: #135c8c;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+/* Controls. */
+.fdv-controls {
+    display: grid;
+    gap: 14px;
+}
+
+.fdv-control {
     min-width: 0;
 }
 
-.tab-content {
-    padding-top: 16px;
+.fdv-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.fdv-radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+}
+
+.fdv-radios label {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+    cursor: pointer;
+}
+
+.fdv-radios input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #135c8c;
+}
+
+/* Overview: themes share a four-column grid, so every card has the same size. */
+.fdv-pitch-title {
+    margin: 0 0 6px;
+    font-size: 24px;
+}
+
+.fdv-pitch {
+    max-width: 900px;
+    margin: 0;
+    color: #586b7c;
+    line-height: 1.55;
+}
+
+.fdv-themes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 18px 14px;
+    margin-top: 18px;
+}
+
+.fdv-theme {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    grid-column: span 2;
+    gap: 8px 14px;
+}
+
+.fdv-theme-1 {
+    grid-template-columns: minmax(0, 1fr);
+    grid-column: span 1;
+}
+
+.fdv-theme-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-column: span 4;
+}
+
+.fdv-theme-title {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 16px;
+}
+
+.fdv-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.fdv-container .fdv-card {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px;
+    border: 1px solid #d9e1e7;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(22, 45, 64, .04);
+    color: #162d40;
+    text-decoration: none;
+}
+
+a.fdv-card:hover {
+    border-color: #135c8c !important;
+}
+
+a.fdv-card .fdv-card-label,
+.fdv-card-title {
+    color: #135c8c;
+    font-weight: 600;
+}
+
+.fdv-card-label {
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+.fdv-card-title {
+    margin-bottom: 8px;
+    font-size: 16px;
+}
+
+.fdv-card-value {
+    margin: 8px 0 2px;
+    font-size: 27px;
+    font-weight: 700;
+}
+
+.fdv-card-unit,
+.fdv-card-note {
+    color: #586b7c;
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.fdv-card-note {
+    margin-top: 5px;
+}
+
+.fdv-card-unit + .fdv-card-note {
+    margin-top: auto;
+    padding-top: 8px;
+    color: #162d40;
+}
+
+.fdv-footnote {
+    color: #586b7c;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.fdv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.fdv-table th,
+.fdv-table td {
+    padding: 8px;
+    border-top: 1px solid #d9e1e7;
+    text-align: left;
+    vertical-align: top;
+}
+
+.fdv-rules dt {
+    font-weight: 600;
+}
+
+.fdv-rules dd {
+    max-width: 920px;
+    margin: 2px 0 12px;
+    color: #586b7c;
+    line-height: 1.5;
 }
 
 @media (max-width: 640px) {
@@ -165,5 +482,46 @@ body {
     h2 {
         font-size: 21px !important;
         line-height: 1.25;
+    }
+
+    .fdv-nav a {
+        padding-right: 11px;
+        padding-left: 11px;
+    }
+
+    .fdv-title {
+        font-size: 24px;
+    }
+
+    .fdv-themes,
+    .fdv-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 10px;
+    }
+
+    .fdv-themes {
+        grid-auto-rows: auto;
+    }
+
+    .fdv-theme,
+    .fdv-theme-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto;
+        grid-auto-rows: 1fr;
+        grid-column: span 2;
+        gap: 10px;
+    }
+
+    .fdv-theme-1 {
+        grid-template-columns: minmax(0, 1fr);
+        grid-column: span 1;
+    }
+
+    .fdv-container .fdv-card {
+        padding: 12px;
+    }
+
+    .fdv-card-value {
+        font-size: 24px;
     }
 }

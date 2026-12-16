@@ -74,10 +74,10 @@ class AddictionUITests(unittest.TestCase):
             "output": key,
             "outputs": [{"id": output.component_id, "property": output.component_property} for output in outputs],
             "inputs": [{"id": "international-region", "property": "value", "value": region},
-                       {"id": "international-section", "property": "value", "value": section}],
+                       {"id": "international-section", "property": "data", "value": section}],
             "state": [{"id": "international-countries", "property": "value", "value": selected},
                       {"id": "international-country-selection", "property": "data", "value": selection_state}],
-            "changedPropIds": ["international-section.value", "international-region.value"],
+            "changedPropIds": ["international-section.data", "international-region.value"],
         })
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
         result = response.get_json()["response"]
@@ -178,8 +178,7 @@ class AddictionUITests(unittest.TestCase):
 
 
     def test_layout_and_routing_separate_addiction_from_existing_and_demography(self):
-        layout = str(page.international_layout(snapshot(), panel, dashboard.COLORS))
-        self.assertIn("Addictions — usages et conséquences", layout)
+        self.assertIn("Pays : addictions", str(dashboard.app.layout))
         options, default = page.section_indicator_options("addiction")
         self.assertEqual({option["value"] for option in options}, {SMOKING, ALCOHOL, TAIWAN, MORTALITY, GHE_ALCOHOL, GHE_DRUG})
         self.assertEqual(default, SMOKING)

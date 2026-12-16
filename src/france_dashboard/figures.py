@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import textwrap
 from datetime import date, datetime
+from functools import wraps
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -303,3 +304,88 @@ def empty_figure(title: str, message: str = "Aucune observation à afficher pour
     figure.update_xaxes(visible=False)
     figure.update_yaxes(visible=False)
     return figure
+
+
+MAX_SUMMARY_SERIES = 17
+MAX_LISTED_CATEGORIES = 6
+
+
+def _plain(text) -> str:
+    """Strip the markup and manual line breaks used in figure text."""
+    return re.sub(r"<[^>]+>", "", str(text or "").replace("<br>", " ")).strip()
+
+
+def _summary_digits(trace) -> int:
+    """Read the decimals already chosen for the hover text."""
+    match = re.search(r"%\{[xy]:,\.(\d)f\}", trace.hovertemplate or "")
+    return int(match[1]) if match else 1
+
+
+def _line_summary(name: str, traces: list) -> str:
+    """Give the first, last and extreme values of one line, whose breaks are separate traces."""
+    points = []
+    for trace in traces:
+        labels = [row[0] for row in trace.customdata] if trace.customdata is not None else list(trace.x)
+        points.extend((str(label), float(value)) for label, value in zip(labels, trace.y) if pd.notna(value))
+    if not points:
+        return f"{name}{NARROW_SPACE}: aucune valeur."
+    digits = _summary_digits(traces[0])
+    shown = [(label, format_number(value, digits)) for label, value in points]
+    if len(points) == 1:
+        return f"{name}{NARROW_SPACE}: {shown[0][1]} ({shown[0][0]})."
+    low = min(range(len(points)), key=lambda index: points[index][1])
+    high = max(range(len(points)), key=lambda index: points[index][1])
+    return (
+        f"{name}{NARROW_SPACE}: {shown[0][1]} ({shown[0][0]}), {shown[-1][1]} ({shown[-1][0]})"
+        f"{NARROW_SPACE}; minimum {shown[low][1]} ({shown[low][0]}), maximum {shown[high][1]} ({shown[high][0]})."
+    )
+
+
+def _bar_summary(name: str, trace) -> str:
+    """List a short bar chart, or give the extremes of a long one."""
+    labels, values = (trace.y, trace.x) if trace.orientation == "h" else (trace.x, trace.y)
+    digits = _summary_digits(trace)
+    bars = [(str(label), float(value)) for label, value in zip(labels, values) if pd.notna(value)]
+    if not bars:
+        return f"{name}{NARROW_SPACE}: aucune valeur."
+    if len(bars) <= MAX_LISTED_CATEGORIES:
+        return f"{name}{NARROW_SPACE}: " + ", ".join(f"{label} {format_number(value, digits)}" for label, value in bars) + "."
+    low, high = min(bars, key=lambda bar: bar[1]), max(bars, key=lambda bar: bar[1])
+    return (
+        f"{name}{NARROW_SPACE}: {len(bars)} valeurs, de {format_number(low[1], digits)} ({low[0]}) "
+        f"à {format_number(high[1], digits)} ({high[0]})."
+    )
+
+
+def figure_summary(figure) -> str:
+    """Describe a figure in a few sentences for people who cannot see it."""
+    meta = figure.layout.meta or {}
+    title = _plain(meta.get("title") or figure.layout.title.text)
+    parts = [title.rstrip(".") + "."]
+    if not figure.data:
+        return " ".join([*parts, *(_plain(note.text) for note in figure.layout.annotations)])
+    if meta.get("subtitle"):
+        parts.append(_plain(meta["subtitle"]).rstrip(".") + ".")
+    axis = figure.layout.xaxis if figure.data[0].type == "bar" and figure.data[0].orientation == "h" else figure.layout.yaxis
+    if axis.title.text:
+        parts.append(f"Échelle{NARROW_SPACE}: {_plain(axis.title.text).rstrip('.')}.")
+    series: dict[str, list] = {}
+    for trace in figure.data:
+        series.setdefault(_plain(trace.meta if isinstance(trace.meta, str) else trace.name), []).append(trace)
+    for name, traces in list(series.items())[:MAX_SUMMARY_SERIES]:
+        parts.append(_bar_summary(name, traces[0]) if traces[0].type == "bar" else _line_summary(name, traces))
+    if len(series) > MAX_SUMMARY_SERIES:
+        parts.append(f"{len(series) - MAX_SUMMARY_SERIES} autres séries dans le fichier CSV.")
+    return " ".join(parts)
+
+
+def described(callback):
+    """Attach a text summary to every figure returned by a callback."""
+    @wraps(callback)
+    def wrapper(*args, **kwargs):
+        result = callback(*args, **kwargs)
+        for item in result if isinstance(result, (list, tuple)) else (result,):
+            if isinstance(item, go.Figure):
+                item.update_layout(meta={**(item.layout.meta or {}), "summary": figure_summary(item)})
+        return result
+    return wrapper

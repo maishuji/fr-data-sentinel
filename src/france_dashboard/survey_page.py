@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 from dash import dcc, html
 
-from .components import EMPTY_MESSAGE, graph, panel, source_panel
+from .components import EMPTY_MESSAGE, control, graph, panel, source_panel
 from .figures import add_line, base_figure, empty_figure, format_number, french_period
 
 DREES_INDICATORS = (
@@ -46,14 +46,13 @@ def survey_layout(indicators: dict, colors: dict):
                         "elles ne mesurent pas objectivement la pauvreté ou les inégalités.",
                         style={"color": colors["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
                     ),
-                    html.Label("Série Camme (Insee) ou Baromètre DREES"),
-                    dcc.Dropdown(
+                    control("Série Camme (Insee) ou Baromètre DREES", dcc.Dropdown(
                         id="survey-indicator",
                         options=options,
                         value=SURVEY_INDICATORS[0],
                         clearable=False,
                         style={"maxWidth": "520px"},
-                    ),
+                    )),
                 ]
             ),
             panel(graph("survey-chart"), marginTop="16px"),

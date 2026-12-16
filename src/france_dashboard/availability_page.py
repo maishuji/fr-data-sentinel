@@ -19,7 +19,7 @@ from .availability import (
     availability_status_counts,
     default_availability_country_codes,
 )
-from .components import graph, panel as card, source_panel
+from .components import control, graph, panel as card, source_panel
 from .figures import PATTERN_STYLE, base_figure, empty_figure, french_text, hover_template, number_token
 
 # Two status pairs share a badge colour, so chart segments also differ by pattern.
@@ -56,47 +56,27 @@ def availability_layout(panel, colors: dict):
                     ),
                     html.Div(
                         [
-                            html.Div(
-                                [
-                                    html.Label("Périmètre géographique"),
-                                    dcc.Dropdown(id="availability-region", options=region_options, value="all", clearable=False),
-                                ]
-                            ),
-                            html.Div(
-                                [
-                                    html.Label("Pays"),
-                                    dcc.Dropdown(
-                                        id="availability-countries",
-                                        options=availability_country_options("all"),
-                                        value=default_availability_country_codes("all"),
-                                        multi=True,
-                                        placeholder="Choisir des pays",
-                                        clearable=False,
-                                    ),
-                                ]
-                            ),
-                            html.Div(
-                                [
-                                    html.Label("Famille de KPI"),
-                                    dcc.Dropdown(
-                                        id="availability-area",
-                                        options=availability_area_options(),
-                                        value="crime_and_linkage",
-                                        clearable=False,
-                                    ),
-                                ]
-                            ),
-                            html.Div(
-                                [
-                                    html.Label("Focus détaillé"),
-                                    dcc.Dropdown(
-                                        id="availability-focus",
-                                        options=availability_dimension_options("crime_and_linkage"),
-                                        value="crime_migration_background",
-                                        clearable=False,
-                                    ),
-                                ]
-                            ),
+                            control("Périmètre géographique", dcc.Dropdown(id="availability-region", options=region_options, value="all", clearable=False)),
+                            control("Pays", dcc.Dropdown(
+                                id="availability-countries",
+                                options=availability_country_options("all"),
+                                value=default_availability_country_codes("all"),
+                                multi=True,
+                                placeholder="Choisir des pays",
+                                clearable=False,
+                            )),
+                            control("Famille de KPI", dcc.Dropdown(
+                                id="availability-area",
+                                options=availability_area_options(),
+                                value="crime_and_linkage",
+                                clearable=False,
+                            )),
+                            control("Focus détaillé", dcc.Dropdown(
+                                id="availability-focus",
+                                options=availability_dimension_options("crime_and_linkage"),
+                                value="crime_migration_background",
+                                clearable=False,
+                            )),
                         ],
                         style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(230px, 1fr))", "gap": "14px"},
                     ),

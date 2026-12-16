@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pandas as pd
 
 import app as dashboard
-from app import _crime_page
+from app import _crime_nationality_page
 from france_dashboard.analysis import RESIDENT_POPULATION_LABEL, foreign_share_rows
 
 VICTIMS, SUSPECTS = "Victimes enregistrées", "Mis en cause"
@@ -77,7 +77,7 @@ class SafetyNationalityTests(unittest.TestCase):
         self.assertEqual(context.to_dict(), {"2022": 7.8, "2023": 8.2, "2024": 8.8})
 
     def test_default_view_shows_both_groups_and_context(self):
-        self.assertRegex(str(_crime_page()), r"value='share', id='crime-nationality-view'")
+        self.assertRegex(str(_crime_nationality_page()), r"value='share'.*id='crime-nationality-view'")
         figure, note = dashboard.update_crime_nationality_chart("share", "all", "Homicides")
         self.assertEqual({trace.name for trace in figure.data}, {VICTIMS, SUSPECTS, RESIDENT_POPULATION_LABEL})
         # The flagged 2024 break splits the context line.

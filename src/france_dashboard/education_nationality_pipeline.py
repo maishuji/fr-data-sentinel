@@ -22,6 +22,7 @@ AGE_GROUPS = {
 NOTES = (
     "Proxy d'âge calculé avec le recensement Insee 2021 : le fichier ne précise pas le niveau scolaire. "
     "La nationalité est actuelle (française/étrangère), et la géographie est celle du domicile, non de l'école. "
+    "Le fichier couvre 17 régions, sans Mayotte. "
     "Instantané 2021, pas une série annuelle; aucune origine ethnique, langue ou nationalité détaillée n'est déduite."
 )
 

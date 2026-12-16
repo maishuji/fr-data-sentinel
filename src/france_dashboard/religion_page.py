@@ -21,6 +21,7 @@ STATUS_LABELS = {
 }
 CONSTRUCTS = (
     ("Affiliation déclarée", "Affiliation déclarée"),
+    ("Affiliation individuelle", "Affiliation individuelle (enquêtes ISSP et TSCS)"),
     ("Contexte France (TeO2)", "Contexte France (TeO2)"),
     ("Infrastructures enregistrées", "Infrastructures enregistrées"),
     ("Infrastructures religieuses", "Infrastructures religieuses"),

@@ -167,7 +167,8 @@ performances scolaires.
 ## Travail restant avant publication
 
 - archiver le dictionnaire de modalités et compléter la vérification des
-  modalités et du champ territorial, notamment outre-mer ;
+  modalités ; le fichier contient 17 codes de région et aucun code 06 : le total
+  « France » exclut donc Mayotte ;
 - confronter le calcul aux tableaux Insee publiés sur des populations compatibles
   pour apporter un contrôle externe du filtre et de la pondération ;
 - définir les règles de masquage ou de non-publication avant toute ventilation

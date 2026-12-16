@@ -103,7 +103,7 @@ KOSIS `DT_1PM1502` provides self-reported 2015 affiliation categories and “no 
 ## Recommended first implementation scope
 
 1. Keep the Insee Figure 2 France snapshot limited to its 18–59 metropolitan universe and rounded published values.
-2. Keep the ONS England/Wales snapshot limited to the two published national headline categories; later add categories only from a verified national table with denominator preserved.
+2. Keep the ONS England/Wales snapshot limited to the four published national categories (Christian, no religion, Muslim, Hindu); add others only from a verified national table with denominator preserved.
 3. Keep the three Pew “no religion” aggregates as a cited excerpt; follow up on detailed per-country bases and margins before adding other questions or categories.
 4. Keep MOI/ACA institutional data separate; KOSIS 2015 is optional dated Korean-national context, not a substitute for 2023 Pew.
 5. Keep countries without approved data explicitly unavailable; defer harmonized ESS9/ISSP comparison.

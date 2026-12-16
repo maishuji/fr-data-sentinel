@@ -94,6 +94,10 @@ SSMSI homicide victims recorded in year N, sum of the 18 regions
 / Insee resident population at 1 January N (series 001641607) × 100,000
 ```
 
+- **Population series discontinued.** Insee marks series 001641607 as stopped
+  (last update 28 November 2025). Its provisional 2023–2025 values may not be
+  revised there, and a successor series is needed to extend the rate.
+
 - **Numerator: coherent.** All 18 regions have a count for every year. Their sum
   equals the national total in the SSMSI victims file for 2016–2024. For 2025 the
   regional file (25 June 2026) gives 975 and the older victims file

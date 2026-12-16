@@ -130,7 +130,7 @@ Les étapes suivantes sont réalisées :
    réconcilient avec les totaux France pour les numérateurs et dénominateurs.
 6. Deux contrats machine-readable distincts documentent la formule, le champ et
    la limite de proxy d'âge.
-7. L'onglet **Éducation** présente les comparaisons régionales et l'export CSV
+7. La rubrique **Nationalité des enfants scolarisés** (onglet **Population**) présente les comparaisons régionales et l'export CSV
    contient les agrégats pondérés, la source et les notes de définition.
 
 La ventilation par département reste différée jusqu'à validation de sa précision

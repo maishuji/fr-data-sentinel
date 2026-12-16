@@ -4,6 +4,24 @@ What each part of the dashboard covers, and what it does not. Definitions are in
 the [indicator catalogue](indicator-catalog.md); commands for a complete refresh
 are in [Running and refreshing the dashboard](operations.md).
 
+## Where each domain appears
+
+| Tab | Sections |
+| --- | --- |
+| Accueil | Ten linked cards |
+| Économie | One page with five indicators |
+| Niveau de vie | Revenus et pauvreté par territoire; Évolution de la pauvreté; Coût du logement; Aides sociales (RSA) |
+| Société | Espérance de vie; Niveau d’études |
+| Population | Population et immigration; Nationalité des enfants scolarisés |
+| Sécurité | Faits enregistrés; Victimes et mis en cause par nationalité |
+| Opinions | One page with seven series |
+| International et comparaisons | Pays (economy, demography, addictions); Religion; Deux séries françaises |
+| Sources et méthodes | Méthode et provenance; Disponibilité des données |
+
+The change shown on a card covers ten years at most. It starts after the latest
+break, missing year or definition change, and is omitted when only one
+observation follows.
+
 ## First baseline
 
 - Eurostat annual general-government debt as a share of GDP, real GDP per capita, unemployment for ages 15–74, and the employment rate for ages 20–64.
@@ -16,10 +34,40 @@ Downloaded releases, their retrieval metadata, and SHA-256 hashes are stored und
 
 The dashboard is descriptive. Recorded crime is not all crime, “mis en cause” is not equivalent to conviction, and an aggregate relationship between two series does not establish causation. Comparative charts stop before a flagged break in either series, and time-series charts separate observations at reported breaks or gaps longer than the source’s expected cadence.
 
+## National context series
+
+Eight Eurostat series and one calculated rate complete the baseline. Dataset
+codes, filters and flags are in the [indicator catalogue](indicator-catalog.md#national-context-series).
+
+- **Économie:** annual average HICP inflation, 2000–2025.
+- **Société:** life expectancy at birth for everyone, women and men, 2000–2024;
+  tertiary attainment at ages 25–34 and early leavers at ages 18–24, 2000–2025.
+- **Niveau de vie:** EU-SILC at-risk-of-poverty rate, 2000–2025 without 2003, and
+  housing cost overburden rate, 2004–2025 without 2021. The poverty rate is not
+  interchangeable with the Filosofi rate.
+- **Sécurité:** recorded homicide victims per 100,000 inhabitants, 2018–2025.
+
+Lines stop at each break, missing year or definition change. Charts with more
+than two of them list the years under the title.
+
+**Homicide rates.** For France, the chart uses `homicide_victims_rate`: the sum of
+the SSMSI regions over the Insee population on 1 January of the same year. For a
+region, it multiplies the SSMSI rate per 1,000 by 100; the CSV also keeps the
+published value and unit in `source_value` and `source_unit`. The two use different
+populations, so regional rates do not add up exactly to the national one. Counts
+remain available from 2016, and other categories keep their published unit.
+
+**Labour series.** Eurostat flags a different definition for France from 2021 in
+`une_rt_a` and `lfsi_emp_a`. Updated labour-status definitions under Regulation
+(EU) 2019/1700 [took effect that year](https://ec.europa.eu/eurostat/cache/metadata/EN/lfsi_esms.htm).
+The charts mark 2021 and interrupt the line. The two-series comparison does not:
+it only stops at breaks recorded in `break_id`.
+
 ## International demography
 
-In the International tab, select **Démographie — taux et volumes**. Birth rates
-per 1,000 inhabitants are the default; all six birth/death/natural-change
+In **International et comparaisons**, open **Pays : démographie**. Birth rates
+per 1,000 inhabitants are the default when the loaded data cover France,
+otherwise live births; all six birth/death/natural-change
 indicators remain selectable, including volumes. The nine-country scope is
 FR, DE, NL, SE, DK, GB, JP, KR and Taiwan (ROC). Curves and CSV export share
 the selected year range. The table defaults to the latest non-null year shared
@@ -35,7 +83,7 @@ gaps and reported breaks. This is not a fully harmonized comparison. See the
 
 ## Addiction-related indicators
 
-In the International tab, select **Addictions — usages et conséquences**.
+In **International et comparaisons**, open **Pays : addictions**.
 The first release covers WHO current-smoking estimates (15+, age-standardized)
 and recorded alcohol consumption (litres of pure alcohol per person aged 15+)
 for 14 countries, including France, Japan and South Korea. Taiwan (ROC) remains
@@ -60,7 +108,7 @@ country coverage, definitions, licences and Taiwan's national-context limits.
 
 ## Opinion surveys
 
-The **Opinions et confiance** tab shows three monthly INSEE Camme series for
+The **Opinions** tab shows three monthly INSEE Camme series for
 France métropolitaine: household confidence, expected price changes, and
 expected unemployment. They are seasonally adjusted opinion balances, not
 percentages or objective measures of prices and unemployment. Missing months
@@ -87,9 +135,9 @@ series identifiers, coverage, methodology, and deferred survey candidates.
 
 ## Social assistance — RSA
 
-The France-only **Aides sociales** tab displays the number of people covered by
+The France-only **Aides sociales (RSA)** section of **Niveau de vie** displays the number of people covered by
 RSA recipient households at 31 December and profile shares for adult
-beneficiaries by sex or sex and family configuration. The CSV export retains the
+beneficiaries by sex or sex and family configuration, for every year from 2017 to 2024. The CSV export retains the
 profile dimension, reference date, licence, count and denominator. The two
 populations are not interchangeable: covered people include recipients,
 partners and dependants, while profile denominators include recipients and
@@ -113,7 +161,7 @@ make prepare-data
 
 ## Education and nationality
 
-The France-only **Éducation** tab compares the weighted share of foreign
+The **Nationalité des enfants scolarisés** section of **Population** compares the weighted share of foreign
 nationals among enrolled children aged 6–10 and 11–14, nationally and by region
 of residence, from the Insee RP 2021 individual Parquet. Department-level results
 remain deferred pending precision and disclosure review. These age bands are
@@ -126,7 +174,7 @@ audit](primary-pupil-nationality.md) for definitions and limits.
 
 ## Living standards — Filosofi 2
 
-The **Niveau de vie** tab shows the Insee Filosofi 2 snapshot for income year
+The **Revenus et pauvreté par territoire** section of **Niveau de vie** shows the Insee Filosofi 2 snapshot for income year
 2023: the median living standard and the poverty rate at 60% of the
 metropolitan median, for France métropolitaine, 14 regions (including La
 Réunion) and 97 departments.
@@ -139,7 +187,7 @@ audit](filosofi-source-audit.md).
 
 ## Religion data
 
-The **Religion** tab separates self-declared affiliation, religiosity/practice,
+The **Religion** section of **International et comparaisons** separates self-declared affiliation, religiosity/practice,
 administrative membership, and religious infrastructure. A source-availability
 matrix shows, for each selected country, whether a published measure exists or
 the measure is explicitly unavailable. Three curated, source-labelled panels

@@ -21,12 +21,17 @@ exclusion.
   Provence-Alpes-Côte d'Azur; Camme starts in January 2020; international
   series start in 2018 for a subset of countries.
 
-In the **International** tab, the first indicator and the default country
-selection depend on IMF data, so the tab opens empty in the demo. Choose one or
-more countries, then unemployment, employment or a sector share of GDP; in the demography section, choose births, deaths or natural
-change. The addiction section only has the national Taiwan (ROC) series.
+In **International et comparaisons**, indicators missing from the sample stay
+listed but cannot be selected. The economy section opens on a World Bank series
+for six countries and the demography section on births. The addiction section
+only has the national Taiwan (ROC) series, which no other country can be
+compared with. A shared link to a missing indicator shows that it has no data.
 
-The **Religion** and **Disponibilité des données** tabs use curated content in
+All the context series are included: life expectancy, inflation, at-risk-of-poverty
+rate, tertiary attainment, early leavers, housing cost overburden and homicide rate.
+The **Sources et méthodes** tab repeats these limits in French.
+
+The **Religion** and **Disponibilité des données** sections use curated content in
 the code, so they are identical in the demo and in a full run.
 
 ## Licences

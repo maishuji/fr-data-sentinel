@@ -9,7 +9,7 @@ couvertes, la part de la population couverte, les profils des adultes
 bénéficiaires et trois indicateurs de trajectoire/persistance. Les sources
 DREES sont
 archivées en Bronze lors de la récupération, normalisées en Silver et Gold,
-contrôlées avant publication et affichées dans l'onglet **Aides sociales**.
+contrôlées avant publication et affichées dans l'onglet **Niveau de vie**, rubrique **Aides sociales (RSA)**.
 
 La part de la population couverte est calculée avec la série BDM Insee auditée,
 en alignant le stock RSA au 31 décembre sur la population au 1er janvier suivant.

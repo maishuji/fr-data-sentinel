@@ -38,7 +38,7 @@ implementation.
 
 ## Living standards and poverty
 
-The **Niveau de vie** tab displays an Insee Filosofi 2 snapshot for income year 2023:
+The **Niveau de vie** tab (section **Revenus et pauvreté par territoire**) displays an Insee Filosofi 2 snapshot for income year 2023:
 
 | Indicator | Definition | Geography and vintage |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ SSMSI homicide victims recorded in year N, sum of the 18 regions
 
 ## Education and nationality indicators
 
-The **Éducation** tab implements two weighted Insee census proxies:
+The **Population** tab (section **Nationalité des enfants scolarisés**) implements two weighted Insee census proxies:
 
 | Indicator | Definition | Geography and vintage |
 | --- | --- | --- |

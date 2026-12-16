@@ -22,7 +22,7 @@ Le catalogue mesure la surface statistique publique, pas l’existence certaine 
 
 ## Statuts utilisés
 
-`Publié`, `Publié, limité`, `Proxy seulement`, `Accès encadré`, `Non identifié publiquement`, `Non examiné` et `Pas comparable`. « Non examiné » signale une revue manquante ou non concluante; « Non identifié publiquement » rapporte un résultat de revue; « Pas comparable » signale une différence de définition, pas une absence de donnée.
+`Publié`, `Publié, limité`, `Indicateur approché seulement`, `Accès encadré`, `Non identifié publiquement`, `Non examiné` et `Pas comparable`. « Non examiné » signale une revue manquante ou non concluante; « Non identifié publiquement » rapporte un résultat de revue; « Pas comparable » signale une différence de définition, pas une absence de donnée.
 
 ## Sources de référence
 

@@ -51,7 +51,7 @@ def availability_layout(panel, colors: dict):
                         style={"color": colors["muted"], "fontSize": "13px", "maxWidth": "980px", "lineHeight": "1.5"},
                     ),
                     html.P(
-                        f"Revue partielle des sources asiatiques : {ASIAN_AVAILABILITY_REVIEWED_AT}. Taiwan (ROC), le Japon, la Corée du Sud et la Chine ont quelques publications ou proxys documentés ; les autres dimensions restent « Non examiné », sans présumer de leur indisponibilité. Les définitions nationales et les dénominateurs limitent la comparaison.",
+                        f"Revue partielle des sources asiatiques : {ASIAN_AVAILABILITY_REVIEWED_AT}. Taiwan (ROC), le Japon, la Corée du Sud et la Chine ont quelques publications ou indicateurs approchés documentés ; les autres dimensions restent « Non examiné », sans présumer de leur indisponibilité. Les définitions nationales et les dénominateurs limitent la comparaison.",
                         style={"color": colors["muted"], "fontSize": "13px", "maxWidth": "980px", "lineHeight": "1.5"},
                     ),
                     html.Div(

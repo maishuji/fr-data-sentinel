@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from france_dashboard.fetch import fetch_all
+from france_dashboard.fetch import _melodi_page, fetch_all
+from france_dashboard.filosofi_pipeline import parse_filosofi_documents
 
 
 class Response:  # pylint: disable=too-few-public-methods
@@ -62,6 +63,13 @@ class FilosofiFetchTests(unittest.TestCase):
             self.assertEqual(record["license_url"], "https://example.test/license")
 
         self.assertEqual(len(session.urls), 2)
+
+    def test_malformed_pages_raise_the_error_handled_per_source(self):
+        for document in ([], {"paging": ["next"]}):
+            with self.subTest(document=document), self.assertRaisesRegex(ValueError, "Melodi page"):
+                _melodi_page(Response(document, "https://api.insee.fr/"))
+        with self.assertRaisesRegex(ValueError, "observations must be a list"):
+            parse_filosofi_documents([{}])
 
     def test_rejects_pagination_outside_insee_host(self):
         response = Response({"observations": [], "paging": {"next": "https://evil.example/page"}}, "https://api.insee.fr/melodi/data/DS_FILOSOFI_CC")

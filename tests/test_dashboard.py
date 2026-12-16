@@ -78,7 +78,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(list(figure.data[0].y), ["Île-de-France"])
         self.assertEqual(list(figure.data[0].x), [6.0])
         self.assertEqual(figure.layout.shapes[0].x0, 4.0)
-        self.assertIn("France : 4,0", figure.layout.annotations[0].text)
+        self.assertIn("France hors Mayotte : 4,0", figure.layout.annotations[0].text)
         self.assertIn("Incertitude d’échantillonnage non affichée", figure.layout.title.text.replace("<br>", " "))
         summary = str(education_national_summary(frame, "education_primary_age_foreign_share", COLORS))
         self.assertIn("4,0 %", summary)

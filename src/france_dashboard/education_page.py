@@ -83,7 +83,7 @@ def build_education_figure(data: pd.DataFrame, indicator_id: str, colors: dict[s
         figure.add_vline(x=reference, line_dash="dash", line_color=COLORWAY[1], line_width=2.5)
         figure.add_annotation(
             x=reference, y=0, yref="paper", yanchor="bottom", xanchor="left", xshift=6, showarrow=False,
-            text=f"France : {format_number(reference, 1)}{NARROW_SPACE}%", bgcolor="rgba(255, 255, 255, 0.9)",
+            text=f"France hors Mayotte : {format_number(reference, 1)}{NARROW_SPACE}%", bgcolor="rgba(255, 255, 255, 0.9)",
         )
     figure.update_xaxes(
         title="% des enfants scolarisés", range=[0, max(maximum * 1.08, 1)],
@@ -103,7 +103,7 @@ def education_national_summary(data: pd.DataFrame, indicator_id: str, colors: di
     row = rows.iloc[0]
     return panel(
         [
-            html.Div("France — recensement 2021", style={"fontSize": "13px", "color": colors["muted"]}),
+            html.Div("France hors Mayotte — recensement 2021", style={"fontSize": "13px", "color": colors["muted"]}),
             html.Div(f"{format_number(float(row['value']), 1)} %", style={"fontSize": "30px", "fontWeight": 700, "color": colors["blue"], "margin": "5px 0"}),
             html.Div(
                 f"Numérateur pondéré : {format_number(float(row['count']))} · Dénominateur pondéré : {format_number(float(row['denominator_value']))}",

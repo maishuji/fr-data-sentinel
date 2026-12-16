@@ -1,6 +1,6 @@
 # Filosofi territorial living-standards source audit
 
-**Status: 2021 CSV and both 2023 candidate measures across five geographic levels inspected (26 October 2026); no indicator approved for publication.** This note records the reproducible checks needed before the [research roadmap](research-roadmap.md) can move from investigation to a product decision. It distinguishes the old Filosofi series (through 2021) from the redesigned Filosofi 2 (from 2023).
+**Status: 2021 CSV and both 2023 candidate measures across five geographic levels inspected (26 October 2026); both measures were then implemented as a 2023-only snapshot for France métropolitaine, regions and departments.** This note records the checks behind that decision; see the [research roadmap](research-roadmap.md). It distinguishes the old Filosofi series (through 2021) from the redesigned Filosofi 2 (from 2023).
 
 ## Official releases and scope
 

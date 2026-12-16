@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pandas as pd
 
+from .analysis import definition_changes
 from .figures import (
     COLORS, NARROW_SPACE, add_line, add_top_space, base_figure, empty_figure, format_number,
     unit_digits, year_axis,
 )
 
-DIFFERENT_DEFINITION = "définition différente"
 CHANGE_WINDOW_YEARS = 10
 MAX_LABELLED_MARKERS = 2
 
@@ -29,10 +29,8 @@ def series_rows(data: pd.DataFrame, indicator_id: str, max_gap_years: int = 1) -
     if "break_id" not in rows:
         rows["break_id"] = ""
     rows["break_id"] = rows["break_id"].fillna("").astype(str)
-    status = rows["status"].fillna("").astype(str) if "status" in rows else pd.Series("", index=rows.index)
-    different = status.str.contains(DIFFERENT_DEFINITION)
     rows["_gap"] = rows["_year"].diff().gt(max_gap_years) | rows["_year"].diff().lt(1)
-    rows["_definition"] = different.ne(different.shift(fill_value=False)) & rows["_year"].ne(rows["_year"].min())
+    rows["_definition"] = definition_changes(rows)
     rows["_break"] = rows["break_id"].ne("") | rows["_definition"]
     rows["_segment"] = (rows["_gap"] | rows["_break"]).cumsum()
     return rows

@@ -6,6 +6,7 @@ import pandas as pd
 
 from .catalog import INDICATORS
 
+DIFFERENT_DEFINITION = "définition différente"
 SAFETY_INDICATOR = "recorded_safety"
 HOMICIDE_CATEGORY = "Homicides"
 HOMICIDE_RATE_INDICATOR = "homicide_victims_rate"
@@ -15,6 +16,20 @@ RESIDENT_POPULATION_LABEL = "Part des étrangers dans la population résidente (
 SAME_SERIES_MESSAGE = "Les séries A et B sont identiques : choisissez deux séries différentes pour les comparer."
 
 _SERIES_COLUMNS = ("unit", "source_id", "source_release", "retrieved_at", "status", "break_id", "notes")
+
+
+def definition_changes(rows: pd.DataFrame) -> pd.Series:
+    """Flag where the source starts or stops reporting a different definition.
+
+    Rows must be in chronological order. The first row never counts as a change.
+    """
+    if "status" not in rows:
+        return pd.Series(False, index=rows.index)
+    different = rows["status"].fillna("").astype(str).str.contains(DIFFERENT_DEFINITION)
+    changes = different.ne(different.shift(fill_value=False))
+    if len(changes):
+        changes.iloc[0] = False
+    return changes
 
 
 def _select_series(
@@ -44,15 +59,21 @@ def _select_series(
         rows["break_id"] = ""
     rows["break_id"] = rows["break_id"].fillna("").astype(str)
     rows["period"] = rows["period"].astype(str)
-    rows = rows[["period", "value", *_SERIES_COLUMNS]]
-    return rows.rename(columns={column: f"{prefix}_{column}" for column in ("value", *_SERIES_COLUMNS)}), label
+    rows = rows.sort_values("period")
+    rows["definition_change"] = definition_changes(rows)
+    rows = rows[["period", "value", *_SERIES_COLUMNS, "definition_change"]]
+    return rows.rename(columns={column: f"{prefix}_{column}" for column in ("value", *_SERIES_COLUMNS, "definition_change")}), label
 
 
-def _first_break_year(rows: pd.DataFrame, prefix: str, first_common_year: int) -> int | None:
-    """Return the first flagged break after the base year of the comparison."""
-    years = pd.to_numeric(rows.loc[rows[f"{prefix}_break_id"].ne(""), "period"], errors="coerce").dropna()
-    years = years[years.gt(first_common_year)]
-    return None if years.empty else int(years.min())
+def _first_break(rows: pd.DataFrame, prefix: str, first_common_year: int) -> tuple[int, str] | None:
+    """Return the first break or definition change after the base year."""
+    years = pd.to_numeric(rows["period"], errors="coerce")
+    flagged = rows[f"{prefix}_break_id"].ne("")
+    candidates = years[(flagged | rows[f"{prefix}_definition_change"]) & years.gt(first_common_year)]
+    if candidates.empty:
+        return None
+    position = candidates.idxmin()
+    return int(candidates[position]), "une rupture" if flagged[position] else "un changement de définition"
 
 
 def build_comparison_frame(
@@ -67,7 +88,7 @@ def build_comparison_frame(
 
     Both sides are treated identically. The safety options apply to whichever
     side is the recorded-safety series. Comparisons stop before the first break
-    flagged by either series after the base year.
+    or change of definition flagged by either series after the base year.
     """
     empty = pd.DataFrame()
     labels = [INDICATORS[series_a]["label"], INDICATORS[series_b]["label"]]
@@ -90,14 +111,14 @@ def build_comparison_frame(
     if not overlap.empty:
         first_year = int(overlap["_year"].iloc[0])
         breaks = [
-            (year, label)
+            (*found, label)
             for rows, prefix, label in ((rows_a, "series_a", labels[0]), (rows_b, "series_b", labels[1]))
-            if (year := _first_break_year(rows, prefix, first_year)) is not None
+            if (found := _first_break(rows, prefix, first_year)) is not None
         ]
         if breaks:
-            limit = min(year for year, _ in breaks)
+            limit = min(year for year, _, _ in breaks)
             overlap = overlap[overlap["_year"].lt(limit)]
-            reasons = " et ".join(f"la série « {label} » signale une rupture en {year}" for year, label in breaks)
+            reasons = " et ".join(f"la série « {label} » signale {kind} en {year}" for year, kind, label in breaks)
             note = f"Comparaison limitée aux années antérieures à {limit}, car {reasons}."
 
     if len(overlap) < 2:
@@ -109,7 +130,7 @@ def build_comparison_frame(
         message = "La première valeur commune est nulle; l’index base 100 ne peut pas être calculé."
         return empty, *labels, f"{message} {note}".strip()
 
-    overlap = overlap.drop(columns="_year").reset_index(drop=True)
+    overlap = overlap.drop(columns=["_year", "series_a_definition_change", "series_b_definition_change"]).reset_index(drop=True)
     overlap["series_a_index"] = overlap["series_a_value"] / base_a * 100
     overlap["series_b_index"] = overlap["series_b_value"] / base_b * 100
     overlap["series_a_label"], overlap["series_b_label"] = labels

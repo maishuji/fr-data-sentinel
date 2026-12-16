@@ -21,13 +21,13 @@ from france_dashboard.catalog import INDICATORS, REGIONS  # noqa: E402
 from france_dashboard.international import INTERNATIONAL_INDICATORS  # noqa: E402
 from france_dashboard.international_page import international_layout, international_source_note, international_table, section_indicator_options  # noqa: E402
 from france_dashboard.international_view import build_international_figure, default_country_codes, international_rows, latest_period, country_selection_for_section, country_selection_with_state, period_options  # noqa: E402
-from france_dashboard.analysis import HOMICIDE_CATEGORY, HOMICIDE_RATE_INDICATOR, RESIDENT_POPULATION_LABEL, SAFETY_INDICATOR, build_comparison_frame, foreign_share_rows, recorded_safety_rows, safety_nationality_rows  # noqa: E402
+from france_dashboard.analysis import DIFFERENT_DEFINITION, HOMICIDE_CATEGORY, HOMICIDE_RATE_INDICATOR, RESIDENT_POPULATION_LABEL, SAFETY_INDICATOR, build_comparison_frame, foreign_share_rows, recorded_safety_rows, safety_nationality_rows  # noqa: E402
 from france_dashboard.availability import availability_area_options, availability_country_options, availability_dimension_options, availability_rows, default_availability_country_codes  # noqa: E402
 from france_dashboard.availability_page import availability_layout, build_availability_figure, render_availability_details, render_availability_matrix, render_availability_summary  # noqa: E402
 from france_dashboard.components import EMPTY_MESSAGE, control, control_grid, empty_state, graph, panel, source_panel  # noqa: E402
 from france_dashboard.figures import COLORS, add_line, base_figure, described, empty_figure, describe_status, format_number, french_date, french_dates, french_period, french_text, unit_digits, year_axis  # noqa: E402
 from france_dashboard.methods_page import methods_layout  # noqa: E402
-from france_dashboard.series_page import DIFFERENT_DEFINITION, add_discontinuity_markers, build_series_figure, change_text, latest_change, series_rows  # noqa: E402
+from france_dashboard.series_page import add_discontinuity_markers, build_series_figure, change_text, latest_change, series_rows  # noqa: E402
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
 from france_dashboard.social_assistance_page import RSA_PROFILE_DIMENSIONS, build_rsa_covered_figure, build_rsa_profile_figure, rsa_covered_summary, rsa_source_note, social_assistance_layout, social_assistance_rows  # noqa: E402
 from france_dashboard.education_page import build_education_figure, education_layout, education_national_summary, education_source_note  # noqa: E402

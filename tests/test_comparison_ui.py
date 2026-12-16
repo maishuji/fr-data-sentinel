@@ -52,6 +52,17 @@ class ComparisonTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def test_stops_before_a_change_of_definition_on_either_side(self):
+        data = _data()
+        changed = data["indicator_id"].eq(EMPLOYMENT) & data["period"].eq("2024")
+        data.loc[changed, "status"] = "définition différente"
+        for pair in ((GDP, EMPLOYMENT), (EMPLOYMENT, GDP)):
+            with self.subTest(pair=pair):
+                frame, _, _, note = build_comparison_frame(data, *pair)
+                self.assertEqual(frame["period"].tolist(), ["2022", "2023"])
+                self.assertIn("un changement de définition en 2024", note)
+                self.assertFalse(any("definition_change" in column for column in frame))
+
     def test_selectors_are_symmetric_with_a_neutral_default(self):
         page = _comparison_page()
         side_a, side_b = _find(page, "comparison-series-a"), _find(page, "comparison-series-b")

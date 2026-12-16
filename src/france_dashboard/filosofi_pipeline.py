@@ -33,9 +33,9 @@ NOTES = (
 def _observations(document: dict[str, Any]) -> list[dict[str, Any]]:
     rows = document.get("observations")
     if not isinstance(rows, list):
-        raise TypeError("Unexpected Melodi response: observations must be a list")
+        raise ValueError("Unexpected Melodi response: observations must be a list")
     if any(not isinstance(row, dict) for row in rows):
-        raise TypeError("Unexpected Melodi response: invalid observation")
+        raise ValueError("Unexpected Melodi response: invalid observation")
     return rows
 
 
@@ -48,7 +48,7 @@ def parse_filosofi_documents(documents: list[dict[str, Any]]) -> pd.DataFrame:
     }
     for document in documents:
         if not isinstance(document, dict):
-            raise TypeError("Unexpected Melodi page")
+            raise ValueError("Unexpected Melodi page")
         for item in _observations(document):
             dimensions = item.get("dimensions", {})
             attributes = item.get("attributes", {})

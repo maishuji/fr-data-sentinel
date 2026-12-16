@@ -91,6 +91,14 @@ def _get_with_retries(session, url, **kwargs):
     raise RuntimeError("Unreachable retry state")
 
 
+def _melodi_page(response):
+    """Decode one Melodi page; a malformed page must only fail this source."""
+    document = response.json()
+    if not isinstance(document, dict) or not isinstance(document.get("paging") or {}, dict):
+        raise ValueError("Unexpected Melodi page")
+    return document
+
+
 def _filosofi_documents(session, spec):
     """Fetch every configured Melodi query and its trusted pagination pages."""
     documents = []
@@ -99,9 +107,9 @@ def _filosofi_documents(session, spec):
             endpoint = spec["url"].split("?", 1)[0]
             params = {"TIME_PERIOD": "2023", "GEO": geography, "FILOSOFI_MEASURE": measure}
             response = _get_with_retries(session, endpoint, params=params, timeout=120)
-            document = response.json()
+            document = _melodi_page(response)
             documents.append(document)
-            next_url = document.get("paging", {}).get("next")
+            next_url = (document.get("paging") or {}).get("next")
             pages = 1
             while next_url:
                 if urlparse(next_url).hostname != "api.insee.fr" or not next_url.startswith("https://"):
@@ -110,9 +118,9 @@ def _filosofi_documents(session, spec):
                 if pages > 100:
                     raise ValueError("Melodi pagination exceeded the safety limit")
                 page_response = _get_with_retries(session, next_url, timeout=120)
-                document = page_response.json()
+                document = _melodi_page(page_response)
                 documents.append(document)
-                next_url = document.get("paging", {}).get("next")
+                next_url = (document.get("paging") or {}).get("next")
     return documents
 
 

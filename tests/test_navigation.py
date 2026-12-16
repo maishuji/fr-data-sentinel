@@ -295,6 +295,36 @@ class SectionTests(unittest.TestCase):
             values = [item.value for item in components(section) if str(getattr(item, "id", "")).endswith("-category")]
             self.assertEqual(values, ["Homicides"])
 
+    def test_explicit_axis_ranges_contain_every_point(self):
+        figures = {
+            **{f"series {key}": dashboard._series_figure(key)  # pylint: disable=protected-access
+               for key in (*dashboard.ECONOMY_INDICATORS, *dashboard.ATTAINMENT_INDICATORS, *dashboard.MIGRATION_INDICATORS)},
+            **{key: next(item.figure for item in components(dashboard._series_section(key))  # pylint: disable=protected-access
+                         if getattr(item, "id", "") == f"{key}-chart") for key in dashboard.SERIES_SECTIONS},
+            **{f"rsa {key}": dashboard.update_social_assistance(key)[2] for key in dashboard.RSA_PROFILE_DIMENSIONS},
+            **{f"opinion {key}": dashboard.update_survey_chart(key)[0] for key in dashboard.SURVEY_INDICATORS},
+        }
+        nationality = dashboard.DATA[dashboard.DATA["indicator_id"].eq("recorded_safety_nationality")]["category"].unique()
+        for category in nationality:
+            for view in ("share", "count"):
+                figures[f"{category} {view}"] = dashboard.update_crime_nationality_chart(view, "all", category)[0]
+        for section in routing.INTERNATIONAL_FAMILIES.values():
+            for option in section_indicator_options(section, dashboard.DATA)[0]:
+                figures[option["value"]] = dashboard.update_international_view(option["value"], None, None)[0]
+        checked = 0
+        for name, figure in figures.items():
+            for trace in figure.data:
+                for letter in ("x", "y"):
+                    axis = figure.layout[f"{letter}axis{(getattr(trace, f'{letter}axis') or letter)[1:]}"]
+                    if axis.range is None or axis.type == "category":
+                        continue
+                    low, high = sorted(float(bound) for bound in axis.range)
+                    points = [float(point) for point in trace[letter] if pd.notna(point)]
+                    checked += len(points)
+                    with self.subTest(figure=name, trace=trace.name, axis=letter):
+                        self.assertTrue(all(low <= point <= high for point in points), (low, high, points))
+        self.assertGreater(checked, 500)
+
     def test_provenance_lists_every_loaded_source(self):
         rows = provenance_rows(dashboard.DATA, dashboard.INDICATORS)
         self.assertEqual(len(rows), dashboard.DATA["source_id"].nunique())
@@ -313,6 +343,15 @@ class DemoInternationalTests(unittest.TestCase):
                 if family != "addiction":
                     self.assertFalse(latest_comparison_rows(data, indicator_id, countries, None).empty)
         self.assertIn("FR", default_country_codes(data))
+
+    def test_default_indicator_covers_france_when_possible(self):
+        data = demo_data()
+        births = data[data["indicator_id"].eq("international_births")]
+        rate = births.assign(indicator_id="international_birth_rate")
+        self.assertEqual(
+            section_indicator_options("demography", pd.concat([data, rate]))[1], "international_birth_rate")
+        self.assertEqual(
+            section_indicator_options("demography", pd.concat([data, rate[rate["geography_id"].eq("DE")]]))[1], "international_births")
 
     def test_full_data_keeps_the_gdp_based_country_default(self):
         data = demo_data()

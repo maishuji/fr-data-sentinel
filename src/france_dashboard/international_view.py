@@ -83,10 +83,35 @@ def country_options(region: str = "all") -> list[dict[str, str]]:
     ]
 
 
+def section_indicators(section: str) -> list[str]:
+    """Return the indicators of one international family, whatever the dataset contains."""
+    area = {"demography": "Demography", "addiction": "Addictions"}.get(section)
+    return [
+        key for key, indicator in INTERNATIONAL_INDICATORS.items()
+        if (indicator["area"] == area if area else indicator["area"] not in {"Demography", "Addictions"})
+    ]
+
+
+def available_indicators(data: pd.DataFrame, section: str) -> list[str]:
+    """Return the indicators of one family that have observations in the loaded dataset."""
+    if data.empty or "comparison_group" not in data:
+        return []
+    present = set(data.loc[data["comparison_group"].eq("international"), "indicator_id"])
+    return [key for key in section_indicators(section) if key in present]
+
+
+def _covered_countries(data: pd.DataFrame, indicator_id: str) -> set[str]:
+    """Return the countries with at least one observation for an indicator."""
+    rows = international_rows(data, indicator_id)
+    return set(rows["geography_id"]) if "geography_id" in rows else set()
+
+
 def default_country_codes(data: pd.DataFrame, region: str = "all") -> list[str]:
     """Select available countries for a region, preferring a readable default set."""
-    rows = international_rows(data, "international_gdp_per_capita_ppp")
-    available = set(rows["geography_id"]) if "geography_id" in rows else set()
+    # GDP per capita has the widest coverage. A partial dataset without it uses
+    # the first indicator it does contain, so that the view never opens empty.
+    candidates = ("international_gdp_per_capita_ppp", *available_indicators(data, "existing"))
+    available = next((codes for key in candidates if (codes := _covered_countries(data, key))), set())
     options = [option["value"] for option in country_options(region) if option["value"] in available]
     preferred = ["FR", "DE", "ES", "IT", "JP", "KR", "TW", "CN"]
     selected = [code for code in preferred if code in options]
@@ -99,7 +124,11 @@ def country_selection_for_section(data: pd.DataFrame, region="all", section="exi
     if section == "addiction":
         preferred = ADDICTION_DEFAULT_COUNTRIES
     elif section == "demography":
-        options = [option for option in options if option["value"] in DEMOGRAPHY_COUNTRIES]
+        covered = set().union(*(_covered_countries(data, key) for key in available_indicators(data, section)))
+        options = [
+            option for option in options
+            if option["value"] in DEMOGRAPHY_COUNTRIES and (not covered or option["value"] in covered)
+        ]
         preferred = [option["value"] for option in options]
     else:
         available = set()

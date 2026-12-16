@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from dash import dcc, html
 
-from .components import EMPTY_MESSAGE, graph, panel, source_panel
+from .components import EMPTY_MESSAGE, control, control_grid, graph, panel, source_panel
 from .figures import NARROW_SPACE, base_figure, empty_figure, format_number, hover_template, number_token, unit_digits
 from .filosofi_pipeline import ATTRIBUTION, LICENSE, LICENSE_URL, NOTES
 
@@ -24,10 +24,10 @@ def filosofi_layout(colors: dict[str, str]) -> html.Div:
         panel([
             html.H2("Niveau de vie et pauvreté", style={"marginTop": 0}),
             html.P("Instantané territorial Insee pour les revenus 2023. Les valeurs 2021 ne sont pas comparables : Filosofi 2 introduit une rupture méthodologique. Les communes ne sont pas affichées, car la plupart des taux de pauvreté y sont confidentiels.", style={"color": colors["muted"], "maxWidth": "980px", "lineHeight": "1.6"}),
-            html.Div([
-                html.Div([html.Label("Indicateur"), dcc.Dropdown(id="filosofi-indicator", options=[{"label": "Niveau de vie médian", "value": INDICATORS[0]}, {"label": "Taux de pauvreté", "value": INDICATORS[1]}], value=INDICATORS[1], clearable=False)]),
-                html.Div([html.Label("Niveau géographique"), dcc.Dropdown(id="filosofi-level", options=[{"label": label, "value": level} for level, (label, _) in LEVELS.items()], value="REG", clearable=False)]),
-            ], style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(240px, 1fr))", "gap": "14px", "maxWidth": "760px"}),
+            control_grid(
+                control("Indicateur", dcc.RadioItems(id="filosofi-indicator", options=[{"label": "Niveau de vie médian", "value": INDICATORS[0]}, {"label": "Taux de pauvreté", "value": INDICATORS[1]}], value=INDICATORS[1])),
+                control("Niveau géographique", dcc.RadioItems(id="filosofi-level", options=[{"label": label, "value": level} for level, (label, _) in LEVELS.items()], value="REG")),
+            ),
         ]),
         html.Div(id="filosofi-national-summary", style={"marginTop": "16px"}),
         panel(graph("filosofi-chart"), marginTop="16px"),

@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from dash import dcc, html
 
-from .components import EMPTY_MESSAGE, graph, panel, source_panel
+from .components import EMPTY_MESSAGE, control, graph, panel, source_panel
 from .figures import COLORWAY, NARROW_SPACE, base_figure, empty_figure, format_number, french_text, hover_template, number_token
 
 SAMPLING_NOTE = (
@@ -25,21 +25,14 @@ def education_layout(colors: dict[str, str]) -> html.Div:
                     "et non la part exacte d'élèves étrangers au primaire ou au collège.",
                     style={"color": colors["muted"], "maxWidth": "980px", "lineHeight": "1.6"},
                 ),
-                html.Div(
-                    [
-                        html.Label("Groupe d'âge", htmlFor="education-age-group"),
-                        dcc.Dropdown(
-                            id="education-age-group",
-                            options=[
-                                {"label": "Âge du primaire (6–10 ans)", "value": "education_primary_age_foreign_share"},
-                                {"label": "Âge du collège (11–14 ans)", "value": "education_lower_secondary_age_foreign_share"},
-                            ],
-                            value="education_primary_age_foreign_share",
-                            clearable=False,
-                        ),
+                control("Groupe d’âge", dcc.RadioItems(
+                    id="education-age-group",
+                    options=[
+                        {"label": "Âge du primaire (6–10 ans)", "value": "education_primary_age_foreign_share"},
+                        {"label": "Âge du collège (11–14 ans)", "value": "education_lower_secondary_age_foreign_share"},
                     ],
-                    style={"maxWidth": "640px"},
-                ),
+                    value="education_primary_age_foreign_share",
+                )),
             ]),
             html.Div(id="education-national-summary", style={"marginTop": "16px"}),
             panel(graph("education-nationality-chart"), marginTop="16px"),

@@ -189,7 +189,7 @@ class FigureContractTests(unittest.TestCase):
                 visit(child)
 
         visit(layout)
-        self.assertEqual(len(configurations), 16)
+        self.assertEqual(len(configurations), 20)
         for configuration in configurations:
             self.assertEqual(configuration, configurations[0])
 

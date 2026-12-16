@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 from dash import dcc, html
 from plotly.subplots import make_subplots
 
-from .components import EMPTY_MESSAGE, graph, source_panel
+from .components import EMPTY_MESSAGE, control, graph, source_panel
 from .figures import (
     COLORWAY, DASHES, NARROW_SPACE, PATTERN_STYLE, PATTERNS, SYMBOLS, add_line, add_top_space, base_figure, empty_figure, format_number,
     french_date, hover_template, number_token, status_lines, year_axis,
@@ -355,17 +355,14 @@ def social_assistance_layout(
                         "d’entrée dans le RSA.",
                         style={"color": colors["muted"], "maxWidth": "960px", "lineHeight": "1.55"},
                     ),
-                    html.Label("Ventilation du profil des adultes bénéficiaires"),
-                    dcc.Dropdown(
+                    control("Ventilation du profil des adultes bénéficiaires", dcc.RadioItems(
                         id="rsa-profile-dimension",
                         options=[
                             {"label": label, "value": value}
                             for value, label in RSA_PROFILE_DIMENSIONS.items()
                         ],
                         value="sex",
-                        clearable=False,
-                        style={"maxWidth": "520px"},
-                    ),
+                    )),
                 ]
             ),
             panel(html.Div(id="rsa-covered-summary"), marginTop="16px"),

@@ -7,6 +7,8 @@ import pandas as pd
 from .catalog import INDICATORS
 
 SAFETY_INDICATOR = "recorded_safety"
+HOMICIDE_CATEGORY = "Homicides"
+HOMICIDE_RATE_INDICATOR = "homicide_victims_rate"
 SAFETY_NATIONALITY_INDICATOR = "recorded_safety_nationality"
 FOREIGN_POPULATION_INDICATOR = "foreign_population_share"
 RESIDENT_POPULATION_LABEL = "Part des étrangers dans la population résidente (Insee)"
@@ -112,6 +114,34 @@ def build_comparison_frame(
     overlap["series_b_index"] = overlap["series_b_value"] / base_b * 100
     overlap["series_a_label"], overlap["series_b_label"] = labels
     return overlap, *labels, note
+
+
+def recorded_safety_rows(indicators: pd.DataFrame, category: str, geography_id: str, measure: str) -> pd.DataFrame:
+    """Return the rows shared by the recorded-crime chart and its CSV export.
+
+    Homicide rates are per 100,000 inhabitants. France uses the national series
+    with its own population denominator; a regional rate, published per 1,000, is
+    multiplied by 100 and keeps the published value in ``source_value``.
+    """
+    if indicators.empty or "indicator_id" not in indicators:
+        return pd.DataFrame()
+    homicide_rate = category == HOMICIDE_CATEGORY and measure == "rate"
+    if homicide_rate and geography_id == "FR":
+        national = indicators[indicators["indicator_id"].eq(HOMICIDE_RATE_INDICATOR) & indicators["geography_id"].eq("FR")]
+        if not national.empty:
+            return national.sort_values("period").assign(category=category)
+    rows = indicators[
+        indicators["indicator_id"].eq(SAFETY_INDICATOR)
+        & indicators["category"].eq(category)
+        & indicators["geography_id"].eq(geography_id)
+    ].sort_values("period").copy()
+    if measure == "count":
+        rows["value"], rows["unit"] = rows["count"], rows["count_unit"]
+    elif homicide_rate:
+        rows["source_value"], rows["source_unit"] = rows["value"], rows["unit"]
+        rows["value"] = (rows["value"] * 100).round(10)
+        rows["unit"] = rows["unit"].str.replace("pour 1 000 ", "pour 100 000 ", regex=False)
+    return rows
 
 
 def safety_nationality_rows(

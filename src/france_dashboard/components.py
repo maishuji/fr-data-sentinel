@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dash import dcc, html
 
-from .figures import COLORS, GRAPH_CONFIG
+from .figures import COLORS, GRAPH_CONFIG, figure_summary
 
 CARD_STYLE = {
     "background": COLORS["white"],
@@ -22,13 +22,48 @@ def panel(children, **style):
 
 
 def graph(graph_id: str, figure=None):
-    """Return a graph with the shared mode bar and a loading indicator."""
+    """Return a graph with the shared mode bar, a loading indicator and a text summary.
+
+    The summary of a chart filled by a callback comes from ``figures.described``.
+    """
     options = {} if figure is None else {"figure": figure}
-    return dcc.Loading(
-        dcc.Graph(id=graph_id, config=GRAPH_CONFIG, **options),
-        color=COLORS["blue"],
-        delay_show=300,
-        overlay_style={"visibility": "visible", "opacity": 0.5},
+    return html.Figure(
+        [
+            dcc.Loading(
+                dcc.Graph(id=graph_id, config=GRAPH_CONFIG, **options),
+                color=COLORS["blue"],
+                delay_show=300,
+                overlay_style={"visibility": "visible", "opacity": 0.5},
+            ),
+            html.Figcaption(
+                "" if figure is None else figure_summary(figure),
+                id=f"{graph_id}-summary", className="fdv-sr-only",
+            ),
+        ],
+        className="fdv-figure",
+    )
+
+
+def control(label: str, component):
+    """Label a control. assets/interface.js ties the label to the inner input of a dropdown."""
+    radio = isinstance(component, dcc.RadioItems)
+    label_id = f"{component.id}-label"
+    tag = html.Label if isinstance(component, dcc.Dropdown) else html.Div
+    if radio:
+        component.className = "fdv-radios"
+    return html.Div(
+        [tag(label, id=label_id, className="fdv-label"), component],
+        role="radiogroup" if radio else "group",
+        className="fdv-control",
+        **{"aria-labelledby": label_id},
+    )
+
+
+def control_grid(*controls, width: int = 220):
+    """Lay controls out on as many columns as the screen allows."""
+    return html.Div(
+        list(controls), className="fdv-controls",
+        style={"gridTemplateColumns": f"repeat(auto-fit, minmax(min({width}px, 100%), 1fr))"},
     )
 
 

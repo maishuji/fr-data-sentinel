@@ -2,7 +2,7 @@
 
 ## Use the first release
 
-In the **International** tab, choose **Addictions — usages et conséquences**.
+In the **International et comparaisons** tab, open **Pays : addictions**.
 Select an indicator, countries and year range. France, Japan, South Korea and
 Taiwan (ROC) are priority defaults, alongside European peers. All 15 registered
 countries remain selectable, even without usable data.

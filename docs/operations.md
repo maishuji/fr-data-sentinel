@@ -17,6 +17,20 @@ make run
 | `DASH_HOST` | `0.0.0.0` | Listening address; `make demo` uses `DEMO_HOST`, `127.0.0.1` by default |
 | `FRANCE_DASHBOARD_DATA_DIR` | `data/gold` | Directory holding `indicators.csv` and `manifest.json`; when set, the app never falls back to `data/processed/` |
 
+## Addresses and links
+
+Each tab, section and main indicator has an address: `/<tab>/<section>?indicateur=<value>`.
+The first section and the default indicator are left out, so `/securite` and
+`/niveau-de-vie/logement` are complete addresses. The list is in
+`src/france_dashboard/routing.py`. Other choices, such as region or countries,
+are not part of the address. An unknown address or value opens a default view
+with a short notice.
+
+To serve the app under a path, set Dash's `DASH_URL_BASE_PATHNAME`, for example
+`/donnees/`. Links and direct access then use that prefix. `/healthz` and
+`/metrics` stay at the root. A reverse proxy must forward every path below the
+prefix to the app, not only the prefix itself.
+
 ## Download and prepare
 
 `make data` downloads every registered public release, then writes the Silver
@@ -61,7 +75,7 @@ make prepare-data
 `make refresh-data` performs both steps through the runner shared with Airflow
 and Docker Compose, and logs events to `data/logs/refresh.jsonl`.
 
-When a tab says that its data is unavailable, the Gold table has no rows for it.
+When a section says that its data is unavailable, the Gold table has no rows for it.
 Fetch the missing source with `--source`, run `make prepare-data`, then restart
 the app. The app itself shows visitors no commands.
 

@@ -2,7 +2,7 @@
 
 A dashboard of French public statistics that shows each figure with its source, definition, series breaks and limits.
 
-<!-- screenshot -->
+![Overview page in French: cards grouped by theme show the latest value, unit, year, change within an unbroken series and status for indicators such as GDP per capita, unemployment, public debt, poverty, life expectancy and recorded homicide victims.](docs/images/dashboard-overview.png)
 
 [![CI](https://github.com/maishuji/fr-data-vigilante/actions/workflows/ci.yml/badge.svg)](https://github.com/maishuji/fr-data-vigilante/actions/workflows/ci.yml)
 
@@ -39,7 +39,7 @@ flowchart LR
     R -. orchestrates .-> P
 ```
 
-Silver and Gold currently hold the same normalized table; Gold adds the indicator catalogue and is the only layer the app reads by default. The **Religion** and **Disponibilité des données** tabs use curated content versioned in the code.
+Silver and Gold currently hold the same normalized table; Gold adds the indicator catalogue and is the only layer the app reads by default. The **Religion** and **Disponibilité des données** sections use curated content versioned in the code.
 
 ## Quick start
 
@@ -73,19 +73,19 @@ make test
 
 ## Coverage
 
-The interface is in French.
+The interface is in French. Every tab, section and main indicator has its own address, such as `/securite?indicateur=vols-avec-armes`, so a view can be shared as a link.
 
-| Domain | Main content | Main sources |
+| Tab | Main content | Main sources |
 | --- | --- | --- |
-| Economy | Public debt, real GDP per capita, employment, unemployment | Eurostat |
-| Living standards | Median living standard and poverty rate, 2023 snapshot | Insee Filosofi 2 |
-| Education | Foreign-national share among enrolled children, by age band, 2021 | Insee census |
-| Opinion | Household confidence and expectations; perceptions of poverty and inequality | Insee Camme, DREES |
-| Social assistance | RSA coverage, beneficiary profiles and trajectories | DREES, Insee |
-| Population and migration | Immigrant and foreign populations, residence titles | Insee, Interior Ministry |
-| Safety | Recorded crime by region; victims and suspects by nationality | SSMSI |
-| International | Economy, labour, education, demography, addictions | IMF, World Bank, ILO, UNESCO, OECD, Eurostat, WHO, Taiwanese agencies |
-| Religion | Published affiliation figures, kept separate by country | Insee–Ined, ONS, Pew |
+| Accueil | Latest value, change and status of ten indicators, linked to their series | All below |
+| Économie | Real GDP per capita, HICP inflation, unemployment, employment, public debt | Eurostat |
+| Niveau de vie | Median living standard and poverty by territory, 2023 snapshot; poverty trend; housing cost overburden; RSA coverage, profiles and trajectories | Insee Filosofi 2, Eurostat (EU-SILC), DREES |
+| Société | Life expectancy at birth; tertiary attainment and early school leavers | Eurostat |
+| Population | Immigrant and foreign populations, residence titles; foreign-national share among enrolled children, 2021 | Insee, Interior Ministry |
+| Sécurité | Recorded crime by region, homicide victims per 100,000 inhabitants; victims and suspects by nationality | SSMSI, Insee |
+| Opinions | Household confidence and expectations; perceptions of poverty and inequality | Insee Camme, DREES |
+| International et comparaisons | Economy, labour, education, demography and addictions by country; published religion figures; two French series side by side | IMF, World Bank, ILO, UNESCO, OECD, Eurostat, WHO, Taiwanese agencies, Insee–Ined, ONS, Pew |
+| Sources et méthodes | Method, provenance of the loaded data, availability of comparable data by country | Project review |
 
 Details and caveats for each domain are in [Data coverage](docs/data-coverage.md).
 

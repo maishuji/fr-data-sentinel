@@ -63,7 +63,7 @@ def _provenance_table(data: pd.DataFrame, indicators: dict):
     body = html.Tbody([
         html.Tr([
             html.Td(row.publisher), html.Td(french_text(row.content)),
-            html.Td(french_text(french_dates(row.release))), html.Td(french_date(row.retrieved_at)),
+            html.Td(french_text(french_dates(row.release))), html.Td(french_date(row.retrieved_at), style={"whiteSpace": "nowrap"}),
         ])
         for row in provenance_rows(data, indicators).itertuples()
     ])
@@ -126,7 +126,10 @@ def methods_layout(data: pd.DataFrame, indicators: dict, metadata: dict[str, str
                     "La rubrique Religion et l’inventaire de disponibilité utilisent des extraits cités et versionnés dans le code ; ils ne figurent pas dans ce tableau.",
                     style={"color": COLORS["muted"]},
                 ),
-                _provenance_table(data, indicators),
+                html.Details([
+                    html.Summary(f"Afficher les {len(provenance_rows(data, indicators))} sources, leurs indicateurs et leurs dates", className="fdv-summary"),
+                    _provenance_table(data, indicators),
+                ]),
             ],
             marginTop="16px",
         ),

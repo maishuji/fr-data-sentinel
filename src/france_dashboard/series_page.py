@@ -59,8 +59,12 @@ def add_discontinuity_markers(figure, rows: pd.DataFrame, series_name: str = "")
     if marked.empty:
         return figure
     compact = len(marked) > MAX_LABELLED_MARKERS
-    minimum_year, maximum_year = rows["_year"].min(), rows["_year"].max()
-    edge_threshold = max(2, (maximum_year - minimum_year) * 0.12)
+    # Labels must not widen the axis on narrow screens. The range covers every
+    # trace: the marked series can end before the others.
+    years = [float(year) for trace in figure.data for year in trace.x if pd.notna(year)]
+    first_year, last_year = min(years), max(years)
+    middle_year, margin = (first_year + last_year) / 2, max(0.5, (last_year - first_year) * 0.03)
+    figure.update_xaxes(range=[first_year - margin, last_year + margin])
     add_top_space(figure, 26 if len(marked) == 1 else 48)
     for index, row in enumerate(marked.itertuples()):
         year = float(marked["_year"].iloc[index])
@@ -74,7 +78,7 @@ def add_discontinuity_markers(figure, rows: pd.DataFrame, series_name: str = "")
         figure.add_vline(x=year, line_dash="dash", line_color=COLORS["gold"], line_width=1.5, opacity=0.9)
         figure.add_annotation(
             x=year, y=1, yshift=4 + (index % 2) * 22, xref="x", yref="paper", text=text, showarrow=False,
-            xanchor="right" if year >= maximum_year - edge_threshold else "left", yanchor="bottom",
+            xanchor="right" if year > middle_year else "left", yanchor="bottom",
             font={"size": 10, "color": COLORS["warning"]}, bgcolor="rgba(255, 255, 255, 0.9)",
             bordercolor=COLORS["gold"], borderwidth=1, borderpad=3,
         )

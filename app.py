@@ -488,6 +488,13 @@ def _crime_page():
     return html.Div(
         [
             empty_state("de sécurité") if crime.empty else html.Div(),
+            html.Div(
+                [
+                    _latest_card(HOMICIDE_RATE_INDICATOR, label="Victimes d’homicide, taux national"),
+                    _latest_card(SAFETY_INDICATOR, category=HOMICIDE_CATEGORY, label="Homicides, nombre de victimes"),
+                ],
+                className="fdv-cards",
+            ),
             panel(
                 [
                     html.H2("Sécurité et délinquance enregistrée", style={"marginTop": 0}),
@@ -501,11 +508,11 @@ def _crime_page():
                         control("Territoire", dcc.Dropdown(id="crime-geography", options=_crime_geographies(crime), value="FR", clearable=False)),
                         control("Mesure", dcc.RadioItems(id="crime-metric", options=[{"label": "Taux", "value": "rate"}, {"label": "Nombre", "value": "count"}], value="rate")),
                     ),
-                ]
+                ],
+                marginTop="16px",
             ),
             panel(graph("crime-chart"), marginTop="16px"),
             source_panel(html.Div(id="crime-source-note"), ("Télécharger les données (CSV)", "crime-download-button", "crime-download")),
-            html.Div(_latest_card(SAFETY_INDICATOR, category=HOMICIDE_CATEGORY), className="fdv-cards", style={"marginTop": "16px"}),
         ]
     )
 

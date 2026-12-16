@@ -5,11 +5,14 @@
 
     const LINE = 21; // Keep in step with TITLE_LINE in src/france_dashboard/figures.py.
 
-    function wrap(text, width) {
+    const ruler = document.createElement("canvas").getContext("2d");
+
+    function wrap(text, width, font) {
+        ruler.font = font + " Arial, sans-serif";
         const lines = [];
         let line = "";
         (text || "").split(" ").forEach(function (word) {
-            if (line && line.length + word.length + 1 > width) {
+            if (line && ruler.measureText(line + " " + word).width > width) {
                 lines.push(line);
                 line = word;
             } else {
@@ -27,8 +30,8 @@
         }
         // Leave room for the mode bar, which only exists on wide screens.
         const available = graph.clientWidth - (graph.clientWidth > 600 ? 180 : 12);
-        const title = wrap(meta.title, Math.floor(available / 8.1));
-        const subtitle = wrap(meta.subtitle, Math.floor(available / 5.9));
+        const title = wrap(meta.title, available, "700 16px");
+        const subtitle = wrap(meta.subtitle, available, "400 12px");
         const text = title.join("<br>") + (subtitle.length
             ? "<br>" + meta.subtitle_tag + subtitle.join("<br>") + "</span>" : "");
         if (text === layout.title.text) {

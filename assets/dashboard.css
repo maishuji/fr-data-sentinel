@@ -143,6 +143,12 @@ summary:focus-visible,
     box-shadow: 0 0 0 3px #c28a16;
 }
 
+.dash-dropdown .Select--single .Select-value-label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 #contenu:focus {
     outline: none;
 }
@@ -440,6 +446,13 @@ a.fdv-card .fdv-card-label,
     border-top: 1px solid #d9e1e7;
     text-align: left;
     vertical-align: top;
+}
+
+.fdv-summary {
+    margin-bottom: 10px;
+    color: #135c8c;
+    font-weight: 600;
+    cursor: pointer;
 }
 
 .fdv-rules dt {

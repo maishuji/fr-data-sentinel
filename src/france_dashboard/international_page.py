@@ -245,7 +245,7 @@ def section_indicator_options(section, data: pd.DataFrame | None = None):
     """Return the options of one family and its default indicator.
 
     With ``data``, indicators absent from a partial dataset stay listed but
-    disabled, and the default is one that has observations when possible.
+    disabled, and the default is one with observations, for France when possible.
     """
     keys = section_indicators(section)
     default = {"demography": "international_birth_rate", "addiction": "addiction_current_smoking_share"}.get(section, keys[0])
@@ -257,7 +257,10 @@ def section_indicator_options(section, data: pd.DataFrame | None = None):
     for option in options:
         if option["value"] not in available:
             option.update(label=f"{option['label']} (absent de ces données)", disabled=True)
-    return options, default if default in available else available[0]
+    # Prefer an indicator that covers France, the subject of the dashboard.
+    covering_france = [key for key in available if not international_rows(data, key, ["FR"]).empty]
+    candidates = covering_france or available
+    return options, default if default in candidates else candidates[0]
 
 
 def addiction_availability_matrix(data: pd.DataFrame, colors: dict):

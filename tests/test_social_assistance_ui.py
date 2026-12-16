@@ -216,13 +216,25 @@ class SocialAssistanceUITests(unittest.TestCase):
         )
 
         self.assertEqual({trace.name for trace in sex.data}, {"Femmes", "Hommes"})
-        self.assertEqual([trace.name for trace in family.data], ["2024"])
         self.assertEqual(
-            list(family.data[0].y),
+            [trace.meta for trace in family.data],
             ["femmes seules sans personne à charge", "autres adultes bénéficiaires"],
         )
         self.assertEqual(sex.layout.yaxis.title.text, "% des adultes bénéficiaires du RSA")
         self.assertNotIn("raison", str(family).lower())
+
+    def test_family_profile_draws_every_published_year_of_each_configuration(self):
+        profile = self.frame[self.frame["profile_dimension"].eq("sex_and_family_configuration")]
+        years = ("2017", "2018", "2020", "2024")
+        rows = pd.concat([profile.assign(period=year) for year in years], ignore_index=True)
+        figure = build_rsa_profile_figure(
+            rows, "sex_and_family_configuration", dashboard.INDICATORS, dashboard.COLORS
+        )
+
+        self.assertEqual(len(figure.data), 2)
+        for trace in figure.data:
+            self.assertEqual([int(year) for year in trace.x], [int(year) for year in years])
+            self.assertIn(trace.meta, trace.hovertemplate.replace("<br>", " "))
 
     def test_method_note_states_unavailable_kpis_and_population_concepts(self):
         note = component_text(rsa_source_note(

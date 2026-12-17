@@ -14,12 +14,13 @@ import requests
 
 from .sources import (
     DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_LICENSE_URL, EUROSTAT_SERIES,
-    DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, FILOSOFI_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS,
+    DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, FILOSOFI_DOWNLOADS, INSEE_ANNUAL_POPULATION_DOWNLOADS,
+    INSEE_RSA_POPULATION_DOWNLOADS,
     INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS, SURVEY_DOWNLOADS,
 )
 from .demography_pipeline import parse_wdi
 from .drees_pipeline import extract_drees_percentages
-from .rsa_pipeline import parse_insee_population, validate_rsa_content
+from .rsa_pipeline import parse_insee_annual_population, parse_insee_population, validate_rsa_content
 from .filosofi_pipeline import parse_filosofi_documents
 from .addiction_pipeline import addiction_release_description, validate_addiction_content
 
@@ -168,7 +169,8 @@ def fetch_all(
     selected = set(source_ids) if source_ids is not None else None
     registered = (set(RAW_DOWNLOADS) | set(INTERNATIONAL_DOWNLOADS) | set(SURVEY_DOWNLOADS)
                       | set(DREES_SURVEY_DOWNLOAD) | set(DREES_RSA_DOWNLOADS)
-                      | set(INSEE_RSA_POPULATION_DOWNLOADS) | set(FILOSOFI_DOWNLOADS)
+                      | set(INSEE_RSA_POPULATION_DOWNLOADS) | set(INSEE_ANNUAL_POPULATION_DOWNLOADS)
+                      | set(FILOSOFI_DOWNLOADS)
                       | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES))
     if selected is not None and selected - registered:
         raise ValueError("Unknown source IDs: " + ", ".join(sorted(selected - registered)))
@@ -302,7 +304,11 @@ def fetch_all(
             failed += 1
             print(f"Failed: {source_id}: {error}")
 
-    for source_id, spec in INSEE_RSA_POPULATION_DOWNLOADS.items():
+    population_parsers = {
+        **{source_id: parse_insee_population for source_id in INSEE_RSA_POPULATION_DOWNLOADS},
+        **{source_id: parse_insee_annual_population for source_id in INSEE_ANNUAL_POPULATION_DOWNLOADS},
+    }
+    for source_id, spec in {**INSEE_RSA_POPULATION_DOWNLOADS, **INSEE_ANNUAL_POPULATION_DOWNLOADS}.items():
         if selected is not None and source_id not in selected:
             continue
         existing = manifest["sources"].get(source_id, {})
@@ -313,7 +319,7 @@ def fetch_all(
         try:
             response = _get_with_retries(session, spec["url"], timeout=120)
             content = response.content
-            rows = parse_insee_population(content)
+            rows = population_parsers[source_id](content)
             if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
                 print(f"Unchanged: {source_id} ({old_path.name})")
                 continue

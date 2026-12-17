@@ -473,6 +473,61 @@ def parse_insee_population(content: bytes) -> list[dict]:
     return sorted(observations, key=lambda row: row["period"])
 
 
+def parse_insee_annual_population(content: bytes) -> list[dict]:
+    """Validate and parse Insee series 001641586, total population at 1 January."""
+    try:
+        root = element_tree.fromstring(content)
+    except element_tree.ParseError as error:
+        raise ValueError("Invalid Insee annual population SDMX XML.") from error
+    series_elements = [item for item in root.iter() if item.tag.rsplit("}", 1)[-1] == "Series"]
+    if len(series_elements) != 1:
+        raise ValueError("Insee annual population response must contain exactly one series.")
+    series = series_elements[0]
+    contract = _sdmx_values(series)
+    expected = {
+        "IDBANK": "001641586", "FREQ": "A", "REF_AREA": "FE",
+        "UNIT_MEASURE": "INDIVIDUS", "UNIT_MULT": "0",
+    }
+    if any(contract.get(key) != value for key, value in expected.items()):
+        raise ValueError("Insee annual population series contract changed.")
+    title = (contract.get("TITLE") or contract.get("TITLE_FR") or "").casefold()
+    if not all(fragment in title for fragment in (
+        "population totale au 1er janvier", "france", "mayotte", "2014"
+    )):
+        raise ValueError("Insee annual population series title changed.")
+    last_update = contract.get("LAST_UPDATE")
+    if not last_update:
+        raise ValueError("Insee annual population series has no LAST_UPDATE.")
+
+    observations = []
+    seen = set()
+    for observation in series.iter():
+        if observation.tag.rsplit("}", 1)[-1] != "Obs":
+            continue
+        values = _sdmx_values(observation)
+        period = values.get("TIME_PERIOD") or ""
+        if not re.fullmatch(r"(19|20)\d{2}", period):
+            raise ValueError(f"Invalid Insee annual population period: {period!r}.")
+        if period in seen:
+            raise ValueError(f"Duplicate Insee annual population observation for {period}.")
+        seen.add(period)
+        try:
+            value = float(values["OBS_VALUE"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"Invalid Insee annual population value for {period}.") from error
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"Invalid Insee annual population value for {period}.")
+        observations.append({
+            "period": period,
+            "value": value,
+            "status": values.get("OBS_STATUS", ""),
+            "last_update": values.get("LAST_UPDATE", last_update),
+        })
+    if not observations:
+        raise ValueError("Insee annual population response has no observation.")
+    return sorted(observations, key=lambda row: row["period"])
+
+
 def validate_rsa_content(content: bytes, source_id: str) -> None:
     """Run the complete source-specific semantic validation before archival."""
     if source_id == DREES_RSA_ENIACRAMS_SOURCE_ID:

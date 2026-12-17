@@ -9,7 +9,22 @@ from test_rsa_fetch import population_xml
 
 from france_dashboard.catalog import INDICATOR_ORDER_BY_AREA, REGIONS
 from france_dashboard.pipeline import load_homicide_rate
+from france_dashboard.rsa_pipeline import parse_insee_annual_population
 from france_dashboard.quality import validate_context_observations, validate_observations
+
+
+def annual_population_xml(*, idbank="001641586", statuses=None, extra=""):
+    statuses = statuses or {}
+    observations = "".join(
+        f'<Obs TIME_PERIOD="{year}" OBS_VALUE="{68_000_000 + (year - 2018) * 1000}" '
+        f'OBS_STATUS="{statuses.get(year, "A")}" />'
+        for year in range(2016, 2027)
+    )
+    return (
+        f'<GenericData><Series IDBANK="{idbank}" FREQ="A" REF_AREA="FE" UNIT_MEASURE="INDIVIDUS" UNIT_MULT="0" '
+        'TITLE_FR="Population totale au 1er janvier - France (inclus Mayotte à partir de 2014)" '
+        f'LAST_UPDATE="2026-01-13">{observations}{extra}</Series></GenericData>'
+    ).encode()
 
 
 class HomicideRateTests(unittest.TestCase):
@@ -27,14 +42,33 @@ class HomicideRateTests(unittest.TestCase):
                 })
         return pd.DataFrame(rows)
 
-    def rate(self, safety, population=None):
+    def rate(self, safety, population=None, annual=None):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "population.xml").write_bytes(population or population_xml())
-            (root / "manifest.json").write_text(json.dumps({"sources": {"insee_population_monthly_rsa": {
-                "path": "population.xml", "retrieved_at": "2026-01-02",
-            }}}), encoding="utf-8")
+            sources = {"insee_population_monthly_rsa": {"path": "population.xml", "retrieved_at": "2026-01-02"}}
+            if annual is not None:
+                (root / "annual.xml").write_bytes(annual)
+                sources["insee_population_annual"] = {"path": "annual.xml", "retrieved_at": "2026-01-03"}
+            (root / "manifest.json").write_text(json.dumps({"sources": sources}), encoding="utf-8")
             return load_homicide_rate(safety, root)[0]
+
+    def test_active_annual_series_is_preferred_and_covers_earlier_years(self):
+        frame = self.rate(self.safety(), annual=annual_population_xml(statuses={2019: "P"}))
+        self.assertEqual(frame["period"].tolist(), ["2017", "2018", "2019"])
+        self.assertAlmostEqual(frame["value"].iloc[1], 680 / 68_000_000 * 100_000)
+        self.assertEqual(set(frame["denominator_source_id"]), {"insee_population_annual"})
+        self.assertEqual(frame["denominator_source_release"].iloc[0], "2026-01-13")
+        self.assertEqual(frame["status"].tolist(), ["published", "published", "provisoire"])
+        validate_observations(frame)
+        validate_context_observations(frame)
+
+    def test_annual_parser_rejects_another_series_or_a_duplicate_year(self):
+        with self.assertRaisesRegex(ValueError, "contract changed"):
+            parse_insee_annual_population(annual_population_xml(idbank="001641607"))
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            parse_insee_annual_population(annual_population_xml(
+                extra='<Obs TIME_PERIOD="2020" OBS_VALUE="1" OBS_STATUS="A" />'))
 
     def test_uses_same_year_national_population_and_skips_years_without_it(self):
         frame = self.rate(self.safety())

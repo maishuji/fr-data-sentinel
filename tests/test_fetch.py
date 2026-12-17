@@ -83,6 +83,7 @@ class FetchIdempotencyTests(unittest.TestCase):
                 patch("france_dashboard.fetch.DREES_SURVEY_DOWNLOAD", {}),
                 patch("france_dashboard.fetch.DREES_RSA_DOWNLOADS", {}),
                 patch("france_dashboard.fetch.INSEE_RSA_POPULATION_DOWNLOADS", {}),
+                patch("france_dashboard.fetch.INSEE_ANNUAL_POPULATION_DOWNLOADS", {}),
                 patch("france_dashboard.fetch.FILOSOFI_DOWNLOADS", {}),
                 patch("france_dashboard.fetch.requests.Session", return_value=FakeSession(content)),
             ):

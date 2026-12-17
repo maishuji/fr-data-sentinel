@@ -209,6 +209,19 @@ INSEE_RSA_POPULATION_DOWNLOADS = {
     },
 }
 
+# Denominator of the national homicide rate. It replaces the monthly series
+# above, which Insee stopped in November 2025, for that rate only.
+INSEE_ANNUAL_POPULATION_DOWNLOADS = {
+    "insee_population_annual": {
+        "url": "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001641586?startPeriod=2016",
+        "dataset_url": "https://www.insee.fr/fr/statistiques/serie/001641586",
+        "publisher": "Insee",
+        "license": "Licence Ouverte v2.0 (Etalab)",
+        "filename": "population_annual_001641586.xml",
+        "release": "from LAST_UPDATE",
+    },
+}
+
 
 DREES_RSA_DOWNLOADS = {
     "drees_rsa_eniacrams_trajectories": {

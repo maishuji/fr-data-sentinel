@@ -91,12 +91,15 @@ average or chain them.
 
 ```text
 SSMSI homicide victims recorded in year N, sum of the 18 regions
-/ Insee resident population at 1 January N (series 001641607) × 100,000
+/ Insee total population at 1 January N (series 001641586) × 100,000
 ```
 
-- **Population series discontinued.** Insee marks series 001641607 as stopped
-  (last update 28 November 2025). Its provisional 2023–2025 values may not be
-  revised there, and a successor series is needed to extend the rate.
+- **Population series.** Insee series 001641586 (total population at
+  1 January, Mayotte included since 2014) is active and revised. It replaced
+  the monthly series 001641607, which Insee stopped in November 2025; the
+  two match for 2018–2022, and 001641586 carries the later revisions for
+  2023 onward. Provisional population years make the rate provisional. An
+  older Bronze archive without 001641586 falls back to 001641607.
 
 - **Numerator: coherent.** All 18 regions have a count for every year. Their sum
   equals the national total in the SSMSI victims file for 2016–2024. For 2025 the

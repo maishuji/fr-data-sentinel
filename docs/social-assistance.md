@@ -184,7 +184,7 @@ au 1er janvier 2026, provisoire et arrêté à fin 2025 ; elle ne suffit pas, à
 seule, à établir toute la série historique 2017–2024.
 
 Le champ historique est mieux documenté par le [bilan démographique 2019 de
-l'Insee](https://www.insee.fr/fr/statistiques/series/001641607) : il
+l'Insee](https://www.insee.fr/fr/statistiques/serie/001641607) : il
 indique que Mayotte est incluse dans le champ « France » à partir de 2014, tandis
 que Saint-Martin et Saint-Barthélemy sont exclues de toutes les années diffusées
 depuis leur changement de statut en 2007. Ce périmètre rend le candidat

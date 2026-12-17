@@ -27,7 +27,7 @@ from .labour_pipeline import load_ilostat_series
 from .quality import (
     validate_context_observations, validate_international_observations, validate_observations,
 )
-from .rsa_pipeline import load_rsa_series, parse_insee_population
+from .rsa_pipeline import load_rsa_series, parse_insee_annual_population, parse_insee_population
 from .sources import EUROSTAT_CONTEXT_SERIES, EUROSTAT_SERIES, RAW_DOWNLOADS
 from .survey_pipeline import load_survey_series
 
@@ -607,7 +607,28 @@ def load_safety_nationality_series(
     return frames
 
 
-HOMICIDE_POPULATION_SOURCE_ID = "insee_population_monthly_rsa"
+HOMICIDE_POPULATION_SOURCE_ID = "insee_population_annual"
+HOMICIDE_FALLBACK_POPULATION_SOURCE_ID = "insee_population_monthly_rsa"
+
+
+def _homicide_population(raw_root: Path) -> tuple[str, dict, dict[str, dict]]:
+    """Return the archived population at 1 January by year, preferring the active series.
+
+    Insee series 001641586 (annual, active) is used when archived. Older Bronze
+    archives only hold the stopped monthly series 001641607; its January values
+    are used then.
+    """
+    sources = _read_manifest(raw_root).get("sources", {})
+    for source_id, parse in (
+        (HOMICIDE_POPULATION_SOURCE_ID, parse_insee_annual_population),
+        (HOMICIDE_FALLBACK_POPULATION_SOURCE_ID, parse_insee_population),
+    ):
+        metadata = sources.get(source_id, {})
+        path = raw_root / metadata["path"] if metadata.get("path") else None
+        if path is not None and path.is_file():
+            rows = parse(path.read_bytes())
+            return source_id, metadata, {row["period"][:4]: row for row in rows}
+    return "", {}, {}
 
 
 def load_homicide_rate(
@@ -622,18 +643,16 @@ def load_homicide_rate(
     """
     if safety is None or safety.empty:
         return []
-    metadata = _read_manifest(raw_root).get("sources", {}).get(HOMICIDE_POPULATION_SOURCE_ID, {})
-    path = raw_root / metadata["path"] if metadata.get("path") else None
-    if path is None or not path.is_file():
+    population_source_id, metadata, population = _homicide_population(raw_root)
+    if not population:
         return []
-    population = {row["period"]: row for row in parse_insee_population(path.read_bytes())}
     homicides = safety[safety["category"].eq("Homicides") & safety["count_unit"].eq("Victime")]
     regional = homicides[homicides["geography_id"].isin(REGIONS) & homicides["count"].notna()]
     indicator = INDICATORS["homicide_victims_rate"]
     records = []
     for _, national in homicides[homicides["geography_id"].eq("FR")].iterrows():
         year = national["period"]
-        denominator = population.get(f"{year}-01")
+        denominator = population.get(str(year))
         covered = set(regional.loc[regional["period"].eq(year), "geography_id"])
         if denominator is None or covered != set(REGIONS):
             continue
@@ -658,7 +677,7 @@ def load_homicide_rate(
             "count_unit": "victimes",
             "count": national["count"],
             "denominator_value": denominator["value"],
-            "denominator_source_id": HOMICIDE_POPULATION_SOURCE_ID,
+            "denominator_source_id": population_source_id,
             "denominator_source_release": denominator["last_update"],
             "denominator_retrieved_at": metadata.get("retrieved_at", "not recorded"),
             "denominator_reference_date": f"{year}-01-01",

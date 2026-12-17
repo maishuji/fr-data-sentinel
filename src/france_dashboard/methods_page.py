@@ -9,7 +9,7 @@ from .components import panel
 from .figures import COLORS, french_date, french_dates, french_text
 from .international import INTERNATIONAL_INDICATORS
 
-REPOSITORY_URL = "https://github.com/maishuji/fr-data-vigilante"
+REPOSITORY_URL = "https://github.com/maishuji/fr-data-sentinel"
 # Publisher by prefix of the source identifier, longest prefix first.
 PUBLISHERS = (
     ("taiwan_hpa", "Health Promotion Administration, Taiwan (ROC)"),

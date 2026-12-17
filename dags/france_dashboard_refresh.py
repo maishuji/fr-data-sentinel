@@ -10,7 +10,7 @@ from airflow.decorators import dag, task
 
 
 def _data_root() -> Path:
-    return Path(os.environ.get("FRANCE_DATA_ROOT", "/opt/france-data-vigilante")) / "data"
+    return Path(os.environ.get("FRANCE_DATA_ROOT", "/opt/france-data-sentinel")) / "data"
 
 
 def _refresh_sources() -> bool:

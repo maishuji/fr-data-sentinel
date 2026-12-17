@@ -21,7 +21,7 @@ Before installing K3s:
 ```bash
 helm upgrade --install france-dashboard deploy/helm/france-dashboard \
   --namespace france-dashboard --create-namespace \
-  --set image.repository=ghcr.io/your-owner/france-data-vigilante \
+  --set image.repository=ghcr.io/your-owner/france-data-sentinel \
   --set image.tag=<immutable-tag> \
   --set ingress.enabled=true \
   --set ingress.hosts[0].host=dashboard.example.test

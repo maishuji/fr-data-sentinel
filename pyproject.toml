@@ -1,5 +1,5 @@
 [project]
-name = "fr-data-vigilante"
+name = "fr-data-sentinel"
 version = "0.1.0"
 description = "A data-led dashboard for examining France's economic, population, and safety trends."
 requires-python = ">=3.11,<3.12"

@@ -4,11 +4,11 @@ A dashboard of French public statistics that shows each figure with its source, 
 
 ![Overview page in French: cards grouped by theme show the latest value, unit, year, change within an unbroken series and status for indicators such as GDP per capita, unemployment, public debt, poverty, life expectancy and recorded homicide victims.](docs/images/dashboard-overview.png)
 
-[![CI](https://github.com/maishuji/fr-data-vigilante/actions/workflows/ci.yml/badge.svg)](https://github.com/maishuji/fr-data-vigilante/actions/workflows/ci.yml)
+[![CI](https://github.com/maishuji/fr-data-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/maishuji/fr-data-sentinel/actions/workflows/ci.yml)
 
 ## Why this project
 
-The name `fr-data-vigilante` refers to vigilance about how public data is used.
+The name `fr-data-sentinel` describes the aim: keeping watch over how public data is used.
 I started it because I distrust the selective or biased use of figures, in the media and by political actors on all sides.
 My answer is to publish the sources, definitions, breaks and limits next to the numbers, so that anyone can check them.
 I try to apply one evidence standard to every claim, including those I am inclined to believe.

@@ -1,7 +1,7 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/your-owner/france-data-vigilante
+  repository: ghcr.io/your-owner/france-data-sentinel
   tag: latest
   pullPolicy: IfNotPresent
 

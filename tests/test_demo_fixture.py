@@ -17,7 +17,7 @@ from scripts.build_demo_fixture import EXCLUDED, REDISTRIBUTABLE, build_demo_fix
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "demo" / "gold"
-MAX_FIXTURE_BYTES = 2_000_000
+MAX_FIXTURE_BYTES = 2_500_000
 
 # Runs in a fresh interpreter because app.py loads its data at import time.
 LOADING_PROBE = """

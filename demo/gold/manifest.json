@@ -1,12 +1,12 @@
 {
   "demo": true,
-  "dataset_version": "1e05560ff2658e9c",
-  "parent_dataset_version": "70697964894d3e61",
-  "built_at": "2026-12-16T19:25:26+00:00",
+  "dataset_version": "fd66c0ed2ec1a9cc",
+  "parent_dataset_version": "97143758459329bf",
+  "built_at": "2026-12-17T18:28:01+00:00",
   "schema": "common-observation-v6",
-  "rows": 2826,
-  "indicators": 47,
-  "sha256": "1e05560ff2658e9c4926e3de9fd12bec760007fb6dc7a6bea363c93e218c4a1a",
+  "rows": 2975,
+  "indicators": 50,
+  "sha256": "fd66c0ed2ec1a9cc90fe36372df7c4c6fd1f7841751442e7ac8f195468b879dc",
   "modification_notice": "Subset of normalized public data; values and provenance columns are unchanged from the parent Gold table. Publishers do not endorse this extract.",
   "selection_rules": [
     "All rows are kept for redistributable sources unless a rule below applies.",
@@ -168,6 +168,7 @@
     }
   },
   "excluded_sources": {
+    "eurostat_addiction_drug_dependence_mortality": "Redistribution terms not reviewed for the demo sample.",
     "imf_weo": "IMF terms restrict commercial reuse; no open licence established.",
     "oecd_pisa": "Licence of the PISA 2025 report not established; earlier PISA content was non-commercial.",
     "taiwan_dgbas_sector_shares": "Registry records only generic website terms.",
@@ -175,6 +176,7 @@
     "taiwan_moe": "Registry records only generic website terms.",
     "taiwan_moi": "Registry asks to verify reuse conditions before redistribution.",
     "unesco_uis": "Registry records only generic terms; share-alike obligations not reviewed.",
+    "who_ghe_cause_mortality": "Redistribution terms not reviewed for the demo sample.",
     "who_gho_recorded_alcohol": "WHO legacy dataset terms restrict reuse.",
     "who_gho_smoking": "WHO legacy dataset terms restrict reuse."
   },

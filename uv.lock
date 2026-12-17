@@ -205,7 +205,7 @@ wheels = [
 ]
 
 [[package]]
-name = "fr-data-vigilante"
+name = "fr-data-sentinel"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

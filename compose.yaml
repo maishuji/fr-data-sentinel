@@ -1,4 +1,4 @@
-name: france-data-vigilante
+name: france-data-sentinel
 
 services:
   dashboard:

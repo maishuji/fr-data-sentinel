@@ -23,7 +23,7 @@ from .rsa_pipeline import parse_insee_population, validate_rsa_content
 from .filosofi_pipeline import parse_filosofi_documents
 from .addiction_pipeline import addiction_release_description, validate_addiction_content
 
-USER_AGENT = "fr-data-vigilante/0.1 (open-data research dashboard)"
+USER_AGENT = "fr-data-sentinel/0.1 (open-data research dashboard)"
 
 
 def _timestamp() -> str:

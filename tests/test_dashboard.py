@@ -157,7 +157,7 @@ class DashboardTests(unittest.TestCase):
         layout = app.server.test_client().get("/_dash-layout").get_json()
         layout_text = str(layout)
         for label in ("availability-region", "availability-countries", "Asie — revue partielle",
-                      "Taiwan (ROC)", "Japan", "South Korea", "China (PRC)", "Non examiné",
+                      "Taiwan (ROC)", "Japon", "Corée du Sud", "Chine (RPC)", "Non examiné",
                       "11 octobre 2026"):
             self.assertIn(label, layout_text)
 
@@ -202,7 +202,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("international-chart", layout_text)
         for control in ("international-region", "international-countries", "international-indicator", "international-period"):
             self.assertIn(control, layout_text)
-        for label in ("Germany", "South Korea", "China (PRC)"):
+        for label in ("Allemagne", "Corée du Sud", "Chine (RPC)"):
             self.assertIn(label, layout_text)
         self.assertIn("repeat(auto-fit", layout_text)
 
@@ -237,7 +237,7 @@ class DashboardTests(unittest.TestCase):
                  "geography_id": code, "geography_name": name, "value": value,
                  "comparison_group": "international", "source_entity": name}
                 for code, name, value in (
-                    ("FR", "France", 474), ("TW", "Taiwan (ROC)", 547), ("JP", "Japan", 536)
+                    ("FR", "France", 474), ("TW", "Taiwan (ROC)", 547), ("JP", "Japon", 536)
                 )
             ]
         )

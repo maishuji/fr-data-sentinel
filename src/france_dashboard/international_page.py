@@ -248,7 +248,11 @@ def section_indicator_options(section, data: pd.DataFrame | None = None):
     disabled, and the default is one with observations, for France when possible.
     """
     keys = section_indicators(section)
-    default = {"demography": "international_birth_rate", "addiction": "addiction_current_smoking_share"}.get(section, keys[0])
+    default = {
+        "existing": "international_gdp_per_capita_ppp",
+        "demography": "international_birth_rate",
+        "addiction": "addiction_current_smoking_share",
+    }.get(section, keys[0])
     options = [{"label": INTERNATIONAL_INDICATORS[key]["label"], "value": key, "title": INTERNATIONAL_INDICATORS[key]["label"]}
                for key in keys]
     available = [] if data is None else available_indicators(data, section)
@@ -270,9 +274,9 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
     coverage = {key: international_rows(data, key) for key, _ in indicators}
     header = html.Thead(html.Tr([html.Th("Pays")] + [
         html.Th(f"{indicator['label']} — {indicator.get('display_unit', indicator['unit'])} — "
-                + ("18+ national" if key == TAIWAN_SMOKING_INDICATOR
-                   else indicator.get("cohort_label", "WHO 15+") if "geographies" in indicator
-                   else "WHO 15+"))
+                + ("national, 18 ans ou plus" if key == TAIWAN_SMOKING_INDICATOR
+                   else indicator.get("cohort_label", "OMS, 15 ans ou plus") if "geographies" in indicator
+                   else "OMS, 15 ans ou plus"))
         for key, indicator in indicators
     ]))
     body = []
@@ -284,11 +288,11 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
             if country.empty:
                 label = "Indisponible — aucune observation utilisable dans les données affichées"
                 if key == TAIWAN_SMOKING_INDICATOR and option["value"] != "TW":
-                    label = "Indisponible — hors contexte national Taiwan (ROC), 18+"
+                    label = "Indisponible — hors contexte national Taiwan (ROC), 18 ans ou plus"
                 elif "geographies" in indicator and option["value"] not in indicator["geographies"]:
                     label = "Indisponible — " + indicator.get("cohort_outside_note", "hors cohorte sélectionnée")
                 elif key != TAIWAN_SMOKING_INDICATOR and option["value"] == "TW":
-                    label = "Indisponible — Taiwan (ROC) hors WHO pour ces séries"
+                    label = "Indisponible — Taiwan (ROC) absent des séries de l’OMS"
             else:
                 first, last = int(country["_year"].min()), int(country["_year"].max())
                 span = str(first) if first == last else f"{first}–{last}"
@@ -299,9 +303,9 @@ def addiction_availability_matrix(data: pd.DataFrame, colors: dict):
                     else "points irréguliers / enquête"
                 )
                 limitation = (
-                    "national 18+, non comparable" if key == TAIWAN_SMOKING_INDICATOR
-                    else indicator.get("cohort_label", "selected-country cohort") + "; see source definition" if "geographies" in indicator
-                    else "WHO 15+"
+                    "national, 18 ans ou plus, non comparable" if key == TAIWAN_SMOKING_INDICATOR
+                    else indicator.get("cohort_label", "sélection de pays") + "; voir la définition de la source" if "geographies" in indicator
+                    else "OMS, 15 ans ou plus"
                 )
                 label = f"Disponible : {span} · {country['period'].nunique()} périodes · {frequency} · {limitation}"
             cells.append(html.Td(label, style={"padding": "9px", "color": colors["muted"]}))

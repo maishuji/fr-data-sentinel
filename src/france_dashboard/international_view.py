@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
-from .countries import COUNTRIES, COUNTRY_GROUPS, display_source_entity
+from .countries import COUNTRIES, COUNTRY_GROUPS, display_country_name, display_source_entity
 from .figures import (
     COLORWAY, NARROW_SPACE, add_line, base_figure, empty_figure, format_number, hover_template,
     number_token, status_lines, unit_digits, year_axis,
@@ -64,7 +64,11 @@ def international_rows(
         rows = _usable_addiction_rows(rows, indicator_id)
     if rows.empty:
         return rows
-    rows.loc[rows["geography_id"].eq("TW"), "geography_name"] = "Taiwan (ROC)"
+    # Gold keeps the names written at preparation time; show the current French ones.
+    rows["geography_name"] = [
+        display_country_name(code, name) if str(code).upper() in COUNTRIES else name
+        for code, name in zip(rows["geography_id"], rows["geography_name"])
+    ]
     if "source_entity" in rows:
         rows["source_entity"] = [
             display_source_entity(code, label) if code != "TW" else "Taiwan (ROC)"

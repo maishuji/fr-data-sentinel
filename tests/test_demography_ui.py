@@ -73,7 +73,7 @@ class DemographyUITests(unittest.TestCase):
     def test_table_reports_missing_and_preserves_rate_precision(self):
         table = international_table(snapshot(), RATE, ["FR", "DE", "TW"], "2024", format_number, COLORS)
         text = str(table)
-        self.assertIn("Germany", text)
+        self.assertIn("Allemagne", text)
         self.assertIn("Indisponible", text)
         self.assertIn("9,892", text)
         self.assertIn("Taiwan (ROC)", text)
@@ -103,8 +103,8 @@ class DemographyUITests(unittest.TestCase):
                                     lambda value, digits: str(value), COLORS)
         text = str(table)
         self.assertIn("Aucune année commune", text)
-        self.assertIn("Japan", text)
-        self.assertIn("South Korea", text)
+        self.assertIn("Japon", text)
+        self.assertIn("Corée du Sud", text)
         self.assertIn("Taiwan (ROC)", text)
 
     def test_null_observation_is_missing_not_zero_or_common_year(self):

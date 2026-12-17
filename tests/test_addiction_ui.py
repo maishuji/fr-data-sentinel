@@ -193,7 +193,7 @@ class AddictionUITests(unittest.TestCase):
         self.assertEqual(len(options), 15)
         for code in ("FR", "JP", "KR", "TW", "DE"):
             self.assertIn(code, selected)
-        for label in ("Japan", "Taiwan (ROC)", "South Korea"):
+        for label in ("Japon", "Taiwan (ROC)", "Corée du Sud"):
             self.assertIn(label, str(options))
 
     def test_selection_state_preserves_deselection_and_region_intersection(self):
@@ -225,7 +225,7 @@ class AddictionUITests(unittest.TestCase):
         text = str(table)
         self.assertIn("Aucune année commune", text)
         self.assertIn("Table(", text)
-        for country in ("France", "Japan", "Taiwan (ROC)"):
+        for country in ("France", "Japon", "Taiwan (ROC)"):
             self.assertIn(country, text)
         self.assertNotIn("21,3", text)
         explicit = str(page.international_table(snapshot(), SMOKING, ["FR", "JP"], "2022",
@@ -323,17 +323,17 @@ class AddictionUITests(unittest.TestCase):
         self.assertIn("Disponibilité", text)
         self.assertIn("2015–2022", text)
         self.assertIn("Indisponible", text)
-        self.assertIn("hors WHO", text)
-        self.assertIn("18+", text)
+        self.assertIn("absent des séries de l’OMS", text)
+        self.assertIn("18 ans ou plus", text)
         table = matrix.children[-1]
         country_rows = table.children[1].children
         self.assertEqual(len(country_rows), 15)
         self.assertTrue(all(len(row.children) == 7 for row in country_rows))
         by_country = {row.children[0].children: row for row in country_rows}
-        japan_cells = str(by_country["Japan"])
+        japan_cells = str(by_country["Japon"])
         self.assertNotIn("Disponible :", japan_cells)
         taiwan_cells = str(by_country["Taiwan (ROC)"])
-        self.assertEqual(taiwan_cells.count("hors WHO"), 2)
+        self.assertEqual(taiwan_cells.count("absent des séries de l’OMS"), 2)
         self.assertIn("Disponible : 2020–2022", taiwan_cells)
         unusable = snapshot()
         unusable.loc[unusable.geography_id.eq("FR"), "value"] = None
@@ -358,15 +358,15 @@ class AddictionUITests(unittest.TestCase):
         self.assertIn(INTERNATIONAL_SOURCES[ADDICTION_INDICATORS[TAIWAN]["source_id"]]["dataset_url"], national)
         self.assertIn("Fréquence : annuelle", national)
         mortality_table = str(page.addiction_availability_matrix(snapshot(), dashboard.COLORS))
-        self.assertIn("11-country European cohort", mortality_table)
-        self.assertIn("Indisponible — outside Eurostat cohort", mortality_table)
+        self.assertIn("sélection européenne de 11 pays", mortality_table)
+        self.assertIn("Indisponible — hors sélection Eurostat", mortality_table)
         mortality = str(page.international_source_note(snapshot(), MORTALITY, ["FR", "JP"], dashboard.COLORS))
-        for term in ("not a measure of all drug-induced deaths", "F11–F16", "Eurostat"):
+        for term in ("ni de l’ensemble des décès liés aux drogues", "F11–F16", "Eurostat"):
             self.assertIn(term, mortality)
         ghe_note = str(page.international_source_note(snapshot(), GHE_DRUG, ["FR", "TW"], dashboard.COLORS))
-        for term in ("cause 870", "crude", "not drug-use-disorder prevalence", "Taiwan (ROC)"):
+        for term in ("cause 870", "taux brut", "ni la prévalence des troubles liés à l’usage de drogues", "Taiwan (ROC)"):
             self.assertIn(term, ghe_note)
-        self.assertIn("14-country WHO GHE cohort", str(page.addiction_availability_matrix(snapshot(), dashboard.COLORS)))
+        self.assertIn("sélection OMS GHE de 14 pays", str(page.addiction_availability_matrix(snapshot(), dashboard.COLORS)))
 
     def test_empty_gold_with_year_range_and_empty_selection_is_safe(self):
         with patch.object(dashboard, "DATA", pd.DataFrame()):

@@ -13,52 +13,52 @@ COUNTRIES = {
         "source_aliases": ("France", "FR", "FRA"),
     },
     "DE": {
-        "display_name": "Germany",
+        "display_name": "Allemagne",
         "group": "Europe",
         "source_aliases": ("Germany", "DE", "DEU"),
     },
     "IT": {
-        "display_name": "Italy",
+        "display_name": "Italie",
         "group": "Europe",
         "source_aliases": ("Italy", "IT", "ITA"),
     },
     "ES": {
-        "display_name": "Spain",
+        "display_name": "Espagne",
         "group": "Europe",
         "source_aliases": ("Spain", "ES", "ESP"),
     },
     "GB": {
-        "display_name": "United Kingdom",
+        "display_name": "Royaume-Uni",
         "group": "Europe",
         "source_aliases": ("United Kingdom", "UK", "GB", "GBR"),
     },
     "BE": {
-        "display_name": "Belgium",
+        "display_name": "Belgique",
         "group": "Europe",
         "source_aliases": ("Belgium", "BE", "BEL"),
     },
     "NL": {
-        "display_name": "Netherlands",
+        "display_name": "Pays-Bas",
         "group": "Europe",
         "source_aliases": ("Netherlands", "NL", "NLD"),
     },
     "SE": {
-        "display_name": "Sweden",
+        "display_name": "Suède",
         "group": "Europe",
         "source_aliases": ("Sweden", "SE", "SWE"),
     },
     "DK": {
-        "display_name": "Denmark",
+        "display_name": "Danemark",
         "group": "Europe",
         "source_aliases": ("DK", "DNK", "Denmark"),
     },
     "CH": {
-        "display_name": "Switzerland",
+        "display_name": "Suisse",
         "group": "Europe",
         "source_aliases": ("Switzerland", "CH", "CHE"),
     },
     "PL": {
-        "display_name": "Poland",
+        "display_name": "Pologne",
         "group": "Europe",
         "source_aliases": ("Poland", "PL", "POL"),
     },
@@ -77,12 +77,12 @@ COUNTRIES = {
         ),
     },
     "JP": {
-        "display_name": "Japan",
+        "display_name": "Japon",
         "group": "Asia",
         "source_aliases": ("Japan", "JP", "JPN"),
     },
     "KR": {
-        "display_name": "South Korea",
+        "display_name": "Corée du Sud",
         "group": "Asia",
         "source_aliases": (
             "South Korea",
@@ -94,7 +94,7 @@ COUNTRIES = {
         ),
     },
     "CN": {
-        "display_name": "China (PRC)",
+        "display_name": "Chine (RPC)",
         "group": "Asia",
         "source_aliases": (
             "China",
@@ -114,7 +114,7 @@ COUNTRY_GROUPS = {
 
 PISA_SCOPE_LABELS = {
     "TW": "Taiwan (ROC)",
-    "CN": "China (PRC) — selected jurisdictions only",
+    "CN": "Chine (RPC) — certaines juridictions seulement",
 }
 
 
@@ -144,7 +144,7 @@ def display_country_name(country_code: str, source_label: str | None = None) -> 
     if code not in COUNTRIES:
         raise KeyError(f"Unknown international country code: {country_code}")
     if code == "CN" and source_label and "B-S-J-Z" in source_label:
-        return "China (PRC) — B-S-J-Z (selected jurisdictions)"
+        return "Chine (RPC) — B-S-J-Z (juridictions sélectionnées)"
     return COUNTRIES[code]["display_name"]
 
 

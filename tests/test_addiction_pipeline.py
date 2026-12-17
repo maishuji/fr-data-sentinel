@@ -100,7 +100,7 @@ class AddictionContractTests(unittest.TestCase):
                          ("not_comparable", "national survey"))
         mortality = ADDICTION_INDICATORS["addiction_drug_dependence_mortality_rate"]
         self.assertEqual((mortality["comparability"], mortality["measure_type"]), ("limited", "mortality"))
-        self.assertIn("not a measure of all drug-induced deaths", mortality["coverage_note"])
+        self.assertIn("ni de l’ensemble des décès liés aux drogues", mortality["coverage_note"])
         self.assertEqual(len(WHO_GHE_MORTALITY_COUNTRIES), 14)
 
 

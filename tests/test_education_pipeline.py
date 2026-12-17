@@ -88,7 +88,7 @@ class EducationPipelineTests(unittest.TestCase):
             self.assertEqual(set(result["geography_id"]), {"FR", "CN"})
             self.assertEqual(
                 result.loc[result["geography_id"].eq("CN"), "geography_name"].iloc[0],
-                "China (PRC)",
+                "Chine (RPC)",
             )
             self.assertEqual(
                 result.loc[result["geography_id"].eq("FR"), "status"].iloc[0],
@@ -159,7 +159,7 @@ class EducationPipelineTests(unittest.TestCase):
             self.assertEqual(taiwan_baseline["value"], 90.9)
             self.assertEqual(
                 china_science["geography_name"],
-                "China (PRC) — B-S-J-Z (selected jurisdictions)",
+                "Chine (RPC) — B-S-J-Z (juridictions sélectionnées)",
             )
 
 

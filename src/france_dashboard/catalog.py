@@ -466,16 +466,16 @@ for _indicator_id, _contract in ADDICTION_INDICATORS.items():
         "note": _contract["coverage_note"],
         "source_url": INTERNATIONAL_SOURCES[_contract["source_id"]]["dataset_url"],
         "scope": "supporting" if _contract["comparability"] == "not_comparable" else "included",
-        "calculation": "Published source value; no interpolation or source substitution.",
+        "calculation": "Valeur publiée par la source, sans interpolation ni substitution de source.",
         "geography": (
-            "Taiwan (ROC) national context only" if _contract["source_id"] == "taiwan_hpa_smoking"
-            else _contract.get("cohort_label", "WHO country observations; Taiwan (ROC) unavailable")
+            "Contexte national de Taiwan (ROC) uniquement" if _contract["source_id"] == "taiwan_hpa_smoking"
+            else _contract.get("cohort_label", "Observations de l’OMS par pays; Taiwan (ROC) indisponible")
         ),
         "time_coverage": (
-            "2013–2018 national survey snapshot" if _contract["source_id"] == "taiwan_hpa_smoking"
-            else "2000, 2010, 2015, 2019–2023 in the audited WHO GHE workbook" if _contract["source_id"] == "who_ghe_cause_mortality"
-            else "2011–2023 in the audited Eurostat snapshot" if _contract["source_id"] == "eurostat_addiction_drug_dependence_mortality"
-            else "Published reference years since 2000; projection-labelled estimates excluded"
+            "Enquête nationale, instantané 2013–2018" if _contract["source_id"] == "taiwan_hpa_smoking"
+            else "2000, 2010, 2015, 2019–2023 dans le classeur OMS GHE audité" if _contract["source_id"] == "who_ghe_cause_mortality"
+            else "2011–2023 dans l’instantané Eurostat audité" if _contract["source_id"] == "eurostat_addiction_drug_dependence_mortality"
+            else "Années de référence publiées depuis 2000; estimations marquées comme projections exclues"
         ),
         "limitations": _contract["coverage_note"],
     }

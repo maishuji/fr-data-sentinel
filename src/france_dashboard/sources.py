@@ -201,7 +201,7 @@ FILOSOFI_DOWNLOADS = {
 INSEE_RSA_POPULATION_DOWNLOADS = {
     "insee_population_monthly_rsa": {
         "url": "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001641607?startPeriod=2018",
-        "dataset_url": "https://www.insee.fr/fr/statistiques/series/001641607",
+        "dataset_url": "https://www.insee.fr/fr/statistiques/serie/001641607",
         "publisher": "Insee",
         "license": "Licence Ouverte v2.0 (Etalab)",
         "filename": "population_monthly_001641607.xml",

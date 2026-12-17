@@ -73,6 +73,21 @@ def _load_manifest(raw_root: Path) -> dict[str, Any]:
         return json.load(manifest_file)
 
 
+def _sync_descriptive_fields(record: dict[str, Any], spec: dict[str, Any]) -> bool:
+    """Align a record's publisher, landing page and licence with the registry.
+
+    Used when a refresh returns the archived bytes unchanged: the file, its
+    hash and its retrieval time stay as they are. Returns whether it changed.
+    """
+    changed = False
+    for field, value in (("publisher", spec["publisher"]), ("dataset_url", spec["dataset_url"]),
+                         ("license", spec["license"])):
+        if record.get(field) != value:
+            record[field] = value
+            changed = True
+    return changed
+
+
 def _save_manifest(raw_root: Path, manifest: dict[str, Any]) -> None:
     raw_root.mkdir(parents=True, exist_ok=True)
     temporary = raw_root / "manifest.json.tmp"
@@ -321,7 +336,11 @@ def fetch_all(
             content = response.content
             rows = population_parsers[source_id](content)
             if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
-                print(f"Unchanged: {source_id} ({old_path.name})")
+                if _sync_descriptive_fields(existing, spec):
+                    _save_manifest(raw_root, manifest)
+                    print(f"Unchanged, record updated from the registry: {source_id} ({old_path.name})")
+                else:
+                    print(f"Unchanged: {source_id} ({old_path.name})")
                 continue
             metadata = {
                 "source_id": source_id, "publisher": spec["publisher"],

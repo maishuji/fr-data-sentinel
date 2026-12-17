@@ -41,20 +41,17 @@ def _select_series(
     crime_measure: str,
 ) -> tuple[pd.DataFrame, str]:
     """Select one annual series and prefix its columns, whichever side it is on."""
-    rows = indicators[indicators["indicator_id"].eq(indicator_id)].copy()
     label = INDICATORS[indicator_id]["label"]
     if indicator_id == SAFETY_INDICATOR:
-        rows = rows[rows["category"].eq(crime_category) & rows["geography_id"].eq(geography_id)]
+        # Same rows and units as the safety page: homicide rates per 100,000.
+        rows = recorded_safety_rows(indicators, crime_category, geography_id, crime_measure)
         label = crime_category
-        if crime_measure == "count":
-            rows["value"] = rows["count"]
-            rows["unit"] = rows["count_unit"]
         if not rows.empty:
             if geography_id != "FR" and "geography_name" in rows:
                 label = f"{label} — {rows['geography_name'].iloc[0]}"
             label = f"{label} — {rows['unit'].iloc[0]}"
     else:
-        rows = rows[rows["geography_id"].eq("FR")]
+        rows = indicators[indicators["indicator_id"].eq(indicator_id) & indicators["geography_id"].eq("FR")].copy()
     if "break_id" not in rows:
         rows["break_id"] = ""
     rows["break_id"] = rows["break_id"].fillna("").astype(str)

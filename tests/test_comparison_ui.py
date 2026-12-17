@@ -52,6 +52,23 @@ class ComparisonTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def test_homicide_rates_use_the_safety_page_unit_per_100000(self):
+        regional = pd.DataFrame(_rows(SAFETY, {"2022": 0.012, "2023": 0.013}, category="Homicides",
+                                      unit="victimes pour 1 000 habitants", geography_id="84",
+                                      geography_name="Auvergne-Rhône-Alpes"))
+        national = pd.DataFrame(_rows("homicide_victims_rate", {"2022": 1.4, "2023": 1.45},
+                                      unit="victimes pour 100 000 habitants"))
+        data = pd.concat([_data(), regional, national], ignore_index=True)
+        frame, label, _, _ = build_comparison_frame(data, SAFETY, GDP, "Homicides", "84", "rate")
+        self.assertEqual(frame["series_a_value"].round(6).tolist(), [1.2, 1.3])
+        self.assertTrue(label.endswith("victimes pour 100 000 habitants"))
+        frame, label, _, _ = build_comparison_frame(data, SAFETY, GDP, "Homicides", "FR", "rate")
+        self.assertEqual(frame["series_a_value"].tolist(), [1.4, 1.45])
+        self.assertTrue(label.endswith("victimes pour 100 000 habitants"))
+        frame, label, _, _ = build_comparison_frame(data, SAFETY, GDP, "Homicides", "FR", "count")
+        self.assertEqual(frame["series_a_value"].tolist(), [8, 8, 8])
+        self.assertTrue(label.endswith("Victime"))
+
     def test_stops_before_a_change_of_definition_on_either_side(self):
         data = _data()
         changed = data["indicator_id"].eq(EMPLOYMENT) & data["period"].eq("2024")

@@ -16,6 +16,7 @@ from france_dashboard.rsa_pipeline import (
     DREES_RSA_NATIONAL_SOURCE_ID,
     DREES_RSA_PROFILE_SOURCE_ID,
     INSEE_POPULATION_SOURCE_ID,
+    load_rsa_population_denominators,
     validate_rsa_workbook,
 )
 from france_dashboard.sources import DREES_RSA_DOWNLOADS, INSEE_RSA_POPULATION_DOWNLOADS
@@ -81,6 +82,31 @@ class RsaFetchTests(unittest.TestCase):
                 self.assertEqual(fetch_all(root, refresh=True, source_ids=[source_id]), (0, 1))
                 current = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["sources"][source_id]
                 self.assertEqual(current, first)
+
+    def test_unchanged_refresh_updates_an_outdated_landing_page_link(self):
+        source_id = INSEE_POPULATION_SOURCE_ID
+        spec = INSEE_RSA_POPULATION_DOWNLOADS[source_id]
+        with tempfile.TemporaryDirectory() as directory, patch("requests.Session.get") as get:
+            root = Path(directory)
+            get.return_value.status_code = 200
+            get.return_value.headers = {"content-type": "application/xml"}
+            get.return_value.url = spec["url"]
+            get.return_value.content = population_xml()
+            self.assertEqual(fetch_all(root, source_ids=[source_id]), (1, 0))
+            manifest_path = root / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["sources"][source_id]["dataset_url"] = "https://www.insee.fr/fr/statistiques/series/001641607"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            before = manifest["sources"][source_id]
+            with self.assertRaisesRegex(ValueError, "provenance changed"):
+                load_rsa_population_denominators(root)
+
+            self.assertEqual(fetch_all(root, refresh=True, source_ids=[source_id]), (0, 0))
+            after = json.loads(manifest_path.read_text(encoding="utf-8"))["sources"][source_id]
+            self.assertEqual(after["dataset_url"], spec["dataset_url"])
+            for field in ("path", "sha256", "retrieved_at", "source_release"):
+                self.assertEqual(after[field], before[field])
+            self.assertTrue(load_rsa_population_denominators(root))
 
     def test_fetch_archives_valid_eniacrams_csv_with_provenance(self):
         source_id = DREES_RSA_ENIACRAMS_SOURCE_ID

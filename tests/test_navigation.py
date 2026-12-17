@@ -16,7 +16,8 @@ from france_dashboard import routing
 from france_dashboard.analysis import recorded_safety_rows
 from france_dashboard.international_page import section_indicator_options
 from france_dashboard.international_view import (
-    build_international_figure, country_selection_for_section, default_country_codes, latest_comparison_rows,
+    build_international_figure, country_selection_for_section, default_country_codes, international_rows,
+    latest_comparison_rows,
 )
 from france_dashboard.methods_page import provenance_rows
 from france_dashboard.series_page import change_text, latest_change, series_rows
@@ -263,8 +264,8 @@ class SectionTests(unittest.TestCase):
     def test_national_homicide_rate_uses_its_own_series_and_denominator(self):
         figure, note = dashboard.update_crime_chart("Homicides", "FR", "rate")
         self.assertEqual(figure.layout.yaxis.title.text, "Victimes pour 100 000 habitants")
-        self.assertAlmostEqual(figure.data[0].y[-1], 1.42115849925)
-        self.assertIn("Population résidente Insee", text_of(note))
+        self.assertAlmostEqual(figure.data[0].y[-1], 975 / 68_851_996 * 100_000)
+        self.assertIn("Population totale Insee", text_of(note))
         exported = pd.read_csv(StringIO(dashboard.download_crime(1, "Homicides", "FR", "rate")["content"]))
         self.assertEqual(exported["value"].round(9).tolist(), [round(value, 9) for value in figure.data[0].y])
         self.assertEqual(set(exported["unit"]), {"victimes pour 100 000 habitants"})
@@ -345,8 +346,21 @@ class DemoInternationalTests(unittest.TestCase):
                     self.assertFalse(latest_comparison_rows(data, indicator_id, countries, None).empty)
         self.assertIn("FR", default_country_codes(data))
 
+    def test_economy_default_is_gdp_per_capita_and_old_english_names_are_relabelled(self):
+        data = demo_data()
+        gdp = data[data["indicator_id"].eq("international_unemployment_rate") & data["geography_id"].isin(["FR", "DE"])]
+        gdp = gdp.assign(indicator_id="international_gdp_per_capita_ppp")
+        gdp.loc[gdp["geography_id"].eq("DE"), "geography_name"] = "Germany"
+        data = pd.concat([data, gdp])
+        self.assertEqual(section_indicator_options("existing", data)[1], "international_gdp_per_capita_ppp")
+        names = set(international_rows(data, "international_gdp_per_capita_ppp")["geography_name"])
+        self.assertEqual(names, {"France", "Allemagne"})
+
     def test_default_indicator_covers_france_when_possible(self):
         data = demo_data()
+        # The demo has published rates; drop them to test the fallback to volumes.
+        rates = ("international_birth_rate", "international_death_rate", "international_natural_change_rate")
+        data = data[~data["indicator_id"].isin(rates)]
         births = data[data["indicator_id"].eq("international_births")]
         rate = births.assign(indicator_id="international_birth_rate")
         self.assertEqual(

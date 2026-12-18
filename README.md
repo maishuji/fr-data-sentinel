@@ -102,5 +102,5 @@ Details and caveats for each domain are in [Data coverage](docs/data-coverage.md
 - [Indicator catalogue](docs/indicator-catalog.md) and [data coverage](docs/data-coverage.md)
 - [Data availability by country](docs/data-availability.md) (French)
 - [Research roadmap](docs/research-roadmap.md)
-- Source audits: [demography](docs/demography-sources.md), [addictions](docs/addiction-sources.md), [surveys](docs/surveys.md), [RSA](docs/social-assistance.md), [education](docs/primary-pupil-nationality.md), [Filosofi](docs/filosofi-source-audit.md), [religion](docs/religion-source-audit.md)
+- Source audits: [demography](docs/demography-sources.md), [addictions](docs/addiction-sources.md), [surveys](docs/surveys.md), [RSA](docs/social-assistance.md), [education](docs/primary-pupil-nationality.md), [Filosofi](docs/filosofi-source-audit.md), [religion](docs/religion-source-audit.md), [housing (planned)](docs/housing-source-audit.md)
 - Operations: [running and refreshing](docs/operations.md), [K3s](deploy/k3s/README.md), [Airflow](dags/README.md), [dependency security](docs/dependency-security.md)

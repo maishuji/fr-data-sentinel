@@ -121,7 +121,12 @@ seule la Creuse (23) passe sous 100 (90 ventes).
 | 2025 | `REI_2025.csv` | CSV `;`, ISO-8859-1, CRLF | 112 | 1 043 |
 
 Le nombre de colonnes varie : la lecture se fera **par nom**, jamais par
-position. Les dictionnaires 2020 à 2025 contiennent tous les codes TFPB utilisés
+position. Les années xlsx (2020 à 2022) n'ont pas de codes en en-tête mais des
+**libellés** (« FB - COMMUNE / BASE NETTE ») : la colonne de chaque variable est
+donnée par son numéro dans le dictionnaire `TRACE`, contrôlé par le libellé. Le
+fichier 2020 encode en plus les caractères à la manière d'Excel (`_x0020_` pour
+une espace, y compris dans les cellules : `_x0030_1` pour « 01 »), et sa feuille
+fait 1,3 Go de XML : l'en-tête est lu en flux, sans ouvrir le classeur. Les dictionnaires 2020 à 2025 contiennent tous les codes TFPB utilisés
 ci-dessous.
 
 ### Variables TFPB retenues (« FB » dans le dictionnaire)
@@ -159,7 +164,10 @@ Depuis 2018, l'article 1518 bis du CGI fixe le coefficient à
 positif, arrondi au millième (BOFiP `BOI-IF-TFB-20-20-20-20`, § 20, version du
 10 juin 2026). L'exemple du BOFiP (124,33 et 123,36, soit 1,008) reprend
 exactement les IPCH France de novembre 2025 et novembre 2024 publiés par
-Eurostat (`prc_hicp_midx`, `CP00`, base 2015).
+Eurostat (`prc_hicp_midx`, `CP00`, base 2015). Ce jeu s'arrête en décembre 2025 ;
+la suite est `prc_hicp_minr` (ECOICOP 2, `coicop18=TOTAL`), qui donne les mêmes
+valeurs et un coefficient **1,031 pour 2027** (IPCH de novembre 2026 : 128,23 ;
+valeur publiée non encore vérifiée).
 
 | Année | IPCH nov. N-1 | IPCH nov. N-2 | Coefficient calculé | Valeur publiée |
 |---|---|---|---|---|

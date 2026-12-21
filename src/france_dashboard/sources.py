@@ -508,3 +508,55 @@ for _kind, _url, _filename in (
         "license": "MOI reuse conditions; verify before production redistribution",
         "filename": _filename, "release": "national registrations; complete annual rows only",
     }
+
+# Housing page (docs/prd/housing.md). These sources are large (about 400 MB of
+# DVF per release, plus REI) and are fetched only on request: `make housing-data`.
+# Their files live on data.gouv.fr: the download URLs change at every release,
+# so the fetch resolves them from the dataset API by resource title.
+DATA_GOUV_DATASET_API = "https://www.data.gouv.fr/api/1/datasets/"
+HOUSING_DATA_GOUV_DOWNLOADS = {
+    "dgfip_dvf": {
+        "dataset_slug": "demandes-de-valeurs-foncieres",
+        "dataset_url": "https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres/",
+        "publisher": "DGFiP",
+        "license": "Licence Ouverte v2.0 (Etalab) et conditions générales d'utilisation DGFiP",
+        "license_url": "https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres/20201026-172435/conditions-generales-dutilisation-20201016.pdf",
+        "allowed_hosts": ("static.data.gouv.fr",),
+        "kind": "dvf",
+    },
+    "dgfip_rei": {
+        "dataset_slug": "impots-locaux-fichier-de-recensement-des-elements-dimposition-a-la-fiscalite-directe-locale-rei-4",
+        "dataset_url": "https://www.data.gouv.fr/fr/datasets/impots-locaux-fichier-de-recensement-des-elements-dimposition-a-la-fiscalite-directe-locale-rei-4/",
+        "publisher": "DGFiP",
+        "license": "Licence Ouverte v2.0 (Etalab)",
+        "allowed_hosts": ("data.economie.gouv.fr",),
+        "kind": "rei",
+        "years": tuple(range(2020, 2026)),
+    },
+}
+HOUSING_FILE_DOWNLOADS = {
+    "contours_departements": {
+        "url": "https://contours-administratifs.s3.rbx.io.cloud.ovh.net/2026/geojson/departements-1000m.geojson",
+        "dataset_url": "https://www.data.gouv.fr/fr/datasets/contours-administratifs/",
+        "publisher": "Etalab, d'après IGN ADMIN EXPRESS",
+        "license": "Open Database License (ODbL) 1.0",
+        "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+        "attribution": "Contours administratifs 2026 (Etalab, d'après IGN ADMIN EXPRESS), ODbL",
+        "filename": "departements-1000m-2026.geojson",
+        "release": "géographie 2026, généralisation 1000 m",
+        "kind": "boundaries",
+    },
+    # prc_hicp_midx stopped in December 2025; ECOICOP 2 data is in prc_hicp_minr.
+    "eurostat_hicp_monthly_fr": {
+        "url": ("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr"
+                "?format=JSON&lang=EN&freq=M&unit=I15&coicop18=TOTAL&geo=FR&sinceTimePeriod=2015-01"),
+        "dataset_url": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table",
+        "publisher": "Eurostat",
+        "license": "Eurostat reuse policy",
+        "license_url": EUROSTAT_LICENSE_URL,
+        "filename": "prc_hicp_minr_fr_i15.json",
+        "release": "from the response's updated field",
+        "kind": "hicp",
+    },
+}
+HOUSING_SOURCE_IDS = frozenset(HOUSING_DATA_GOUV_DOWNLOADS) | frozenset(HOUSING_FILE_DOWNLOADS)

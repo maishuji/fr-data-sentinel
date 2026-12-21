@@ -13,7 +13,8 @@ from urllib.parse import urlparse
 import requests
 
 from .sources import (
-    DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_LICENSE_URL, EUROSTAT_SERIES,
+    DATA_GOUV_DATASET_API, DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_LICENSE_URL, EUROSTAT_SERIES,
+    HOUSING_DATA_GOUV_DOWNLOADS, HOUSING_FILE_DOWNLOADS, HOUSING_SOURCE_IDS,
     DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, FILOSOFI_DOWNLOADS, INSEE_ANNUAL_POPULATION_DOWNLOADS,
     INSEE_RSA_POPULATION_DOWNLOADS,
     INTERNATIONAL_DOWNLOADS, RAW_DOWNLOADS, SURVEY_DOWNLOADS,
@@ -22,6 +23,10 @@ from .demography_pipeline import parse_wdi
 from .drees_pipeline import extract_drees_percentages
 from .rsa_pipeline import parse_insee_annual_population, parse_insee_population, validate_rsa_content
 from .filosofi_pipeline import parse_filosofi_documents
+from .housing_pipeline import (
+    REI_TITLE, dvf_period, validate_department_boundaries, validate_dvf_archive, validate_hicp,
+    validate_rei_archive,
+)
 from .addiction_pipeline import addiction_release_description, validate_addiction_content
 
 USER_AGENT = "fr-data-sentinel/0.1 (open-data research dashboard)"
@@ -176,17 +181,158 @@ def _wdi_content(session, content, spec):
     return json.dumps(document, ensure_ascii=False).encode("utf-8"), vintage
 
 
+HOUSING_FILE_VALIDATORS = {
+    "boundaries": validate_department_boundaries,
+    "hicp": validate_hicp,
+}
+
+
+def _housing_periods(session, spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """List the dataset's current files by period, from the data.gouv.fr API."""
+    response = _get_with_retries(session, DATA_GOUV_DATASET_API + spec["dataset_slug"] + "/", timeout=60)
+    resources = response.json().get("resources")
+    if not isinstance(resources, list):
+        raise ValueError("data.gouv.fr returned no resource list")
+    periods: dict[str, dict[str, Any]] = {}
+    for resource in resources:
+        title = str(resource.get("title", ""))
+        if spec["kind"] == "dvf":
+            period = dvf_period(title)
+        else:
+            match = REI_TITLE.match(title)
+            period = match.group(1) if match and int(match.group(1)) in spec["years"] else None
+        if period is None:
+            continue
+        url = str(resource.get("url", ""))
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.hostname not in spec["allowed_hosts"]:
+            raise ValueError(f"Resource {title} points outside the expected host")
+        if period in periods:
+            raise ValueError(f"Two resources for period {period}")
+        periods[period] = {"title": title, "url": url, "last_modified": resource.get("last_modified", "")}
+    if spec["kind"] == "rei":
+        missing = [str(year) for year in spec["years"] if str(year) not in periods]
+        if missing:
+            raise ValueError("REI years missing from the dataset: " + ", ".join(missing))
+    if not periods:
+        raise ValueError("No matching file in the dataset")
+    return periods
+
+
+def _fetch_housing_dataset(session, raw_root: Path, manifest: dict[str, Any], source_id: str,
+                           spec: dict[str, Any], refresh: bool) -> tuple[bool, bool]:
+    """Archive every file of a multi-file dataset (DVF years, REI years).
+
+    Files are never deleted. A changed file is archived next to the old one,
+    whose record moves to "history". A period that the publisher removed (DVF
+    keeps about five years) stays in the manifest, marked "retired_at_source".
+    Returns (anything fetched, anything failed).
+    """
+    record = manifest["sources"].setdefault(source_id, {})
+    record.update({"source_id": source_id, "publisher": spec["publisher"], "dataset_url": spec["dataset_url"],
+                   "license": spec["license"], "license_url": spec.get("license_url", ""), "kind": spec["kind"]})
+    files = record.setdefault("files", {})
+    try:
+        periods = _housing_periods(session, spec)
+    except (requests.RequestException, ValueError) as error:
+        print(f"Failed: {source_id}: {error}")
+        return False, True
+    for period, entry in files.items():
+        if period not in periods and "retired_at_source" not in entry:
+            entry["retired_at_source"] = _timestamp()
+            print(f"Retired at source, archive kept: {source_id} {period}")
+    fetched = failed = False
+    for period, resource in sorted(periods.items()):
+        existing = files.get(period)
+        old_path = raw_root / existing["path"] if existing and existing.get("path") else None
+        if old_path and old_path.is_file() and not refresh:
+            print(f"Already present: {source_id} {period} ({old_path.name})")
+            continue
+        try:
+            response = _get_with_retries(session, resource["url"], timeout=600)
+            content = response.content
+            if spec["kind"] == "dvf":
+                summary = validate_dvf_archive(content, period)
+            else:
+                summary = validate_rei_archive(content, int(period))
+            if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+                print(f"Unchanged: {source_id} {period} ({old_path.name})")
+                continue
+            basename = Path(urlparse(resource["url"]).path).name or f"{period}.zip"
+            if not basename.endswith(".zip"):
+                basename += ".zip"
+            filename = f"{period}_{_version_stamp()}_{basename}" if existing else f"{period}_{basename}"
+            metadata = {
+                "period": period, "source_url": resource["url"], "resource_title": resource["title"],
+                "source_release": resource["last_modified"] or "not provided",
+                "http_status": response.status_code, "content_type": response.headers.get("content-type", ""),
+                "final_url": response.url, "validation": summary,
+            }
+            if existing:
+                record.setdefault("history", []).append(existing)
+            files[period] = _write_release(raw_root, source_id, filename, content, metadata)
+            _save_manifest(raw_root, manifest)
+            fetched = True
+            print(f"Fetched: {source_id} {period} -> {files[period]['path']}")
+        except (requests.RequestException, ValueError, OSError, KeyError, element_tree.ParseError) as error:
+            failed = True
+            print(f"Failed: {source_id} {period}: {error}")
+    _save_manifest(raw_root, manifest)
+    return fetched, failed
+
+
+def _fetch_housing_file(session, raw_root: Path, manifest: dict[str, Any], source_id: str,
+                        spec: dict[str, Any], refresh: bool) -> tuple[bool, bool]:
+    """Archive one validated housing file (boundaries, HICP)."""
+    existing = manifest["sources"].get(source_id, {})
+    old_path = raw_root / existing["path"] if existing.get("path") else None
+    if old_path and old_path.is_file() and not refresh:
+        print(f"Already present: {source_id} ({old_path.name})")
+        return False, False
+    try:
+        response = _get_with_retries(session, spec["url"], timeout=120)
+        content = response.content
+        summary = HOUSING_FILE_VALIDATORS[spec["kind"]](content)
+        if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+            if _sync_descriptive_fields(existing, spec):
+                _save_manifest(raw_root, manifest)
+            print(f"Unchanged: {source_id} ({old_path.name})")
+            return False, False
+        filename = spec["filename"]
+        if refresh:
+            filename = f"{Path(filename).stem}_{_version_stamp()}{Path(filename).suffix}"
+        metadata = {
+            "source_id": source_id, "publisher": spec["publisher"], "source_url": spec["url"],
+            "dataset_url": spec["dataset_url"], "license": spec["license"], "license_url": spec["license_url"],
+            "source_release": summary.get("updated", spec["release"]), "http_status": response.status_code,
+            "content_type": response.headers.get("content-type", ""), "final_url": response.url,
+            "validation": summary,
+        }
+        if "attribution" in spec:
+            metadata["attribution"] = spec["attribution"]
+        manifest["sources"][source_id] = _write_release(raw_root, source_id, filename, content, metadata)
+        _save_manifest(raw_root, manifest)
+        print(f"Fetched: {source_id} -> {manifest['sources'][source_id]['path']}")
+        return True, False
+    except (requests.RequestException, ValueError, json.JSONDecodeError) as error:
+        print(f"Failed: {source_id}: {error}")
+        return False, True
+
+
 def fetch_all(
     raw_root: Path = Path("data/bronze"), refresh: bool = False,
     source_ids: list[str] | None = None,
 ) -> tuple[int, int]:
-    """Archive all sources or an explicit subset; reject unknown IDs before I/O."""
+    """Archive all sources or an explicit subset; reject unknown IDs before I/O.
+
+    The housing sources are large and only fetched when selected explicitly.
+    """
     selected = set(source_ids) if source_ids is not None else None
     registered = (set(RAW_DOWNLOADS) | set(INTERNATIONAL_DOWNLOADS) | set(SURVEY_DOWNLOADS)
                       | set(DREES_SURVEY_DOWNLOAD) | set(DREES_RSA_DOWNLOADS)
                       | set(INSEE_RSA_POPULATION_DOWNLOADS) | set(INSEE_ANNUAL_POPULATION_DOWNLOADS)
                       | set(FILOSOFI_DOWNLOADS)
-                      | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES))
+                      | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES) | HOUSING_SOURCE_IDS)
     if selected is not None and selected - registered:
         raise ValueError("Unknown source IDs: " + ", ".join(sorted(selected - registered)))
     raw_root.mkdir(parents=True, exist_ok=True)
@@ -546,5 +692,14 @@ def fetch_all(
         except (requests.RequestException, ValueError, json.JSONDecodeError, OSError) as error:
             failed += 1
             print(f"Failed: {source_id}: {error}")
+
+    housing = [(source_id, spec, _fetch_housing_dataset) for source_id, spec in HOUSING_DATA_GOUV_DOWNLOADS.items()]
+    housing += [(source_id, spec, _fetch_housing_file) for source_id, spec in HOUSING_FILE_DOWNLOADS.items()]
+    for source_id, spec, fetch_one in housing:
+        if selected is None or source_id not in selected:
+            continue
+        got, broke = fetch_one(session, raw_root, manifest, source_id, spec, refresh)
+        fetched += int(got)
+        failed += int(broke)
 
     return fetched, failed

@@ -1,6 +1,6 @@
 # ADR 0002: DGFiP DVF files as the price source, archived at every release
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-19
 - **Evidence:** [source audit § 1](../housing-source-audit.md#1-dvf-demandes-de-valeurs-foncières-dgfip)
 

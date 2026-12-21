@@ -1,6 +1,6 @@
 # ADR 0007: Revaluation coefficient computed from HICP
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-19
 - **Evidence:** [source audit § 3](../housing-source-audit.md#3-coefficient-de-revalorisation-des-valeurs-locatives)
 

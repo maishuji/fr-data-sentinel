@@ -1,6 +1,6 @@
 # ADR 0003: Sale scope, mutation key and aggregation
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-19
 - **Evidence:** [source audit, mutation key](../housing-source-audit.md#clé-de-mutation-et-règle--un-seul-bien-)
 

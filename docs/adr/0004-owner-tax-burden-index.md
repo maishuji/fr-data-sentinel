@@ -1,6 +1,6 @@
 # ADR 0004: Owner tax burden as a constant-base index
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-19
 - **Evidence:** [source audit § 2 and § 3](../housing-source-audit.md#2-rei-fichier-de-recensement-des-éléments-dimposition-dgfip)
 
@@ -23,7 +23,8 @@ the commune rate jumped while the total did not.
 - **2021 test:** the 2021 total rate must match the 2020 total rate
   reconstructed with `E12VOTE_2020`, within a tolerance set in M3; otherwise
   the build fails.
-- TEOM, if included, is a separate series, never added to the TFPB.
+- TEOM is left out of the first version (PRD decision 3). If added later, it
+  is a separate series, never added to the TFPB.
 
 ## Consequences
 - The index answers "how much more does the same owner pay", not "how much do

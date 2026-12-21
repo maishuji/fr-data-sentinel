@@ -1,6 +1,6 @@
 # ADR 0005: A distinct "Logement" page
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-19
 
 ## Context

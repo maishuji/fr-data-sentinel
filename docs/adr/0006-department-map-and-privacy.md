@@ -1,6 +1,6 @@
 # ADR 0006: Department map and privacy limits
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-19
 - **Evidence:** [source audit § 4](../housing-source-audit.md#4-contours-carte)
 
@@ -23,8 +23,8 @@ on a Raspberry Pi.
   the map.
 
 ## Consequences
-- The ODbL file needs its own licence notice if committed (PRD open
-  question 1).
+- The ODbL file is committed with its own licence notice and attribution
+  (PRD decision 1).
 - Questions about a single town cannot be answered on this page.
 
 ## Alternatives considered

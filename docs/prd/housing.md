@@ -1,6 +1,6 @@
 # PRD: Housing page ("Logement")
 
-- **Status:** Draft, for review before any code.
+- **Status:** Accepted (2026-12-22).
 - **Date:** 2026-12-19
 - **Evidence:** [housing source audit](../housing-source-audit.md) (wave 0, merged).
 - **Decisions:** [ADR 0001](../adr/0001-layered-pipeline-with-provenance.md) to
@@ -79,7 +79,7 @@ of cause and effect between price and tax.
 | Milestone | Content | Done when |
 |---|---|---|
 | M0 | Source audit | Merged (PR #19). |
-| M1 | PRD and ADRs | This PR, reviewed and merged. |
+| M1 | PRD and ADRs | Merged (PR #21). |
 | M2 | Fetch and Bronze: DVF releases, REI 2020–2025, boundaries, HICP | Strict validators; manifest provenance checked like the RSA and population sources; tests on fixtures. |
 | M3 | Silver and Gold: price and tax indicators, quality checks D9 | Gold rows reproduce the 2024 audit figures; checks fail on the bad fixtures. |
 | M4 | Page `logement` with its three sections and the home cards | Smoke test, layout checked at 1366 px and 390 px. |
@@ -93,16 +93,11 @@ of cause and effect between price and tax.
 - Every published value shows its n, its year and its source on selection.
 - The method page lets a reader rebuild the owner-burden index from the REI.
 
-## 8. Open questions for the owner
+## 8. Owner decisions (2026-12-22)
 
-1. **Boundary file licence (ODbL).** The demo needs the map. Committing the
-   1000 m GeoJSON puts an ODbL file in the repository, with attribution and its
-   own licence notice. The alternative is to download it with the data and show
-   the demo without the map. Recommended: commit it with a `LICENSE-ODbL` note
-   next to it.
-2. **Local disk.** Archiving every DVF release takes about 350 MB per release
-   (compressed). Keep all releases on the Raspberry Pi, or only on the
-   development machine? Recommended: archive on the development machine, deploy
-   Gold only.
-3. **TEOM** (waste-collection tax on the same bill): include it in M3 as a
-   separate optional series, or leave it out of the first version?
+1. **Boundary file licence (ODbL):** commit the 1000 m department GeoJSON with
+   an ODbL notice and attribution next to it, so the demo shows the map.
+2. **Local disk:** archive every DVF release on the development machine only;
+   the Raspberry Pi receives Gold.
+3. **TEOM:** left out of the first version. It can be added later as a separate
+   series (ADR 0004), never added to the TFPB.

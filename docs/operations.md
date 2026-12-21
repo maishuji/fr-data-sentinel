@@ -75,6 +75,26 @@ make prepare-data
 `make refresh-data` performs both steps through the runner shared with Airflow
 and Docker Compose, and logs events to `data/logs/refresh.jsonl`.
 
+### Housing sources (opt-in)
+
+The housing sources are not part of `make data`: they total about 1 GB and are
+archived on the development machine only (the Raspberry Pi receives Gold).
+
+```bash
+make housing-data          # DVF years, REI 2020-2025, boundaries, HICP
+make refresh-housing-data  # archive a new copy when a source changed
+```
+
+- **DVF** keeps about five years: each DGFiP release (April and October)
+  removes the oldest year. Run `make housing-data` after each release. Files are
+  never deleted; a year the DGFiP removed stays in the manifest, marked
+  `retired_at_source`, so the history grows.
+- DVF and REI records hold one entry per period in `files`, and replaced
+  copies in `history`.
+- Raw DVF describes individual sales and is subject to the DGFiP terms of use
+  (no re-identification, no indexing). It must never be copied into Gold, the
+  demo or git.
+
 When a section says that its data is unavailable, the Gold table has no rows for it.
 Fetch the missing source with `--source`, run `make prepare-data`, then restart
 the app. The app itself shows visitors no commands.

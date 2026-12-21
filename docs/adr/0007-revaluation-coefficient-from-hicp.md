@@ -11,8 +11,11 @@ decimals, floored at 1). The BOFiP gives the formula, not a table of values.
 Published values were found for 2022 to 2026 only.
 
 ## Decision
-- Fetch the Eurostat HICP for France (`prc_hicp_midx`, `CP00`, index 2015 = 100)
-  and compute the coefficient with the BOFiP formula.
+- Fetch the Eurostat HICP for France (`prc_hicp_minr`, `coicop18=TOTAL`, index
+  2015 = 100) and compute the coefficient with the BOFiP formula. The audit used
+  `prc_hicp_midx`, which stopped in December 2025 when Eurostat moved to
+  ECOICOP 2; both give the same values, and the 2025 = 100 index gives the same
+  coefficients too (checked 2018–2027).
 - Store the published values (2022: 1.034, 2023: 1.071, 2024: 1.039,
   2025: 1.017, 2026: 1.008) with their source, and fail the build if a computed
   value differs.

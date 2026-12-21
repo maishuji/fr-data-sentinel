@@ -1,4 +1,4 @@
-.PHONY: create-env fetch-data prepare-data data refresh-data run demo demo-fixture test lint compose-up compose-down compose-refresh
+.PHONY: create-env fetch-data housing-data refresh-housing-data prepare-data data refresh-data run demo demo-fixture test lint compose-up compose-down compose-refresh
 
 UV ?= uv
 UV_CACHE_DIR ?= $(CURDIR)/.uv-cache
@@ -13,6 +13,16 @@ create-env:
 
 fetch-data:
 	$(UV_RUN) python scripts/fetch_data.py
+
+# Housing sources (docs/prd/housing.md): about 1 GB, fetched only on request.
+# Run it again after each DVF release (April, October): retired years stay archived.
+HOUSING_SOURCES = --source dgfip_dvf --source dgfip_rei --source contours_departements --source eurostat_hicp_monthly_fr
+
+housing-data:
+	$(UV_RUN) python scripts/fetch_data.py $(HOUSING_SOURCES)
+
+refresh-housing-data:
+	$(UV_RUN) python scripts/fetch_data.py --refresh $(HOUSING_SOURCES)
 
 prepare-data:
 	$(UV_RUN) python scripts/prepare_data.py

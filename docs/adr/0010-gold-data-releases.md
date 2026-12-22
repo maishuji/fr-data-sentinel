@@ -1,6 +1,6 @@
 # ADR 0010: Gold data shipped as versioned releases
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-22
 
 ## Context

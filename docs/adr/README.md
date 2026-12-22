@@ -13,7 +13,8 @@ A record marked *retroactive* documents a decision the code already follows.
 | [0005](0005-distinct-housing-page.md) | A distinct "Logement" page | Accepted |
 | [0006](0006-department-map-and-privacy.md) | Department map and privacy limits | Accepted |
 | [0007](0007-revaluation-coefficient-from-hicp.md) | Revaluation coefficient computed from HICP | Accepted |
-| [0008](0008-compose-service-on-the-pi.md) | Deploy as a Compose service on the Pi, not on K3s | Proposed |
-| [0009](0009-production-container.md) | Production container: gunicorn and a hardened runtime | Proposed |
-| [0010](0010-gold-data-releases.md) | Gold data shipped as versioned releases | Proposed |
-| [0011](0011-image-delivery.md) | Image delivery to the Pi | Proposed |
+| [0008](0008-compose-service-on-the-pi.md) | Deploy as a Compose service on the Pi, not on K3s | Accepted |
+| [0009](0009-production-container.md) | Production container: gunicorn and a hardened runtime | Accepted |
+| [0010](0010-gold-data-releases.md) | Gold data shipped as versioned releases | Accepted |
+| [0011](0011-image-delivery.md) | Image delivery to the Pi | Accepted |
+| [0012](0012-public-access-through-cloudflare-tunnel.md) | Public access through a Cloudflare Tunnel | Accepted |

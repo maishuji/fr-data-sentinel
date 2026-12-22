@@ -1,6 +1,6 @@
 # ADR 0008: Deploy as a Compose service on the Raspberry Pi, not on K3s
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-22
 - **Supersedes:** the deployment plan in `deploy/k3s/README.md` (never deployed).
 
@@ -15,11 +15,12 @@ following `raspberry-utils` ADR 0001 (one Compose project per service). It has
   `~/services/fr-data-sentinel/` on the Pi. Its definition lives in
   `raspberry-utils/services/fr-data-sentinel/`, like every other Pi service.
   This repository owns the image and the application docs.
-- Follow the host conventions: pinned image, port bound to 127.0.0.1, secrets
+- Follow the host conventions: pinned image, port bound to 127.0.0.1 (public
+  access only through the tunnel, [ADR 0012](0012-public-access-through-cloudflare-tunnel.md)), secrets
   in `.env` (mode 600), `mem_limit`, `restart: unless-stopped`, and the
   standard Make targets.
 - The Helm chart and K3s guide stay in the repository marked "not deployed"
-  (PRD open question 3).
+  (owner decision, PRD section 8).
 
 ## Consequences
 - No Kubernetes control plane to run on the Pi (K3s needs about 500 MB of RAM).

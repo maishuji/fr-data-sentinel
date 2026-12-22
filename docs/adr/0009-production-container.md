@@ -1,6 +1,6 @@
 # ADR 0009: Production container: gunicorn and a hardened runtime
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-22)
 - **Date:** 2026-12-22
 
 ## Context

@@ -82,11 +82,13 @@ archived on the development machine only (the Raspberry Pi receives Gold).
 
 ```bash
 make housing-data          # DVF years, REI 2020-2025, boundaries, HICP
-make refresh-housing-data  # archive a new copy when a source changed
+make refresh-housing-data  # download everything again, even unchanged releases
 ```
 
 - **DVF** keeps about five years: each DGFiP release (April and October)
-  removes the oldest year. Run `make housing-data` after each release. Files are
+  removes the oldest year. Run `make housing-data` after each release: it
+  downloads a period again when data.gouv.fr lists a new URL or release date
+  for it, and keeps the old file when the bytes changed. Files are
   never deleted; a year the DGFiP removed stays in the manifest, marked
   `retired_at_source`, so the history grows.
 - DVF and REI records hold one entry per period in `files`, and replaced

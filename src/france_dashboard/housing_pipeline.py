@@ -7,9 +7,11 @@ docs/housing-source-audit.md and docs/adr/0002 to 0007 for the evidence.
 
 from __future__ import annotations
 
+import functools
 import io
 import json
 from contextlib import contextmanager
+from datetime import date, timedelta
 import re
 import unicodedata
 import xml.etree.ElementTree as element_tree
@@ -44,6 +46,10 @@ DEPARTMENTS = frozenset(
     + ["2A", "2B", "971", "972", "973", "974", "976"]
 )
 BOUNDARIES_MAX_BYTES = 400_000
+# Longest accepted DVF line and REI CSV header: real lines are under 1 kB and
+# the REI header under 100 kB, so a member without line breaks fails fast.
+DVF_MAX_LINE_CHARS = 10_000
+REI_HEADER_MAX_BYTES = 2_000_000
 
 REI_TFPB_CODES = (
     "DEP", "COM",
@@ -72,13 +78,28 @@ def dvf_period(title: str) -> str | None:
     return f"{year}-S1" if semester == "Premier" else f"{year}-S2"
 
 
+def _malformed_as_value_error(function):
+    """Report an unexpected structure in a download as a ValueError."""
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except (KeyError, IndexError, TypeError, AttributeError, EOFError, NotImplementedError,
+                element_tree.ParseError, zipfile.BadZipFile) as error:
+            raise ValueError(f"Malformed download ({type(error).__name__}: {error})") from error
+    return wrapper
+
+
 @contextmanager
 def _open_zip(content: bytes, label: str) -> Iterator[zipfile.ZipFile]:
+    # Only the outer archive is checked here: a bad member (for example a
+    # corrupt TRACE workbook) must not be reported as a bad download.
     try:
-        with zipfile.ZipFile(io.BytesIO(content)) as archive:
-            yield archive
+        archive = zipfile.ZipFile(io.BytesIO(content))  # pylint: disable=consider-using-with
     except zipfile.BadZipFile as error:
         raise ValueError(f"{label} is not a zip archive") from error
+    with archive:
+        yield archive
 
 
 def _single_member(archive: zipfile.ZipFile, suffix: str) -> str:
@@ -88,6 +109,24 @@ def _single_member(archive: zipfile.ZipFile, suffix: str) -> str:
     return members[0]
 
 
+def _period_dates(year: int, months: range) -> frozenset[str]:
+    """Every real calendar date of the period, written JJ/MM/AAAA as in DVF."""
+    day, dates = date(year, 1, 1), set()
+    while day.year == year:
+        if day.month in months:
+            dates.add(day.strftime("%d/%m/%Y"))
+        day += timedelta(days=1)
+    return frozenset(dates)
+
+
+def _read_line(lines, number: int) -> str:
+    line = lines.readline(DVF_MAX_LINE_CHARS + 1)
+    if len(line) > DVF_MAX_LINE_CHARS:
+        raise ValueError(f"DVF line {number} is longer than {DVF_MAX_LINE_CHARS} characters")
+    return line
+
+
+@_malformed_as_value_error
 def validate_dvf_archive(content: bytes, period: str) -> dict[str, Any]:
     """Check one DVF zip: exact header, dates inside the period, no uncovered department."""
     with _open_zip(content, "DVF download") as archive:
@@ -97,28 +136,31 @@ def validate_dvf_archive(content: bytes, period: str) -> dict[str, Any]:
 def _validate_dvf(archive: zipfile.ZipFile, period: str) -> dict[str, Any]:
     year, _, semester = period.partition("-")
     months = {"S1": range(1, 7), "S2": range(7, 13)}.get(semester, range(1, 13))
+    valid_dates = _period_dates(int(year), months)
     member = _single_member(archive, ".txt")
     rows = 0
     departments: set[str] = set()
     first_date = last_date = None
     with archive.open(member) as raw, io.TextIOWrapper(raw, encoding="utf-8-sig", newline="") as lines:
-        header = tuple(lines.readline().rstrip("\r\n").split("|"))
+        header = tuple(_read_line(lines, 1).rstrip("\r\n").split("|"))
         if header != DVF_COLUMNS:
             raise ValueError("DVF header differs from the audited 43 columns")
         date_index = DVF_COLUMNS.index("Date mutation")
         department_index = DVF_COLUMNS.index("Code departement")
-        for number, line in enumerate(lines, start=2):
+        number = 1
+        while line := _read_line(lines, number + 1):
+            number += 1
             fields = line.rstrip("\r\n").split("|")
             if len(fields) != len(DVF_COLUMNS):
                 raise ValueError(f"DVF line {number} has {len(fields)} fields")
-            day, month, line_year = fields[date_index].split("/")
-            if line_year != year or int(month) not in months or not 1 <= int(day) <= 31:
-                raise ValueError(f"DVF line {number} is dated outside {period}")
+            stamp = fields[date_index]
+            if stamp not in valid_dates:
+                raise ValueError(f"DVF line {number} is dated outside {period} or not JJ/MM/AAAA")
             department = fields[department_index]
             if department in DVF_EXCLUDED_DEPARTMENTS:
                 raise ValueError(f"DVF line {number} has department {department}, which DVF does not cover")
             departments.add(department)
-            iso = f"{line_year}-{month}-{day}"
+            iso = f"{stamp[6:]}-{stamp[3:5]}-{stamp[:2]}"
             first_date = iso if first_date is None or iso < first_date else first_date
             last_date = iso if last_date is None or iso > last_date else last_date
             rows += 1
@@ -154,10 +196,10 @@ def rei_required_codes(year: int) -> tuple[str, ...]:
 
 
 def _rei_members(archive: zipfile.ZipFile, year: int) -> tuple[str, str]:
-    files = {PurePosixPath(name).name: name for name in archive.namelist() if not name.endswith("/")}
-    data = [name for base, name in files.items()
+    files = [(PurePosixPath(name).name, name) for name in archive.namelist() if not name.endswith("/")]
+    data = [name for base, name in files
             if base.upper().startswith("REI_") and base.lower().endswith((".csv", ".xlsx"))]
-    trace = [name for base, name in files.items() if base.upper().startswith("TRACE") and base.lower().endswith(".xlsx")]
+    trace = [name for base, name in files if base.upper().startswith("TRACE") and base.lower().endswith(".xlsx")]
     if len(data) != 1 or len(trace) != 1:
         raise ValueError("REI archive must hold one data file and one TRACE dictionary")
     for name in (data[0], trace[0]):
@@ -205,6 +247,8 @@ def _first_row(book: zipfile.ZipFile) -> list[Any]:
                 kind = cell.get("t")
                 value = cell.find(f"{_SHEET_NS}v")
                 if kind == "s" and value is not None:
+                    if not (value.text or "").isdigit() or int(value.text) >= len(shared):
+                        raise ValueError("REI header refers to a missing shared string")
                     cells[column - 1] = shared[int(value.text)]
                 elif kind == "inlineStr":
                     cells[column - 1] = "".join(text.text or "" for text in cell.iter(f"{_SHEET_NS}t"))
@@ -222,7 +266,10 @@ def _rei_xlsx_columns(archive: zipfile.ZipFile, data: str, trace: str, codes: tu
     The xlsx years use labels as headers. The TRACE gives each variable's number
     (its column) and label; both must agree, so a moved column cannot go unseen.
     """
-    dictionary = load_workbook(io.BytesIO(archive.read(trace)), read_only=True).active
+    try:
+        dictionary = load_workbook(io.BytesIO(archive.read(trace)), read_only=True).active
+    except (zipfile.BadZipFile, OSError, KeyError) as error:
+        raise ValueError("REI TRACE dictionary is not a readable workbook") from error
     # The 2020 dictionary declares a huge empty range: read only the rows used.
     rows = dictionary.iter_rows(max_row=REI_DICTIONARY_MAX_ROWS, values_only=True)
     first = next(rows, ())
@@ -245,6 +292,7 @@ def _rei_xlsx_columns(archive: zipfile.ZipFile, data: str, trace: str, codes: tu
     return columns
 
 
+@_malformed_as_value_error
 def validate_rei_archive(content: bytes, year: int) -> dict[str, Any]:
     """Check one REI zip and return the column of every required TFPB variable."""
     with _open_zip(content, "REI download") as archive:
@@ -256,7 +304,10 @@ def _validate_rei(archive: zipfile.ZipFile, year: int) -> dict[str, Any]:
     codes = rei_required_codes(year)
     if data.lower().endswith(".csv"):
         with archive.open(data) as handle:
-            header = handle.readline().decode("latin-1").rstrip("\r\n").split(";")
+            raw_header = handle.readline(REI_HEADER_MAX_BYTES + 1)
+        if len(raw_header) > REI_HEADER_MAX_BYTES:
+            raise ValueError("REI CSV header is too long")
+        header = raw_header.decode("latin-1").rstrip("\r\n").split(";")
         missing = [code for code in codes if code not in header]
         if missing:
             raise ValueError("REI file lacks variables: " + ", ".join(missing))
@@ -268,15 +319,19 @@ def _validate_rei(archive: zipfile.ZipFile, year: int) -> dict[str, Any]:
     return {"member": data, "dictionary": trace, "format": file_format, "columns": columns}
 
 
+@_malformed_as_value_error
 def validate_department_boundaries(content: bytes) -> dict[str, Any]:
     """Check the department GeoJSON: light, complete, with code and name."""
     if len(content) > BOUNDARIES_MAX_BYTES:
         raise ValueError("Boundary file is larger than the Raspberry Pi budget")
     document = json.loads(content)
-    if document.get("type") != "FeatureCollection":
+    if not isinstance(document, dict) or document.get("type") != "FeatureCollection":
         raise ValueError("Boundary file is not a GeoJSON FeatureCollection")
     codes = set()
-    for feature in document.get("features", []):
+    features = document.get("features")
+    if not isinstance(features, list) or not all(isinstance(feature, dict) for feature in features):
+        raise ValueError("Boundary file has no list of features")
+    for feature in features:
         properties = feature.get("properties") or {}
         geometry = feature.get("geometry") or {}
         if not properties.get("code") or not properties.get("nom"):
@@ -290,17 +345,20 @@ def validate_department_boundaries(content: bytes) -> dict[str, Any]:
     return {"features": len(document["features"]), "departments": len(DEPARTMENTS & codes)}
 
 
+@_malformed_as_value_error
 def hicp_november_values(content: bytes) -> dict[int, float]:
     """Read November HICP values for France (index 2015 = 100) from JSON-stat."""
     document = json.loads(content)
-    if document.get("class") != "dataset":
+    if not isinstance(document, dict) or document.get("class") != "dataset":
         raise ValueError("HICP response is not a JSON-stat dataset")
     dimension = document.get("dimension", {})
     expected = {"freq": "M", "unit": "I15", "coicop18": "TOTAL", "geo": "FR"}
     for name, code in expected.items():
         if list(dimension.get(name, {}).get("category", {}).get("index", {})) != [code]:
             raise ValueError(f"HICP response has an unexpected {name} dimension")
-    times = dimension["time"]["category"]["index"]
+    times = dimension.get("time", {}).get("category", {}).get("index")
+    if not isinstance(times, dict):
+        raise ValueError("HICP response has no time dimension")
     values = document.get("value", {})
     novembers = {}
     for period, position in times.items():
@@ -309,6 +367,7 @@ def hicp_november_values(content: bytes) -> dict[int, float]:
     return novembers
 
 
+@_malformed_as_value_error
 def validate_hicp(content: bytes, first_year: int = 2016, last_year: int = 2025) -> dict[str, Any]:
     novembers = hicp_november_values(content)
     missing = [year for year in range(first_year, last_year + 1) if year not in novembers]

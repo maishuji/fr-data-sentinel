@@ -85,8 +85,9 @@ def _sync_descriptive_fields(record: dict[str, Any], spec: dict[str, Any]) -> bo
     hash and its retrieval time stay as they are. Returns whether it changed.
     """
     changed = False
-    for field, value in (("publisher", spec["publisher"]), ("dataset_url", spec["dataset_url"]),
-                         ("license", spec["license"])):
+    fields = [("publisher", spec["publisher"]), ("dataset_url", spec["dataset_url"]), ("license", spec["license"])]
+    fields += [(field, spec[field]) for field in ("license_url", "attribution") if field in spec]
+    for field, value in fields:
         if record.get(field) != value:
             record[field] = value
             changed = True
@@ -219,10 +220,24 @@ def _housing_periods(session, spec: dict[str, Any]) -> dict[str, dict[str, Any]]
     return periods
 
 
+def _check_final_url(response, allowed_hosts) -> None:
+    """Reject a download that was redirected off HTTPS or off the expected hosts."""
+    for url in [hop.url for hop in getattr(response, "history", [])] + [response.url]:
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
+            raise ValueError(f"Download was redirected outside the expected hosts: {parsed.hostname}")
+
+
+def _release_of(resource: dict[str, Any]) -> str:
+    return resource["last_modified"] or "not provided"
+
+
 def _fetch_housing_dataset(session, raw_root: Path, manifest: dict[str, Any], source_id: str,
                            spec: dict[str, Any], refresh: bool) -> tuple[bool, bool]:
     """Archive every file of a multi-file dataset (DVF years, REI years).
 
+    A period is downloaded again when the publisher lists a new URL or release
+    date for it (DVF replaces its files at each release), or on --refresh.
     Files are never deleted. A changed file is archived next to the old one,
     whose record moves to "history". A period that the publisher removed (DVF
     keeps about five years) stays in the manifest, marked "retired_at_source".
@@ -238,24 +253,32 @@ def _fetch_housing_dataset(session, raw_root: Path, manifest: dict[str, Any], so
         print(f"Failed: {source_id}: {error}")
         return False, True
     for period, entry in files.items():
-        if period not in periods and "retired_at_source" not in entry:
+        if period in periods:
+            entry.pop("retired_at_source", None)
+        elif "retired_at_source" not in entry:
             entry["retired_at_source"] = _timestamp()
             print(f"Retired at source, archive kept: {source_id} {period}")
     fetched = failed = False
     for period, resource in sorted(periods.items()):
         existing = files.get(period)
         old_path = raw_root / existing["path"] if existing and existing.get("path") else None
-        if old_path and old_path.is_file() and not refresh:
+        same_release = bool(existing) and (existing.get("source_url"), existing.get("source_release")) == (
+            resource["url"], _release_of(resource))
+        if old_path and old_path.is_file() and not refresh and same_release:
             print(f"Already present: {source_id} {period} ({old_path.name})")
             continue
         try:
             response = _get_with_retries(session, resource["url"], timeout=600)
+            _check_final_url(response, spec["allowed_hosts"])
             content = response.content
             if spec["kind"] == "dvf":
                 summary = validate_dvf_archive(content, period)
             else:
                 summary = validate_rei_archive(content, int(period))
             if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
+                existing.update({"source_url": resource["url"], "resource_title": resource["title"],
+                                 "source_release": _release_of(resource)})
+                _save_manifest(raw_root, manifest)
                 print(f"Unchanged: {source_id} {period} ({old_path.name})")
                 continue
             basename = Path(urlparse(resource["url"]).path).name or f"{period}.zip"
@@ -264,7 +287,7 @@ def _fetch_housing_dataset(session, raw_root: Path, manifest: dict[str, Any], so
             filename = f"{period}_{_version_stamp()}_{basename}" if existing else f"{period}_{basename}"
             metadata = {
                 "period": period, "source_url": resource["url"], "resource_title": resource["title"],
-                "source_release": resource["last_modified"] or "not provided",
+                "source_release": _release_of(resource),
                 "http_status": response.status_code, "content_type": response.headers.get("content-type", ""),
                 "final_url": response.url, "validation": summary,
             }
@@ -291,6 +314,7 @@ def _fetch_housing_file(session, raw_root: Path, manifest: dict[str, Any], sourc
         return False, False
     try:
         response = _get_with_retries(session, spec["url"], timeout=120)
+        _check_final_url(response, {urlparse(spec["url"]).hostname})
         content = response.content
         summary = HOUSING_FILE_VALIDATORS[spec["kind"]](content)
         if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
@@ -310,7 +334,11 @@ def _fetch_housing_file(session, raw_root: Path, manifest: dict[str, Any], sourc
         }
         if "attribution" in spec:
             metadata["attribution"] = spec["attribution"]
-        manifest["sources"][source_id] = _write_release(raw_root, source_id, filename, content, metadata)
+        record = _write_release(raw_root, source_id, filename, content, metadata)
+        if old_path:  # keep the replaced file's record, as for DVF and REI
+            record["history"] = existing.get("history", []) + [
+                {key: value for key, value in existing.items() if key != "history"}]
+        manifest["sources"][source_id] = record
         _save_manifest(raw_root, manifest)
         print(f"Fetched: {source_id} -> {manifest['sources'][source_id]['path']}")
         return True, False

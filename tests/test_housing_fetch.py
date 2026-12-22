@@ -353,5 +353,173 @@ class HousingFetchTests(unittest.TestCase):
         self.assertEqual(session.requested, [])
 
 
+def shared_strings_xlsx(header, shared_index_offset=0):
+    """A hand-written workbook whose header uses shared strings (t="s"), as Excel writes it.
+
+    openpyxl writes inline strings, so this is the only fixture for the path
+    real REI files take.
+    """
+    namespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    strings = "".join(
+        f"<si><r><t>{label[:3]}</t></r><r><t>{label[3:]}</t></r></si>" for label in header)
+    cells = "".join(f'<c r="{chr(65 + index)}1" t="s"><v>{index + shared_index_offset}</v></c>'
+                    for index in range(len(header)))
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as book:
+        book.writestr("xl/sharedStrings.xml", f'<sst xmlns="{namespace}">{strings}</sst>')
+        book.writestr("xl/worksheets/sheet1.xml",
+                      f'<worksheet xmlns="{namespace}"><sheetData><row r="1">{cells}</row>'
+                      f'<row r="2"><c r="A2"><v>1</v></c></row></sheetData></worksheet>')
+    return output.getvalue()
+
+
+def rei_shared_strings_zip(year=2020, shared_index_offset=0, trace=None):
+    codes = ["DIR", *rei_required_codes(year)]
+    labels = {code: f"FB - {code} / LIBELLE" for code in codes}
+    rows = [("NUMERO_DE_VARIABLE", "NOM_DE_VARIABLE", "LONGUEUR", "TITRE")]
+    rows += [(number, code, 6, labels[code]) for number, code in enumerate(codes, start=1)]
+    header = [labels[code] for code in codes]
+    header[1] = header[1].replace(" ", "_x0020_", 1)  # Excel escape, as in the 2020 file
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr(f"REI_{year}.xlsx", shared_strings_xlsx(header, shared_index_offset))
+        archive.writestr(f"TRACE_REI_{year}.xlsx", _workbook_bytes(rows) if trace is None else trace)
+    return output.getvalue()
+
+
+class ReviewRegressionTests(unittest.TestCase):
+    """Cases found in the PR review: each one failed or crashed before the fix."""
+
+    def test_xlsx_header_read_through_shared_strings(self):
+        summary = validate_rei_archive(rei_shared_strings_zip(), 2020)
+        self.assertEqual(summary["format"], "xlsx")
+        self.assertEqual(summary["columns"][rei_required_codes(2020)[0]], 1)
+        with self.assertRaisesRegex(ValueError, "missing shared string"):
+            validate_rei_archive(rei_shared_strings_zip(shared_index_offset=500), 2020)
+
+    def test_a_corrupt_trace_is_not_reported_as_a_bad_download(self):
+        with self.assertRaisesRegex(ValueError, "TRACE dictionary is not a readable workbook"):
+            validate_rei_archive(rei_shared_strings_zip(trace=b"PK not a workbook"), 2020)
+
+    def test_duplicate_rei_file_names_in_two_folders_are_rejected(self):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            for folder in ("a/", "b/"):
+                archive.writestr(f"{folder}REI_2024.csv", b"DIR\r\n")
+            archive.writestr("TRACE_REI_2024.xlsx", b"")
+        with self.assertRaisesRegex(ValueError, "one data file"):
+            validate_rei_archive(output.getvalue(), 2024)
+
+    def test_dvf_dates_must_be_real_and_zero_padded(self):
+        for date in ("31/02/2024", "5/03/2024", "15-03-2024"):
+            with self.subTest(date=date), self.assertRaisesRegex(ValueError, "dated outside"):
+                validate_dvf_archive(dvf_zip([dvf_line(date=date)]), "2024")
+        self.assertEqual(validate_dvf_archive(dvf_zip([dvf_line(date="29/02/2024")]), "2024")["rows"], 1)
+
+    def test_a_member_without_line_breaks_is_rejected_quickly(self):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            archive.writestr("ValeursFoncieres-2024.txt", "x" * 50_000)
+        with self.assertRaisesRegex(ValueError, "longer than"):
+            validate_dvf_archive(output.getvalue(), "2024")
+
+    def test_malformed_json_structures_raise_value_errors(self):
+        for content in (b"[]", b'{"type": "FeatureCollection", "features": [1]}'):
+            with self.subTest(content=content), self.assertRaises(ValueError):
+                validate_department_boundaries(content)
+        no_time = json.loads(hicp())
+        del no_time["dimension"]["time"]
+        for content in (b"[]", json.dumps(no_time).encode()):
+            with self.subTest(content=content), self.assertRaises(ValueError):
+                validate_hicp(content)
+
+
+class RedirectingSession(FakeSession):
+    def __init__(self, routes, redirects):
+        super().__init__(routes)
+        self.redirects = redirects
+
+    def get(self, url, **kwargs):
+        response = super().get(url, **kwargs)
+        response.url = self.redirects.get(url, url)
+        return response
+
+
+class ReviewFetchTests(unittest.TestCase):
+    """Fetch-level cases from the PR review."""
+
+    fetch = HousingFetchTests.fetch
+    manifest = HousingFetchTests.manifest
+
+    def test_a_new_release_is_fetched_without_refresh(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fetch(root, dvf_routes({"Valeurs foncières 2024": (URL_2024, dvf_zip())}))
+            first = self.manifest(root)["dgfip_dvf"]["files"]["2024"]
+            new_url = URL_2024.replace("20261012", "20270415")
+            revised = dvf_zip([dvf_line(), dvf_line(department="33"), dvf_line(department="75")])
+            routes = dvf_routes({"Valeurs foncières 2024": (new_url, revised)})
+            self.assertEqual(self.fetch(root, routes)[0], (1, 0))
+            record = self.manifest(root)["dgfip_dvf"]
+            self.assertEqual(record["history"], [first])
+            self.assertEqual(record["files"]["2024"]["source_url"], new_url)
+            self.assertEqual(record["files"]["2024"]["validation"]["rows"], 3)
+            # Same release on the next run: nothing downloaded.
+            (result, session) = self.fetch(root, routes)
+            self.assertEqual((result, session.requested), ((0, 0), [DVF_API]))
+
+    def test_a_new_release_date_with_the_same_bytes_only_updates_the_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            routes = dvf_routes({"Valeurs foncières 2024": (URL_2024, dvf_zip())})
+            self.fetch(root, routes)
+            api = json.loads(routes[DVF_API])
+            api["resources"][1]["last_modified"] = "2027-04-15T10:00:00"
+            routes[DVF_API] = json.dumps(api).encode()
+            self.assertEqual(self.fetch(root, routes)[0], (0, 0))
+            record = self.manifest(root)["dgfip_dvf"]
+            self.assertNotIn("history", record)
+            self.assertEqual(record["files"]["2024"]["source_release"], "2027-04-15T10:00:00")
+            (_, session) = self.fetch(root, routes)
+            self.assertEqual(session.requested, [DVF_API])
+
+    def test_a_period_back_at_source_loses_its_retired_flag(self):
+        semester = dvf_zip([dvf_line(date="20/09/2021")])
+        both = {"Valeurs foncières 2021 - Second semestre": (URL_2021, semester),
+                "Valeurs foncières 2024": (URL_2024, dvf_zip())}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fetch(root, dvf_routes(both))
+            self.fetch(root, dvf_routes({"Valeurs foncières 2024": (URL_2024, dvf_zip())}))
+            self.fetch(root, dvf_routes(both))
+            self.assertNotIn("retired_at_source", self.manifest(root)["dgfip_dvf"]["files"]["2021-S2"])
+
+    def test_a_redirect_off_the_allowed_hosts_is_not_archived(self):
+        routes = dvf_routes({"Valeurs foncières 2024": (URL_2024, dvf_zip())})
+        session = RedirectingSession(routes, {URL_2024: "http://static.data.gouv.fr/vf.zip"})
+        with tempfile.TemporaryDirectory() as directory, \
+                patch("france_dashboard.fetch.requests.Session", return_value=session):
+            root = Path(directory)
+            self.assertEqual(fetch_all(root, source_ids=["dgfip_dvf"]), (0, 1))
+            self.assertEqual(self.manifest(root)["dgfip_dvf"]["files"], {})
+
+    def test_malformed_single_files_fail_alone_and_refresh_keeps_history(self):
+        boundary_url = HOUSING_FILE_DOWNLOADS["contours_departements"]["url"]
+        hicp_url = HOUSING_FILE_DOWNLOADS["eurostat_hicp_monthly_fr"]["url"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result, _ = self.fetch(root, {boundary_url: b"[]", hicp_url: hicp()},
+                                   ("contours_departements", "eurostat_hicp_monthly_fr"))
+            self.assertEqual(result, (1, 1))
+            self.fetch(root, {boundary_url: boundaries()}, ("contours_departements",))
+            first = self.manifest(root)["contours_departements"]
+            changed = set(DEPARTMENTS) | {"99"}
+            self.assertEqual(self.fetch(root, {boundary_url: boundaries(changed)}, ("contours_departements",),
+                                        refresh=True)[0], (1, 0))
+            record = self.manifest(root)["contours_departements"]
+            self.assertEqual(record["history"], [first])
+            self.assertTrue((root / first["path"]).is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

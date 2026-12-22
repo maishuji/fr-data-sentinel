@@ -5,8 +5,8 @@
 
 ## Context
 The dashboard is a portfolio project: recruiters must be able to open it with
-HTTPS and no account. The Pi sits on a home 5G connection, behind a router
-that forwards no port and refuses connections from the internet (checked on
+HTTPS and no account. The Pi sits on a home connection, behind a router that
+forwards no port and refuses connections from the internet (checked on
 2026-12-22). The owner's domain `qcartier.dev` now uses Cloudflare DNS, and
 the Pi already runs a Cloudflare Tunnel connector, `cloudflared`, defined in
 `raspberry-utils` (its ADR 0004). The app serves `/metrics` (Prometheus) on
@@ -17,9 +17,9 @@ the same port as the pages.
   existing tunnel. Cloudflare terminates HTTPS. The tunnel only opens outbound
   connections, so no router port is opened and the home IP is not published.
 - The container joins the external Docker network `tunnel`, and the public
-  hostname points to `http://fr-data-sentinel:8050`. Port 8050 is also bound
-  to `127.0.0.1` on the Pi for health checks and SSH-tunnel access, never to
-  the LAN.
+  hostname points to `http://fr-data-sentinel:8050`, so D4 names the
+  container `fr-data-sentinel`. Port 8050 is also bound to `127.0.0.1` on the
+  Pi for access through an SSH tunnel, never to the LAN.
 - `/metrics` is not public. Nothing scrapes it on the Pi, so production turns
   the endpoint off with an environment setting (D2). A Cloudflare WAF custom
   rule also blocks the path, as a second layer.
@@ -40,7 +40,7 @@ the same port as the pages.
 - **Tailscale Funnel:** no domain needed, but only a `*.ts.net` address and
   less control over caching and rules.
 - **Port forwarding to a reverse proxy:** opens the home network, publishes
-  the home IP, needs certificate renewal, and 5G operators often block
-  inbound traffic.
+  the home IP, needs certificate renewal, and mobile operators often
+  block inbound traffic.
 - **Private only (SSH tunnel or LAN):** safest, but recruiters could not open
   it.

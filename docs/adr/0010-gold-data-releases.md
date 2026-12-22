@@ -16,7 +16,9 @@ dataset version.
   `~/services/fr-data-sentinel/gold/releases/<dataset-version>/` (the
   `dataset_version` from the Gold manifest), with a SHA-256 list computed before
   the copy and checked on the Pi, then points the symlink `gold/current` to it
-  and recreates the container, which mounts `gold/current` read-only.
+  and recreates the container, which mounts `gold/current` read-only at
+  `/app/data/gold`. Docker resolves the symlink when the container is created,
+  hence the recreate.
 - If the health check fails, the symlink goes back to the previous release.
   The last three releases are kept; `rollback-data` switches to the previous one.
 - Raw DVF and other Bronze files never leave the development machine.

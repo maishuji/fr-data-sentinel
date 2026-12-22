@@ -17,7 +17,7 @@ read, reproduce and trust.
 
 Raspberry Pi 4 (3.7 GiB RAM, 1.8 GiB available), Debian 13 arm64, 14 GB free
 on the SD card, rootless Docker 29 with Compose v5. It already runs a tech blog
-(ports 8000, 8080, 8443) and n8n (127.0.0.1:5678). Host rules come from the
+and n8n. Host rules come from the
 `raspberry-utils` repository: one Compose project per service under
 `~/services/<name>/`, pinned images, ports bound to 127.0.0.1 by default,
 secrets in a local `.env`, a memory limit, and the same Make targets for every
@@ -58,8 +58,8 @@ the Pi.
 
 | Milestone | Repository | Content |
 |---|---|---|
-| D1 | fr-data-sentinel | This PRD and ADRs 0008 to 0011. |
-| D2 | fr-data-sentinel | gunicorn, container hardening, image smoke test in CI. |
+| D1 | fr-data-sentinel | This PRD and ADRs 0008 to 0012. |
+| D2 | fr-data-sentinel | gunicorn, container hardening, `/metrics` switched off by an environment setting, image smoke test in CI. |
 | D3 | fr-data-sentinel | Image delivery as decided in ADR 0011 (release workflow, version tags). |
 | D4 | raspberry-utils | `services/fr-data-sentinel`: compose, `.env.example`, Makefile (`install`, `update`, `deploy-data`, `rollback-data`, `logs`, `status`, `backup`, `uninstall`, `purge`), inventory. First real deployment. |
 | D5 | Cloudflare, raspberry-utils | Public hostname `data.qcartier.dev` and the WAF rule for `/metrics` ([ADR 0012](../adr/0012-public-access-through-cloudflare-tunnel.md)); the Cloudflare Tunnel guide and inventory updated. |

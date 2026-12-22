@@ -10,8 +10,8 @@ user data.
 
 ## Decision
 - Serve the Dash app's Flask server (`app.server`) with **gunicorn**: 2 worker
-  processes with 4 threads each (`gthread`), `--preload` so workers share the
-  loaded tables, a request timeout, and access logs on stdout. `app.run` stays
+  processes with 4 threads each (`gthread`), `--preload` so the tables are loaded once before the workers fork (memory
+  pages are shared copy-on-write), a request timeout, and access logs on stdout. `app.run` stays
   for local development only.
 - Run hardened: non-root user (already in the image), `read_only: true` root
   filesystem with a small `tmpfs` for `/tmp`, `cap_drop: [ALL]`,

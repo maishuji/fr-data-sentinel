@@ -9,7 +9,8 @@ an image in GitHub Container Registry (GHCR) would have been private too. The
 owner made the repository public on 2026-12-22.
 
 ## Options
-1. **CI builds, GHCR hosts (recommended).** A release workflow builds the
+1. **CI builds, GHCR hosts, token on the Pi** (recommended while the
+   repository was private). A release workflow builds the
    arm64 image (Buildx with QEMU), labels it with the commit (OCI labels), tags
    it with the version and the commit SHA, and pushes it to GHCR. The Pi pulls
    the image pinned by digest, with a classic token limited to `read:packages`
@@ -35,4 +36,5 @@ public; if not, make it public once in the package settings.
 - The image is public, like the source; it must never contain data or
   secrets. Gold is mounted at runtime ([ADR 0010](0010-gold-data-releases.md)).
 - Building arm64 under QEMU is slow (several minutes) but runs only on
-  release.
+  release. GitHub's native arm64 runners (`ubuntu-24.04-arm`), free for
+  public repositories, avoid QEMU; D3 picks one of the two.

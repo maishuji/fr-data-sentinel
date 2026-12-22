@@ -10,12 +10,14 @@ from __future__ import annotations
 import functools
 import io
 import json
+import lzma
 from contextlib import contextmanager
 from datetime import date, timedelta
 import re
 import unicodedata
 import xml.etree.ElementTree as element_tree
 import zipfile
+import zlib
 from pathlib import PurePosixPath
 from typing import Any, Iterator
 
@@ -84,8 +86,9 @@ def _malformed_as_value_error(function):
     def wrapper(*args, **kwargs):
         try:
             return function(*args, **kwargs)
-        except (KeyError, IndexError, TypeError, AttributeError, EOFError, NotImplementedError,
-                element_tree.ParseError, zipfile.BadZipFile) as error:
+        # zlib/lzma: damaged member data; RuntimeError: encrypted member.
+        except (KeyError, IndexError, TypeError, AttributeError, EOFError, NotImplementedError, RuntimeError,
+                element_tree.ParseError, zipfile.BadZipFile, zlib.error, lzma.LZMAError) as error:
             raise ValueError(f"Malformed download ({type(error).__name__}: {error})") from error
     return wrapper
 
@@ -268,7 +271,7 @@ def _rei_xlsx_columns(archive: zipfile.ZipFile, data: str, trace: str, codes: tu
     """
     try:
         dictionary = load_workbook(io.BytesIO(archive.read(trace)), read_only=True).active
-    except (zipfile.BadZipFile, OSError, KeyError) as error:
+    except (zipfile.BadZipFile, OSError, KeyError, zlib.error, RuntimeError) as error:
         raise ValueError("REI TRACE dictionary is not a readable workbook") from error
     # The 2020 dictionary declares a huge empty range: read only the rows used.
     rows = dictionary.iter_rows(max_row=REI_DICTIONARY_MAX_ROWS, values_only=True)

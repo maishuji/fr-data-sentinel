@@ -423,6 +423,21 @@ class ReviewRegressionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "longer than"):
             validate_dvf_archive(output.getvalue(), "2024")
 
+    def test_damaged_or_encrypted_members_raise_value_errors(self):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("ValeursFoncieres-2024.txt", "|".join(DVF_COLUMNS) + "\n" + dvf_line() * 200)
+        damaged = bytearray(output.getvalue())
+        start = 30 + len("ValeursFoncieres-2024.txt")  # member data follows the local header
+        damaged[start + 10:start + 60] = b"\xff" * 50
+        encrypted = bytearray(output.getvalue())
+        encrypted[6] |= 0x01  # general purpose flag: encrypted
+        central = encrypted.rfind(b"PK\x01\x02")
+        encrypted[central + 8] |= 0x01
+        for content in (bytes(damaged), bytes(encrypted)):
+            with self.subTest(content=content[:8]), self.assertRaises(ValueError):
+                validate_dvf_archive(content, "2024")
+
     def test_malformed_json_structures_raise_value_errors(self):
         for content in (b"[]", b'{"type": "FeatureCollection", "features": [1]}'):
             with self.subTest(content=content), self.assertRaises(ValueError):

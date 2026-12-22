@@ -1,9 +1,9 @@
 # PRD: Production deployment on the Raspberry Pi
 
-- **Status:** Draft, for review before any code.
+- **Status:** Accepted; owner decisions recorded on 2026-12-22 (section 8).
 - **Date:** 2026-12-22
 - **Decisions:** [ADR 0008](../adr/0008-compose-service-on-the-pi.md) to
-  [ADR 0011](../adr/0011-image-delivery.md).
+  [ADR 0012](../adr/0012-public-access-through-cloudflare-tunnel.md).
 
 ## 1. Problem
 
@@ -31,13 +31,15 @@ service.
    to a commit, and both can be rolled back in one command.
 3. The Pi never downloads the public sources: Gold is built and checked on the
    development machine (housing PRD decision 2).
-4. The service cannot starve the blog or n8n, and it is not reachable from
-   outside the Pi until exposure is decided.
+4. The service cannot starve the blog or n8n, and it is never reachable from
+   the LAN.
+5. Recruiters can open it at `https://data.qcartier.dev` without an account,
+   and no router port is opened.
 
 ## 4. Out of scope
 
 Kubernetes; high availability; running the Airflow DAG or the data pipeline on
-the Pi; a public URL in the first milestones (see open question 1).
+the Pi.
 
 ## 5. Requirements
 
@@ -46,8 +48,8 @@ the Pi; a public URL in the first milestones (see open question 1).
 | R1 | Compose service in `raspberry-utils/services/fr-data-sentinel/`, following its conventions ([ADR 0008](../adr/0008-compose-service-on-the-pi.md)). |
 | R2 | gunicorn serves `app.server`; the container runs as a non-root user with a read-only root filesystem, no added capabilities and a health check ([ADR 0009](../adr/0009-production-container.md)). |
 | R3 | Gold is shipped as versioned release directories; switching version is atomic and the previous one stays for rollback ([ADR 0010](../adr/0010-gold-data-releases.md)). |
-| R4 | The image is pinned by version and digest, never `latest` ([ADR 0011](../adr/0011-image-delivery.md)). |
-| R5 | Port 8050 bound to 127.0.0.1; opened with an SSH tunnel until exposure is decided. |
+| R4 | The image is built by CI, published on GHCR, and pinned by version and digest, never `latest` ([ADR 0011](../adr/0011-image-delivery.md)). |
+| R5 | Port 8050 bound to 127.0.0.1 only; public traffic arrives through the Cloudflare Tunnel on the Docker network `tunnel`; `/metrics` is never public ([ADR 0012](../adr/0012-public-access-through-cloudflare-tunnel.md)). |
 | R6 | `mem_limit` enforced: the kernel memory cgroup is enabled on the Pi (owner decision, 2026-12-22). |
 | R7 | CI builds the image and runs it against the demo data, checking `/healthz` and one page, before any release. |
 | R8 | The README, the operations guide and the `raspberry-utils` inventory describe the real deployment; the K3s guide is marked as not deployed. |
@@ -60,29 +62,27 @@ the Pi; a public URL in the first milestones (see open question 1).
 | D2 | fr-data-sentinel | gunicorn, container hardening, image smoke test in CI. |
 | D3 | fr-data-sentinel | Image delivery as decided in ADR 0011 (release workflow, version tags). |
 | D4 | raspberry-utils | `services/fr-data-sentinel`: compose, `.env.example`, Makefile (`install`, `update`, `deploy-data`, `rollback-data`, `logs`, `status`, `backup`, `uninstall`, `purge`), inventory. First real deployment. |
-| D5 | both | Exposure, as decided in open question 1, with its own ADR. |
+| D5 | Cloudflare, raspberry-utils | Public hostname `data.qcartier.dev` and the WAF rule for `/metrics` ([ADR 0012](../adr/0012-public-access-through-cloudflare-tunnel.md)); the Cloudflare Tunnel guide and inventory updated. |
 
 ## 7. Success measures
 
 - `make status` on the Pi shows the container healthy, the image digest and the
-  Gold version; the dashboard answers through the SSH tunnel.
+  Gold version.
+- `https://data.qcartier.dev` opens from a phone on mobile data, and
+  `https://data.qcartier.dev/metrics` is blocked.
 - A Gold update and a rollback each take one command and less than a minute
   of downtime.
 - The dashboard stays under its memory limit with the blog and n8n running.
 
-## 8. Open questions for the owner
+## 8. Owner decisions (2026-12-22)
 
-1. **Exposure.** Who should reach the dashboard? Recommended: the internet
-   through a tunnel (Cloudflare Tunnel with your own domain, or Tailscale Funnel
-   with a free `*.ts.net` address), so recruiters can open it with HTTPS and no
-   router port is opened. Alternatives: only you through an SSH tunnel, or the
-   home network.
-2. **Image delivery.** The repository is private, so a GitHub-built image needs
-   a read-only token on the Pi. Recommended: CI builds and pushes to GitHub
-   Container Registry, and the Pi pulls a pinned digest with a `read:packages`
-   token in its `.env`. If the repository becomes public, the same flow needs no
-   token. Alternative: build the arm64 image on the laptop and stream it over
-   SSH (no registry, not reproducible from CI).
-3. **K3s chart.** Keep `deploy/helm` and the K3s guide, marked "not deployed",
-   or remove them? Recommended: keep them marked, since they show the
-   alternative, and remove them if they drift from the real image.
+1. **Exposure:** the internet, through a Cloudflare Tunnel on the owner's
+   domain, at `https://data.qcartier.dev`. No router port is opened
+   ([ADR 0012](../adr/0012-public-access-through-cloudflare-tunnel.md)). The
+   domain and the tunnel connector were set up the same day, in
+   `raspberry-utils`.
+2. **Image delivery:** the repository is public since 2026-12-22, so CI
+   publishes the image to GitHub Container Registry and the Pi pulls it with
+   no token ([ADR 0011](../adr/0011-image-delivery.md), option 2).
+3. **K3s chart:** kept and marked "not deployed", as recommended. It is removed
+   if it drifts from the real image.

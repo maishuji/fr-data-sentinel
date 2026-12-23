@@ -1,5 +1,7 @@
+import os
 import unittest
 from io import StringIO
+from unittest.mock import patch
 
 import pandas as pd
 
@@ -257,6 +259,16 @@ class DashboardTests(unittest.TestCase):
         response = app.server.test_client().get("/metrics")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"france_dashboard_http_requests_total", response.data)
+
+    def test_metrics_endpoint_can_be_switched_off(self):
+        with patch.dict(os.environ, {"FRANCE_DASHBOARD_METRICS": "off"}):
+            response = app.server.test_client().get("/metrics")
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn(b"france_dashboard", response.data)
+
+    def test_gunicorn_entry_point_is_the_flask_server(self):
+        import app as dashboard  # pylint: disable=import-outside-toplevel
+        self.assertIs(dashboard.server, app.server)
 
 
 if __name__ == "__main__":

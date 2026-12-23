@@ -39,6 +39,8 @@ user data.
   socket is disabled: it would be created in the read-only home directory, and
   nothing uses it.
 - `FRANCE_DASHBOARD_METRICS=off` makes `/metrics` answer 404 (ADR 0012).
+- Prometheus counters are per process; the Helm chart, which scrapes them,
+  sets `GUNICORN_WORKERS=1`.
 - Measured on the development machine: about 140 MB with the demo data and
   150 MB with the full Gold, well under the 768 MB limit. The Pi measurement
   comes with D4.

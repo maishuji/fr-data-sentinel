@@ -37,6 +37,10 @@ spec:
               value: 0.0.0.0
             - name: DASH_PORT
               value: "8050"
+            # Prometheus counters are per gunicorn process: one worker keeps
+            # the scraped series consistent.
+            - name: GUNICORN_WORKERS
+              value: "1"
           readinessProbe:
             httpGet:
               path: /healthz

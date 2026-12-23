@@ -57,7 +57,7 @@ test:
 	PYTHONPATH=src $(UV_RUN) python -m unittest discover -s tests -v
 
 lint:
-	PYLINTHOME=/tmp/pylint PYTHONPATH=src $(UV_RUN) pylint app.py scripts src tests
+	PYLINTHOME=/tmp/pylint PYTHONPATH=src $(UV_RUN) pylint app.py gunicorn.conf.py scripts src tests
 
 compose-up:
 	docker compose up --build dashboard

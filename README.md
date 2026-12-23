@@ -2,6 +2,8 @@
 
 A dashboard of French public statistics that shows each figure with its source, definition, series breaks and limits.
 
+**Live:** <https://data.qcartier.dev>, served from a Raspberry Pi 4 through a Cloudflare Tunnel ([how it is deployed](docs/operations.md#public-deployment)).
+
 ![Overview page in French: cards grouped by theme show the latest value, unit, year, change within an unbroken series and status for indicators such as GDP per capita, unemployment, public debt, poverty, life expectancy and recorded homicide victims.](docs/images/dashboard-overview.png)
 
 [![CI](https://github.com/maishuji/fr-data-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/maishuji/fr-data-sentinel/actions/workflows/ci.yml)

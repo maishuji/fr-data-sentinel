@@ -1,6 +1,7 @@
 # PRD: Production deployment on the Raspberry Pi
 
-- **Status:** Accepted; owner decisions recorded on 2026-12-22 (section 8).
+- **Status:** Delivered on 2026-12-23 (section 9); owner decisions recorded
+  on 2026-12-22 (section 8).
 - **Date:** 2026-12-22
 - **Decisions:** [ADR 0008](../adr/0008-compose-service-on-the-pi.md) to
   [ADR 0012](../adr/0012-public-access-through-cloudflare-tunnel.md).
@@ -86,3 +87,18 @@ the Pi.
    no token ([ADR 0011](../adr/0011-image-delivery.md), option 2).
 3. **K3s chart:** kept and marked "not deployed", as recommended. It is removed
    if it drifts from the real image.
+
+## 9. Delivery (2026-12-23)
+
+All milestones are merged. The dashboard is live at
+<https://data.qcartier.dev>, image `0.1.0`.
+
+| Success measure | Result |
+|---|---|
+| `make status` shows health, digest and Gold version | Healthy; image pinned by digest; Gold `aca445b4e8d3e61f` |
+| Site from outside, `/metrics` blocked | `/` 200 from outside the home network; `/metrics` 403 from Cloudflare (404 from the app before the rule) |
+| Gold update and rollback in one command, under a minute of downtime | `make deploy-data` and `make rollback-data` each switch the release, recreate the container and wait for its health check, well under a minute (healthy about 13 s after start); a broken release is switched back automatically |
+| Under the memory limit with the blog and n8n | About 150 MB of the 768 MB limit |
+
+The hostname and the WAF rule are described in the
+[operations guide](../operations.md#public-deployment).

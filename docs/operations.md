@@ -162,6 +162,67 @@ The image for the Raspberry Pi is published by the
 Only arm64 is published, because the Pi is the only deployment target. On
 another machine, build locally with `docker build` or `make smoke-image`.
 
+## Public deployment
+
+The dashboard is live at <https://data.qcartier.dev> since 2026-12-23
+([deployment PRD](prd/deployment.md), ADRs 0008 to 0012).
+
+```mermaid
+flowchart LR
+  V[Visitor] -->|HTTPS| CF[Cloudflare edge]
+  C[cloudflared on the Pi] -->|outbound connection| CF
+  C -->|Docker network tunnel| D[fr-data-sentinel:8050]
+```
+
+- **Host:** a Raspberry Pi 4 runs the released image with Docker Compose,
+  pinned by version and digest, next to other services. Gold is built on
+  the development machine and shipped to the Pi as a versioned release, with
+  one-command rollback ([ADR 0010](adr/0010-gold-data-releases.md)).
+- **Public access:** the Pi opens an outbound Cloudflare Tunnel, so no router
+  port is opened and the home IP stays private. Cloudflare terminates HTTPS
+  ([ADR 0012](adr/0012-public-access-through-cloudflare-tunnel.md)). The
+  container port is bound to `127.0.0.1` only.
+
+### Publishing the hostname
+
+Done once in the Cloudflare dashboard:
+
+1. **Networking** > **Tunnels** > the tunnel > **Add route** >
+   **Published application**: subdomain `data`, domain `qcartier.dev`, empty
+   path, service `http://fr-data-sentinel:8050`. Cloudflare creates the DNS
+   record and the certificate. The container name resolves because the
+   connector and the dashboard share the Docker network `tunnel`.
+2. **Domains** > `qcartier.dev` > **Security** > **Security rules** (formerly
+   **WAF**) > **Create rule** > **Custom rules**: name `Block metrics`, field
+   URI Path, operator equals, value `/metrics`, action Block. The **Rules**
+   menu (redirects, cache, Trace) cannot block requests.
+3. Check from outside the home network:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" https://data.qcartier.dev/         # 200
+   curl -s -o /dev/null -w "%{http_code}\n" https://data.qcartier.dev/metrics  # 403
+   ```
+
+### Why `/metrics` is blocked twice
+
+`/metrics` reports how the server is running: request counts, response
+times, memory use. It helps the owner and is useless to visitors. Public, it
+would give information away (load, software in use) to someone preparing an
+attack, and anyone could request it in a loop to make the Pi work.
+
+The app already turns it off in production (`FRANCE_DASHBOARD_METRICS=off`,
+404). The Cloudflare rule is a second, independent lock:
+
+- **Against a config mistake:** a future image or an edited compose file
+  could drop the setting, and metrics would be public without anyone
+  noticing. The rule still blocks them.
+- **Stopped earlier:** Cloudflare refuses the request at its edge, so it
+  never reaches the home connection or the Pi.
+
+The rule matches the exact path. `/metrics/` and `/METRICS` are not
+blocked, and need not be: the app serves metrics only at `/metrics`, and
+these variants return the normal dashboard page.
+
 ## Container, K3s and Airflow
 
 Build the image for the target architecture and publish it with an immutable

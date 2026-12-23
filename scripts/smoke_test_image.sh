@@ -57,6 +57,10 @@ check() { # path, expected status, optional text the body must contain
 
 check /healthz 200 '"status"'
 check / 200 '<html lang="fr">'
+# Dash links the stylesheets and scripts from assets/ only if the folder exists.
+check / 200 '/assets/dashboard.css'
+check /assets/dashboard.css 200
+check /assets/interface.js 200
 check /economie 200 '<html lang="fr">'
 check /_dash-layout 200 '"props"'
 check /metrics 404

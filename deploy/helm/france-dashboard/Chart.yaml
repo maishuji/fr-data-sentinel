@@ -3,4 +3,4 @@ name: france-dashboard
 description: Dash application for the France data dashboard
 type: application
 version: 0.1.0
-appVersion: "0.1.0"
+appVersion: "0.1.1"

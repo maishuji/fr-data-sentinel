@@ -174,6 +174,9 @@ flowchart LR
   C -->|Docker network tunnel| D[fr-data-sentinel:8050]
 ```
 
+The Pi opens the connection to Cloudflare; visitors' requests come back over
+it, so nothing listens on the home network.
+
 - **Host:** a Raspberry Pi 4 runs the released image with Docker Compose,
   pinned by version and digest, next to other services. Gold is built on
   the development machine and shipped to the Pi as a versioned release, with

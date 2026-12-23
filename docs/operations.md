@@ -133,6 +133,34 @@ server is gunicorn running as a non-root user on a read-only filesystem, and
 that the logs hold no error. With the demo data the container uses about
 140 MB; with the full Gold (12 MB of CSV), about 150 MB.
 
+## Releasing the image
+
+The image for the Raspberry Pi is published by the
+[release workflow](../.github/workflows/release.yml) ([ADR 0011](adr/0011-image-delivery.md)):
+
+1. Set the new version in `pyproject.toml` (`version = "X.Y.Z"`), merge it to
+   `main`, and wait for CI.
+2. Tag that commit and push the tag:
+
+   ```bash
+   git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
+   ```
+
+3. The workflow runs on a native arm64 GitHub runner. It checks that the tag
+   matches `pyproject.toml`, builds the image with version and commit labels,
+   runs `scripts/smoke_test_image.sh` on that exact image, and only then
+   pushes `ghcr.io/maishuji/fr-data-sentinel:X.Y.Z` and `:sha-<commit>`.
+   Running the workflow by hand from the Actions tab is a dry run: it builds
+   and tests on the arm64 runner without publishing.
+4. The run summary gives the reference to pin on the Pi,
+   `ghcr.io/maishuji/fr-data-sentinel:X.Y.Z@sha256:…`.
+5. After the first release only, open the package settings on GitHub and set
+   the visibility to public if it is private, so the Pi can pull it without
+   credentials.
+
+Only arm64 is published, because the Pi is the only deployment target. On
+another machine, build locally with `docker build` or `make smoke-image`.
+
 ## Container, K3s and Airflow
 
 Build the image for the target architecture and publish it with an immutable

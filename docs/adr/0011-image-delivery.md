@@ -30,6 +30,15 @@ commit, tags the image with the version and the commit SHA, and pushes it to
 digest, with no credentials. After the first push, check that the package is
 public; if not, make it public once in the package settings.
 
+## Implementation notes (D3, 2026-12-23)
+- [`.github/workflows/release.yml`](../../.github/workflows/release.yml) runs
+  on tags `vX.Y.Z` on GitHub's native arm64 runner (`ubuntu-24.04-arm`), so
+  QEMU is not needed.
+- It uses plain `docker` commands rather than third-party actions. It checks
+  the tag against `pyproject.toml`, smoke-tests the exact image, then pushes
+  it. `packages: write` is granted to that job only.
+- Only `linux/arm64` is published; the run summary gives the digest to pin.
+
 ## Consequences
 - Every running image maps to a tag, a commit and a CI run.
 - No token to store, rotate or leak on the Pi.

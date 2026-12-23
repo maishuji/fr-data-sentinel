@@ -1,0 +1,79 @@
+name: Release image
+
+# Pushing a tag vX.Y.Z (matching the version in pyproject.toml) builds the
+# arm64 image for the Raspberry Pi, smoke-tests it, and publishes it to
+# GitHub Container Registry (ADR 0011). The Pi pulls it by digest, with no
+# credentials. Running it by hand (Actions > Release image > Run workflow)
+# is a dry run: it builds and tests on the arm64 runner but publishes nothing.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Build, test and publish the arm64 image
+    # Native arm64 runner (free for public repositories): no QEMU emulation.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Check that the tag matches the project version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)"
+          if [ "${GITHUB_EVENT_NAME}" = push ] && [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match pyproject.toml version ${version}"; exit 1
+          fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+
+      - name: Build the image
+        run: |
+          docker build \
+            --label "org.opencontainers.image.version=${VERSION}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --tag "${IMAGE}:${VERSION}" \
+            --tag "${IMAGE}:sha-${GITHUB_SHA}" \
+            .
+
+      - name: Smoke-test the exact image to be published
+        run: scripts/smoke_test_image.sh "${IMAGE}:${VERSION}" demo/gold
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+
+      - name: Publish
+        if: github.event_name == 'push'
+        run: |
+          docker push "${IMAGE}:${VERSION}"
+          docker push "${IMAGE}:sha-${GITHUB_SHA}"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${IMAGE}:${VERSION}")"
+          {
+            echo "### Published"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Version | \`${VERSION}\` |"
+            echo "| Commit | \`${GITHUB_SHA}\` |"
+            echo "| Pin on the Pi | \`${IMAGE}:${VERSION}@${digest#*@}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out
+        if: always() && github.event_name == 'push'
+        run: docker logout ghcr.io

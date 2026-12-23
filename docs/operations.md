@@ -147,9 +147,10 @@ The image for the Raspberry Pi is published by the
    ```
 
 3. The workflow runs on a native arm64 GitHub runner. It checks that the tag
-   matches `pyproject.toml`, builds the image with version and commit labels,
+   matches `pyproject.toml` and that the commit is on `main`, builds the image with version and commit labels,
    runs `scripts/smoke_test_image.sh` on that exact image, and only then
-   pushes `ghcr.io/maishuji/fr-data-sentinel:X.Y.Z` and `:sha-<commit>`.
+   pushes `ghcr.io/maishuji/fr-data-sentinel:X.Y.Z` and `:sha-<commit>`. It
+   refuses to overwrite a version that is already published.
    Running the workflow by hand from the Actions tab is a dry run: it builds
    and tests on the arm64 runner without publishing.
 4. The run summary gives the reference to pin on the Pi,

@@ -18,6 +18,7 @@ RUN uv sync --locked --no-dev --no-install-project
 
 COPY --chown=app:app app.py gunicorn.conf.py ./
 COPY --chown=app:app src ./src
+COPY --chown=app:app assets ./assets
 COPY --chown=app:app scripts ./scripts
 
 # Gold is mounted here at runtime, read-only (ADR 0010); the image holds no data.

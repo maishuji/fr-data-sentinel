@@ -42,7 +42,8 @@ the same port as the pages.
   `Block metrics` (URI Path equals `/metrics`, Block) under the domain's
   **Security rules**. Steps and the reasoning are in the
   [operations guide](../operations.md#public-deployment).
-- Checked from outside: `/` 200, `/metrics` 403.
+- Checked from outside: `/` 200, `/metrics` 403. The rule matches the exact
+  path; `/metrics/` and `/METRICS` return the normal page, not metrics.
 
 ## Alternatives considered
 - **Tailscale Funnel:** no domain needed, but only a `*.ts.net` address and

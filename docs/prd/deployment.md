@@ -90,7 +90,7 @@ the Pi.
 
 ## 9. Delivery (2026-12-23)
 
-All milestones are merged. The dashboard is live at
+All milestones are done. The dashboard is live at
 <https://data.qcartier.dev>, image `0.1.0`.
 
 | Success measure | Result |

@@ -34,7 +34,8 @@ docker run -d --name "$name" \
 
 echo "Waiting for the health check..."
 for _ in $(seq 1 60); do
-  health="$(docker inspect -f '{{.State.Health.Status}}' "$name")"
+  health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$name")"
+  [ "$health" = no-healthcheck ] && { echo "The image has no HEALTHCHECK"; exit 1; }
   [ "$health" = healthy ] && break
   if [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then
     echo "Container stopped"; exit 1
@@ -46,7 +47,7 @@ done
 check() { # path, expected status, optional text the body must contain
   local body code
   body="$(mktemp)"
-  code="$(curl -s -o "$body" -w '%{http_code}' "$base$1")"
+  code="$(curl -sS --max-time 10 -o "$body" -w '%{http_code}' "$base$1" || true)"
   if [ "$code" != "$2" ] || { [ -n "${3:-}" ] && ! grep -q "$3" "$body"; }; then
     echo "FAIL $1: HTTP $code (expected $2${3:+ with \"$3\"})"; rm -f "$body"; exit 1
   fi

@@ -14,7 +14,7 @@ make run
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `DASH_PORT` | `8050` | HTTP port |
-| `DASH_HOST` | `0.0.0.0` | Listening address; `make demo` uses `DEMO_HOST`, `127.0.0.1` by default |
+| `DASH_HOST` | `0.0.0.0` | Listening address, for `make run` and the image; `make demo` uses `DEMO_HOST`, `127.0.0.1` by default |
 | `FRANCE_DASHBOARD_DATA_DIR` | `data/gold` | Directory holding `indicators.csv` and `manifest.json`; when set, the app never falls back to `data/processed/` |
 | `FRANCE_DASHBOARD_METRICS` | `on` | `off` makes `/metrics` answer 404, for public deployments where nothing scrapes it |
 | `GUNICORN_WORKERS`, `GUNICORN_THREADS`, `GUNICORN_TIMEOUT` | `2`, `4`, `60` | Production server settings in the image ([`gunicorn.conf.py`](../gunicorn.conf.py)) |
@@ -117,7 +117,14 @@ service runs the production image as deployed: gunicorn serving `app:server`
 (2 processes with 4 threads), a read-only root filesystem with a `/tmp`
 tmpfs, all capabilities dropped, `no-new-privileges`, a 768 MB memory limit,
 and port 8050 bound to `127.0.0.1` only ([ADR 0009](adr/0009-production-container.md)).
-`make run` and `make demo` keep Flask's development server.
+`make run` and `make demo` keep Flask's development server. The service
+mounts only `data/gold`: the legacy `data/processed/` fallback is not
+available in the container. The app reads Gold once at start, so restart the
+container after `make prepare-data`.
+
+Prometheus counters are kept per gunicorn process. Where `/metrics` is
+scraped, run one worker (`GUNICORN_WORKERS=1`, as the Helm chart does) so
+the series stay consistent; the public deployment turns `/metrics` off.
 
 `scripts/smoke_test_image.sh`, run by CI on every change, starts the image
 with the same settings and `FRANCE_DASHBOARD_METRICS=off`, then checks

@@ -5,10 +5,15 @@ Every value can be overridden with the environment variable named beside it.
 """
 import os
 
-bind = f"0.0.0.0:{os.environ.get('DASH_PORT', '8050')}"
+# gunicorn reads these lower-case module names as its settings.
+# pylint: disable=invalid-name
+
+bind = f"{os.environ.get('DASH_HOST', '0.0.0.0')}:{os.environ.get('DASH_PORT', '8050')}"
 
 # Two processes, so one slow or crashed worker does not block every visitor,
 # with threads for the many small Dash callback requests of one page.
+# Prometheus counters are per process: where /metrics is scraped, set
+# GUNICORN_WORKERS=1 (the Helm chart does).
 workers = int(os.environ.get("GUNICORN_WORKERS", "2"))
 worker_class = "gthread"
 threads = int(os.environ.get("GUNICORN_THREADS", "4"))
@@ -34,7 +39,7 @@ accesslog = "-"
 errorlog = "-"
 access_log_format = '%(t)s "%(r)s" %(s)s %(b)s %(M)sms'
 
-# gunicorn 27 opens a control socket under the home directory, which is
-# read-only here. Nothing uses it: workers are managed by restarting the
-# container.
+# gunicorn 27 opens a control socket by default; the system user has no home
+# directory and the root filesystem is read-only, so it would only log a
+# warning. Nothing uses it: workers are managed by restarting the container.
 control_socket_disable = True

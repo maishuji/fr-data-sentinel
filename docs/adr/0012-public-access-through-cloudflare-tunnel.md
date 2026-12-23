@@ -36,6 +36,14 @@ the same port as the pages.
 - The hostname and WAF rule live in the Cloudflare dashboard. The
   `raspberry-utils` Cloudflare Tunnel guide records them.
 
+## Implementation notes (D5, 2026-12-23)
+- The route is a "published application" on the tunnel (the current
+  dashboard's name for a public hostname); the WAF rule is the custom rule
+  `Block metrics` (URI Path equals `/metrics`, Block) under the domain's
+  **Security rules**. Steps and the reasoning are in the
+  [operations guide](../operations.md#public-deployment).
+- Checked from outside: `/` 200, `/metrics` 403.
+
 ## Alternatives considered
 - **Tailscale Funnel:** no domain needed, but only a `*.ts.net` address and
   less control over caching and rules.

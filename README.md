@@ -20,7 +20,7 @@ I have my own biases and I choose which indicators to add, so this project is no
 - **Provenance:** source URL, retrieval time, licence and SHA-256 for each archived file; source, release and status on each observation; a dataset version derived from the Gold content.
 - **Data-quality checks:** schema, duplicate-key, unit, range and source-specific rules run before publication. A failed build keeps the previous Gold table.
 - **Tests and CI:** unit, pipeline and interface tests, Pylint, a dependency audit with `pip-audit`, and Hadolint for the Dockerfile.
-- **Packaging and orchestration:** Docker image and Compose, a Helm chart for K3s, Prometheus metrics, and a weekly Airflow DAG. The DAG and the chart have not been validated on a production host.
+- **Packaging and orchestration:** a hardened Docker image served by gunicorn (read-only, non-root, smoke-tested in CI), Compose, a Helm chart for K3s, Prometheus metrics, and a weekly Airflow DAG. The DAG and the chart have not been validated on a production host.
 
 ## Architecture
 

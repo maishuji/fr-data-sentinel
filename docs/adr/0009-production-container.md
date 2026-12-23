@@ -10,9 +10,10 @@ user data.
 
 ## Decision
 - Serve the Dash app's Flask server (`app.server`) with **gunicorn**: 2 worker
-  processes with 4 threads each (`gthread`), `--preload` so the tables are loaded once before the workers fork (memory
-  pages are shared copy-on-write), a request timeout, and access logs on stdout. `app.run` stays
-  for local development only.
+  processes with 4 threads each (`gthread`), `--preload` so the tables are
+  loaded once before the workers fork (memory pages are shared copy-on-write),
+  a request timeout, and access logs on stdout. `app.run` stays for local
+  development only.
 - Run hardened: non-root user (already in the image), `read_only: true` root
   filesystem with a small `tmpfs` for `/tmp`, `cap_drop: [ALL]`,
   `security_opt: [no-new-privileges:true]`, Gold mounted read-only.
@@ -31,3 +32,13 @@ user data.
 - **Waitress:** simpler, pure Python, but single process; a crash or a slow
   callback blocks every visitor.
 - **uWSGI:** more options than needed and slower to configure correctly.
+
+## Implementation notes (D2, 2026-12-23)
+- gunicorn 27.0.1, configured in [`gunicorn.conf.py`](../../gunicorn.conf.py)
+  and started as `gunicorn --config gunicorn.conf.py app:server`. Its control
+  socket is disabled: it would be created in the read-only home directory, and
+  nothing uses it.
+- `FRANCE_DASHBOARD_METRICS=off` makes `/metrics` answer 404 (ADR 0012).
+- Measured on the development machine: about 140 MB with the demo data and
+  150 MB with the full Gold, well under the 768 MB limit. The Pi measurement
+  comes with D4.

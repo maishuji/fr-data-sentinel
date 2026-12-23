@@ -1,4 +1,4 @@
-.PHONY: create-env fetch-data housing-data refresh-housing-data prepare-data data refresh-data run demo demo-fixture test lint compose-up compose-down compose-refresh
+.PHONY: create-env fetch-data housing-data refresh-housing-data prepare-data data refresh-data run demo demo-fixture test lint compose-up compose-down compose-refresh smoke-image
 
 UV ?= uv
 UV_CACHE_DIR ?= $(CURDIR)/.uv-cache
@@ -64,6 +64,10 @@ compose-up:
 
 compose-down:
 	docker compose down
+
+smoke-image:
+	docker build --tag fr-data-sentinel:smoke .
+	scripts/smoke_test_image.sh fr-data-sentinel:smoke demo/gold
 
 compose-refresh:
 	docker compose --profile pipeline run --rm refresh

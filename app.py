@@ -184,6 +184,8 @@ app = Dash(__name__, title=routing.SITE_TITLE, update_title=None, meta_tags=[
     {"name": "description", "content": "Statistiques publiques françaises avec leurs sources, définitions, ruptures de série et limites."},
 ])
 app.index_string = app.index_string.replace("<html>", '<html lang="fr">')
+# WSGI entry point for production: gunicorn --config gunicorn.conf.py app:server
+server = app.server
 
 
 def _dataset_version_text() -> str:
@@ -601,7 +603,13 @@ def healthz():
 
 @app.server.get("/metrics")
 def metrics():
-    """Expose low-cardinality Prometheus metrics for an internal scraper."""
+    """Expose low-cardinality Prometheus metrics for an internal scraper.
+
+    Set FRANCE_DASHBOARD_METRICS=off where nothing scrapes them, such as the
+    public deployment (ADR 0012): the endpoint then answers 404.
+    """
+    if os.environ.get("FRANCE_DASHBOARD_METRICS", "on").lower() == "off":
+        return Response("Not Found", status=404, mimetype="text/plain")
     return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST)
 
 

@@ -16,6 +16,8 @@ make run
 | `DASH_PORT` | `8050` | HTTP port |
 | `DASH_HOST` | `0.0.0.0` | Listening address; `make demo` uses `DEMO_HOST`, `127.0.0.1` by default |
 | `FRANCE_DASHBOARD_DATA_DIR` | `data/gold` | Directory holding `indicators.csv` and `manifest.json`; when set, the app never falls back to `data/processed/` |
+| `FRANCE_DASHBOARD_METRICS` | `on` | `off` makes `/metrics` answer 404, for public deployments where nothing scrapes it |
+| `GUNICORN_WORKERS`, `GUNICORN_THREADS`, `GUNICORN_TIMEOUT` | `2`, `4`, `60` | Production server settings in the image ([`gunicorn.conf.py`](../gunicorn.conf.py)) |
 
 ## Addresses and links
 
@@ -104,12 +106,25 @@ the app. The app itself shows visitors no commands.
 ## Docker Compose
 
 ```bash
-make compose-up       # http://localhost:8050, with data/ mounted read-only
+make compose-up       # http://localhost:8050, with data/gold mounted read-only
 make compose-down
 make compose-refresh  # optional pipeline profile; writes to data/
+make smoke-image      # build the image, start it hardened on demo/gold, check it
 ```
 
-Compose is intended for local development and recovery.
+Compose is intended for local development and recovery. The `dashboard`
+service runs the production image as deployed: gunicorn serving `app:server`
+(2 processes with 4 threads), a read-only root filesystem with a `/tmp`
+tmpfs, all capabilities dropped, `no-new-privileges`, a 768 MB memory limit,
+and port 8050 bound to `127.0.0.1` only ([ADR 0009](adr/0009-production-container.md)).
+`make run` and `make demo` keep Flask's development server.
+
+`scripts/smoke_test_image.sh`, run by CI on every change, starts the image
+with the same settings and `FRANCE_DASHBOARD_METRICS=off`, then checks
+`/healthz`, two pages, the Dash layout, that `/metrics` answers 404, that the
+server is gunicorn running as a non-root user on a read-only filesystem, and
+that the logs hold no error. With the demo data the container uses about
+140 MB; with the full Gold (12 MB of CSV), about 150 MB.
 
 ## Container, K3s and Airflow
 

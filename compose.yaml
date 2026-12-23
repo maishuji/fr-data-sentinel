@@ -4,21 +4,20 @@ services:
   dashboard:
     build:
       context: .
+    # Same hardening as the Raspberry Pi service (ADR 0009); the health check
+    # and the gunicorn command come from the image.
     environment:
-      DASH_HOST: 0.0.0.0
       DASH_PORT: 8050
     ports:
-      - "8050:8050"
+      - "127.0.0.1:8050:8050"
     volumes:
-      - ./data:/app/data:ro
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - >-
-          import urllib.request;
-          urllib.request.urlopen('http://127.0.0.1:8050/healthz', timeout=2)
+      - ./data/gold:/app/data/gold:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
     restart: unless-stopped
 
   refresh:

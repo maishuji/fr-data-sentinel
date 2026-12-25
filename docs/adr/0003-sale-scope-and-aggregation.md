@@ -57,5 +57,7 @@ medians.
   within the 2 % of the PRD. Rule variants tried (no first lot in the
   property key, no disposition in the sale key) did not reproduce the audit
   counts either. A regression test checks the 2 % when real Silver exists.
+- Quartiles use linear interpolation (pandas default). Under 30 sales the
+  Silver file keeps the count only, so no file holds one sale's price.
 - Every department has at least 30 sales of each type in 2022–2025; the
   smallest counts are Paris houses (104 in 2024) and Creuse apartments (90).

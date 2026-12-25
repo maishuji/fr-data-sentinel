@@ -53,6 +53,7 @@ the commune rate jumped while the total did not.
   (2025), base 100 in 2022; the voted-rate index alone is 104.3 in 2025.
   Average rate 40.3 % in 2024 (audit 40.3 %); department median 45.3 % (audit
   45.3 %); Paris 21.0 % (audit 20.8 %).
-- Two France scopes: `FRANCE` (all departments with REI data) and
+- Two France scopes: `FR` (all departments with REI data) and
   `FRANCE-DVF`, without Alsace, Moselle and Mayotte, for the comparison with
-  prices.
+  prices. The `count` of index rows is the number of stable communes; that
+  of average-rate rows, every commune of the year.

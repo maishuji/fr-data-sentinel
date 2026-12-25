@@ -115,8 +115,16 @@ make refresh-housing-data  # download everything again, even unchanged releases
   99 % of communes within 0.05 point); price rows for Alsace, Moselle,
   Mayotte or their regions; a published price row with fewer than 30 sales;
   a partial semester used as a year.
-- Without the housing sources, `make prepare-data` builds everything else and
-  the Gold table has no housing rows.
+- Without the housing sources, or with an incomplete set (a message names
+  the missing years), `make prepare-data` builds everything else and the Gold
+  table has no housing rows. Silver from an earlier build is not reused
+  without its Bronze inputs.
+- **Cache:** Silver is rebuilt when a Bronze checksum or
+  `housing_prepare.py` itself changes.
+- **Memory:** reading one DVF year takes about 2 GB of RAM. Prepare housing
+  on the development machine, not on the Raspberry Pi (PRD decision 2).
+- The audit regression test (`tests/test_housing_prepare.py`) runs when
+  `data/silver/housing` exists, or the folder in `HOUSING_SILVER_DIR`.
 
 When a section says that its data is unavailable, the Gold table has no rows for it.
 Fetch the missing source with `--source`, run `make prepare-data`, then restart

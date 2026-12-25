@@ -212,3 +212,7 @@ officiel avant de servir à une base 2020 ; la page part de 2022.
 4. Mesurer le test de continuité 2021 (`E12VOTE_2020` contre `E12` + `E42` de
    2020).
 5. Confirmer le coefficient TFPB 2020 dans un texte officiel.
+
+État au 25 décembre 2026 (jalon M3) : les points 1, 3 et 4 sont traités (voir
+les notes de mise en œuvre des ADR 0003 et 0004). Le point 2 reste ouvert ;
+le point 5 aussi, mais il ne bloque rien puisque la page part de 2022.

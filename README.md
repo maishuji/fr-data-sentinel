@@ -107,3 +107,8 @@ Details and caveats for each domain are in [Data coverage](docs/data-coverage.md
 - Source audits: [demography](docs/demography-sources.md), [addictions](docs/addiction-sources.md), [surveys](docs/surveys.md), [RSA](docs/social-assistance.md), [education](docs/primary-pupil-nationality.md), [Filosofi](docs/filosofi-source-audit.md), [religion](docs/religion-source-audit.md), [housing (planned)](docs/housing-source-audit.md)
 - Design: [housing PRD](docs/prd/housing.md), [deployment PRD](docs/prd/deployment.md), [architecture decision records](docs/adr/README.md)
 - Operations: [running and refreshing](docs/operations.md), [K3s](deploy/k3s/README.md), [Airflow](dags/README.md), [dependency security](docs/dependency-security.md)
+
+## License
+
+The code is released under the [MIT License](LICENSE).
+The data is not: each source keeps its own licence (for example the Licence Ouverte / Etalab or ODbL), recorded in the Bronze manifest and listed for the demo extract in [demo/README.md](demo/README.md).

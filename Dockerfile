@@ -1,7 +1,8 @@
 FROM ghcr.io/astral-sh/uv:0.9.21-python3.11-bookworm-slim
 
 LABEL org.opencontainers.image.source="https://github.com/maishuji/fr-data-sentinel" \
-      org.opencontainers.image.description="French public statistics dashboard (Dash) served by gunicorn"
+      org.opencontainers.image.description="French public statistics dashboard (Dash) served by gunicorn" \
+      org.opencontainers.image.licenses="MIT"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

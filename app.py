@@ -291,6 +291,8 @@ def _latest_card(indicator_id: str, frame: pd.DataFrame | None = None, category:
         value_text = format_number(latest["count"]) if counted else format_number(latest["value"], unit_digits(unit))
         period_text = str(latest["period"])
         notes = [] if counted else _card_notes(rows, str(unit))
+    if indicator_id in HOUSING_CARD_INDICATORS:
+        notes = ["France hors Alsace, Moselle et Mayotte", *notes]
     percent = not rows.empty and str(unit).startswith("% ")
     label = label or (f"{category} — {indicator['label'].lower()}" if category else french_text(indicator["label"]))
     children = [

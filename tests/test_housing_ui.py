@@ -1,5 +1,6 @@
 """The « Logement » page (housing PRD, M4): prices, property tax, comparison, home cards."""
 
+import json
 import unittest
 
 import pandas as pd
@@ -7,6 +8,28 @@ from dash import Patch
 
 from france_dashboard import housing_page as page
 from france_dashboard import routing
+
+def apply_patch(figure: dict, update: Patch) -> dict:
+    """Apply the Assign operations of a Dash Patch, as the browser does."""
+    for operation in update.to_plotly_json()["operations"]:
+        assert operation["operation"] == "Assign", operation
+        *path, last = operation["location"]
+        target = figure
+        for key in path:
+            target = target[key]
+        target[last] = operation["params"]["value"]
+    return figure
+
+
+def drawn(figure: dict) -> tuple:
+    """What the visitor sees: the two traces, the annotations, the title and the summary."""
+    keys = ("locations", "z", "text", "showscale", "zmin", "zmax", "name")
+    traces = tuple(tuple((key, str(trace.get(key))) for key in keys) for trace in figure["data"])
+    layout = figure["layout"]
+    annotations = json.dumps(layout.get("annotations"), sort_keys=True)
+    return (traces, annotations, layout["title"]["text"], layout["meta"]["summary"],
+            str(figure["data"][1]["colorbar"]["title"]["text"]))
+
 
 COLORS = {"blue": "#135c8c", "muted": "#586b7c", "line": "#d9e1e7"}
 
@@ -38,7 +61,8 @@ def data():
     rows.append({**price("housing_house_median_price", "DEP-48", 1.0, 12, "2024", name="Lozère"),
                  "value": None, "value_lower": None, "value_upper": None, "status": "suppressed"})
     for geography in ("FR", "FRANCE-DVF", "DEP-75"):
-        for period, owner, rate in (("2022", 100.0, 100.0), ("2023", 110.5, 103.2), ("2024", 115.8, 104.1)):
+        shift = 1.0 if geography == "FRANCE-DVF" else 0.0  # the comparison must read the DVF scope
+        for period, owner, rate in (("2022", 100.0, 100.0), ("2023", 110.5 + shift, 103.2), ("2024", 115.8 + shift, 104.1)):
             rows += [tax("housing_tfpb_owner_index", geography, period, owner, "Paris" if geography == "DEP-75" else "France"),
                      tax("housing_tfpb_rate_index", geography, period, rate)]
         rows.append(tax("housing_tfpb_average_rate", geography, "2024", 40.3, "Paris" if geography == "DEP-75" else None))
@@ -66,18 +90,33 @@ class PricePageTests(unittest.TestCase):
         export = page.price_download_rows(self.data, "house", "median", "2024")
         self.assertIn("FRANCE-DVF", set(export["geography_id"]))
 
-    def test_map_shows_metropolitan_values_and_hatches_nothing_as_zero(self):
+    def test_map_greys_every_department_without_a_value(self):
         figure = page.build_price_map(self.data, "house", "median", "2024")
-        uncovered, values = figure.data
-        self.assertEqual(sorted(uncovered.locations), ["57", "67", "68"])
-        self.assertEqual(sorted(values.locations), ["23", "75"])  # overseas and suppressed are not drawn
+        grey, values = figure.data
+        self.assertEqual(sorted(values.locations), ["23", "75"])  # overseas departments are in the table
         self.assertNotIn(0, list(values.z))
-        self.assertLessEqual(values.zmax, max(values.z))
+        self.assertEqual(len(grey.locations) + len(values.locations), 96)  # no department left undrawn
+        reasons = dict(zip(grey.locations, grey.text))
+        self.assertIn("Moselle (57)", reasons["57"])
+        self.assertIn(page.UNCOVERED_TEXT, reasons["67"])
+        self.assertIn(page.SUPPRESSED_TEXT, reasons["48"])  # Lozère, under 30 sales
+        self.assertIn("Aucune donnée", reasons["01"])
+        self.assertNotEqual(page.GREY, values.colorscale[0][1])
+        self.assertIn("ODbL", str(figure.layout.annotations))
+        self.assertIn("€", figure.layout.meta["summary"])
 
-    def test_selection_changes_only_patch_the_map(self):
-        update = page.patch_price_map(self.data, "apartment", "median", "2024")
-        self.assertIsInstance(update, Patch)
-        self.assertNotIn("geojson", str(update.to_plotly_json()))
+    def test_patch_gives_the_same_map_as_a_fresh_build(self):
+        empty = pd.DataFrame()
+        selections = ((self.data, "apartment", "median", "2024"), (self.data, "house", "median", "2022"),
+                      (empty, "house", "median", ""), (self.data, "house", "median", "2024"))
+        current = page.build_price_map(empty, "house", "median", "").to_plotly_json()  # demo Gold: no housing rows
+        for frame, kind, measure, year in selections:
+            with self.subTest(kind=kind, year=year, empty=frame.empty):
+                update = page.patch_price_map(frame, kind, measure, year)
+                self.assertNotIn("geojson", str(update.to_plotly_json()))
+                current = apply_patch(current, update)
+                self.assertEqual(drawn(current), drawn(page.build_price_map(frame, kind, measure, year).to_plotly_json()))
+        self.assertEqual(len(current["data"]), 2)
 
     def test_boundaries_stay_light(self):
         boundaries = page.metropolitan_boundaries()
@@ -93,7 +132,10 @@ class PricePageTests(unittest.TestCase):
     def test_empty_data_explains_itself(self):
         empty = pd.DataFrame()
         self.assertEqual(page.price_years(empty), [])
-        self.assertIn("Prix médian", page.build_price_map(empty, "house", "median", "").layout.title.text)
+        figure = page.build_price_map(empty, "house", "median", "")
+        self.assertIn("Prix médian", figure.layout.title.text)
+        self.assertEqual(len(figure.data), 2)  # so a later selection can be patched in
+        self.assertIn("disponibles", figure.layout.annotations[0].text)
         self.assertIn("disponibles", str(page.price_headline(empty, "house", "median", "")))
 
 
@@ -114,6 +156,21 @@ class TaxPageTests(unittest.TestCase):
         self.assertEqual(page.tax_geographies(self.data)[0], ("FR", "France"))
 
 
+class PartialDataTests(unittest.TestCase):
+    def test_gaps_never_produce_a_figure(self):
+        frame = data()
+        no_rate = frame[~(frame["indicator_id"].eq("housing_tfpb_rate_index") & frame["period"].eq("2024"))]
+        self.assertIn("disponibles", str(page.tax_note(no_rate, "FR")))
+        gap = frame[~(frame["indicator_id"].eq("hicp_inflation_rate") & frame["period"].eq("2023"))]
+        hicp = page.comparison_series(gap)["Prix à la consommation (IPCH)"]
+        self.assertEqual(hicp["period"].tolist(), ["2022"])  # 2024 is not chained across the gap
+        no_mean = frame.assign(value=frame["value"].where(~frame["indicator_id"].eq("housing_house_mean_price")))
+        self.assertNotIn("moyenne", str(page.price_headline(no_mean, "house", "median", "2024")))
+
+    def test_region_table_names_what_dvf_does_not_cover(self):
+        self.assertIn("Grand Est, Mayotte", str(page.price_table(data(), "house", "median", "2024", "REG")))
+
+
 class ComparisonTests(unittest.TestCase):
     def test_series_start_at_100_in_2022(self):
         series = page.comparison_series(data())
@@ -123,6 +180,8 @@ class ComparisonTests(unittest.TestCase):
             self.assertAlmostEqual(rows.loc[rows["period"].eq("2022"), "value"].iloc[0], 100.0)
         hicp = series["Prix à la consommation (IPCH)"].set_index("period")["value"]
         self.assertAlmostEqual(hicp["2024"], 100 * 1.057 * 1.023)
+        tax_line = series["Taxe foncière, bien inchangé"].set_index("period")["value"]
+        self.assertAlmostEqual(tax_line["2024"], 116.8)  # FRANCE-DVF, not FR
         figure = page.build_comparison_figure(data())
         self.assertEqual({trace.yaxis or "y" for trace in figure.data}, {"y"})  # one axis only (PRD P4)
 

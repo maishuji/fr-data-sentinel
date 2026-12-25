@@ -39,8 +39,17 @@ on a Raspberry Pi.
 - The map is sent once; changing the type, measure or year patches its
   values only (about 15 KB instead of 260 KB).
 - Alsace-Moselle is drawn in grey, not hatched: Plotly choropleths have no
-  fill pattern. The subtitle, the hover text and a table row say « non
-  couvert par DVF ». Departments under 30 sales would also be grey.
+  fill pattern. The grey (`#8c959d`) has about 3:1 contrast with the
+  lightest blue, so it never reads as the cheapest department. Every
+  metropolitan department without a value is grey too: not covered, under
+  30 sales, or no row. Its hover names the department and the reason. The
+  subtitle and a table row (department or region level) say « non couvert
+  par DVF ».
+- The map always has two traces, even with no housing data (the demo), so
+  that every selection can be patched in; with no value it shows the
+  empty-data message.
+- The boundary attribution is drawn on the map, so it stays on a
+  downloaded image.
 - Overseas departments are not drawn; they are in the ranking and the table,
   as this ADR allows.
 - The colour range runs from the 5th to the 95th percentile, so Paris and a

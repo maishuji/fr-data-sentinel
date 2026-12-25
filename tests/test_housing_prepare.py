@@ -2,6 +2,7 @@
 # pylint: disable=too-many-arguments,too-many-positional-arguments
 
 import hashlib
+import os
 import io
 import json
 import tempfile
@@ -14,15 +15,15 @@ from openpyxl import Workbook
 
 from france_dashboard.housing_pipeline import DEPARTMENTS, DVF_COLUMNS
 from france_dashboard.housing_prepare import (
-    FRANCE_DVF_ID, PUBLISHED_COEFFICIENTS, _xlsx_rows, build_housing_silver, commune_tax, continuity_2021,
-    department_geography, load_housing_series, price_aggregates, retained_sales, revaluation_coefficients,
+    FRANCE_DVF_ID, PUBLISHED_COEFFICIENTS, _price_row, _xlsx_rows, build_housing_silver, commune_tax,
+    continuity_2021, department_geography, housing_gold_rows, input_fingerprint, load_housing_series, price_aggregates, retained_sales, revaluation_coefficients,
     tax_aggregates, validate_housing_observations,
 )
 
 # November HICP for France, index 2015 = 100 (source audit, section 3).
 NOVEMBER_HICP = {2016: 100.55, 2017: 101.80, 2018: 104.00, 2019: 105.27, 2020: 105.50,
                  2021: 109.09, 2022: 116.81, 2023: 121.32, 2024: 123.36, 2025: 124.33}
-REAL_SILVER = Path("data/silver/housing/prices.csv")
+REAL_SILVER = Path(os.environ.get("HOUSING_SILVER_DIR", "data/silver/housing")) / "prices.csv"
 
 
 def _workbook_bytes(rows):
@@ -200,6 +201,16 @@ def price_row(**overrides):
     return row
 
 
+class PriceRowTests(unittest.TestCase):
+    def test_price_per_m2_is_suppressed_on_its_own_count(self):
+        record = {"kind": "house", "year": 2024, "geography_id": "DEP-01", "geography_name": "Ain",
+                  "n": 40, "median": 1.0, "q1": 1.0, "q3": 1.0, "mean": 1.0,
+                  "n_m2": 20, "median_m2": float("nan"), "q1_m2": float("nan"), "q3_m2": float("nan")}
+        self.assertEqual(_price_row(record, "median", {})["status"], "published")
+        per_m2 = _price_row(record, "median_m2", {})
+        self.assertEqual((per_m2["status"], per_m2["value"], per_m2["value_lower"]), ("suppressed", "", ""))
+
+
 class QualityCheckTests(unittest.TestCase):
     def check(self, *rows):
         validate_housing_observations(pd.DataFrame(list(rows)))
@@ -215,7 +226,7 @@ class QualityCheckTests(unittest.TestCase):
             "missing values": price_row(value=None),
             "suppressed with a value": price_row(status="suppressed", count=10),
             "partial semester": price_row(period="2026-S1"),
-            "FRANCE scope": price_row(geography_id="FRANCE"),
+            "France scope": price_row(geography_id="FR"),
         }
         for label, row in cases.items():
             with self.subTest(label), self.assertRaises(ValueError):
@@ -263,6 +274,8 @@ class SilverBuildTests(unittest.TestCase):
             prices = pd.read_csv(silver / "housing" / "prices.csv")
             self.assertNotIn("value", prices.columns)  # no sale-level column
             self.assertEqual(set(prices["n"]), {40, 52, 12})
+            # Under 30 sales, Silver keeps the count only.
+            self.assertTrue(prices.loc[prices["n"].eq(12), ["median", "mean", "q1", "q3"]].isna().all().all())
             stamp = (silver / "housing" / "prices.csv").stat().st_mtime_ns
             build_housing_silver(bronze, silver)
             self.assertEqual((silver / "housing" / "prices.csv").stat().st_mtime_ns, stamp)
@@ -273,6 +286,25 @@ class SilverBuildTests(unittest.TestCase):
             self.assertEqual(set(dep02["status"]), {"suppressed"})
             owner = rows[rows["indicator_id"].eq("housing_tfpb_owner_index") & rows["geography_id"].eq("DEP-01")]
             self.assertEqual(owner.set_index("period").loc["2022", "value"], 100.0)
+
+    def test_leftover_silver_is_not_used_without_its_bronze(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bronze, silver = Path(directory, "bronze"), Path(directory, "silver")
+            self.write_bronze(bronze)
+            self.assertTrue(housing_gold_rows(bronze, silver))
+            self.assertEqual(housing_gold_rows(Path(directory, "other-bronze"), silver), [])
+
+    def test_incomplete_housing_bronze_is_skipped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bronze = Path(directory, "bronze")
+            self.write_bronze(bronze)
+            manifest = json.loads((bronze / "manifest.json").read_text(encoding="utf-8"))
+            del manifest["sources"]["dgfip_dvf"]["files"]["2022"]
+            (bronze / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertIsNone(build_housing_silver(bronze, Path(directory, "silver")))
+
+    def test_the_cache_key_covers_the_rules(self):
+        self.assertIn("code", input_fingerprint({}))
 
     def test_missing_housing_sources_build_nothing(self):
         with tempfile.TemporaryDirectory() as directory:

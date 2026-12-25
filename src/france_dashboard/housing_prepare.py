@@ -60,7 +60,7 @@ CONTINUITY_MIN_SHARE = 0.99
 # Communes present in every tax year must carry most of the 2022 base.
 TAX_MIN_BASE_COVERAGE = 0.995
 
-FRANCE_ID, FRANCE_NAME = "FRANCE", "France"
+FRANCE_ID, FRANCE_NAME = "FR", "France"
 FRANCE_DVF_ID, FRANCE_DVF_NAME = "FRANCE-DVF", "France hors Alsace, Moselle et Mayotte"
 
 PRICE_INDICATORS = {
@@ -122,7 +122,9 @@ def housing_inputs(raw_root: Path) -> dict[str, dict[str, Any]] | None:
     missing = [f"DVF {year}" for year in PRICE_YEARS if str(year) not in dvf_files]
     missing += [f"REI {year}" for year in (2020, 2021, *TAX_YEARS) if str(year) not in rei_files]
     if missing:
-        raise ValueError("Housing Bronze is incomplete: " + ", ".join(missing))
+        print("Housing skipped, Bronze is incomplete: " + ", ".join(missing)
+              + ". Run `make housing-data`.")
+        return None
     inputs = {f"{DVF_SOURCE_ID}/{year}": dvf_files[str(year)] for year in PRICE_YEARS}
     inputs.update({f"{REI_SOURCE_ID}/{year}": rei_files[str(year)] for year in (2020, 2021, *TAX_YEARS)})
     inputs[BOUNDARIES_SOURCE_ID] = sources[BOUNDARIES_SOURCE_ID]
@@ -133,7 +135,10 @@ def housing_inputs(raw_root: Path) -> dict[str, dict[str, Any]] | None:
 
 
 def input_fingerprint(inputs: dict[str, dict[str, Any]]) -> dict[str, str]:
-    return {key: str(entry.get("sha256", "")) for key, entry in sorted(inputs.items())}
+    """Input checksums plus this module's own checksum: a rule change rebuilds Silver."""
+    fingerprint = {key: str(entry.get("sha256", "")) for key, entry in sorted(inputs.items())}
+    fingerprint["code"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    return fingerprint
 
 
 # --- Geography -------------------------------------------------------------------------------
@@ -197,18 +202,24 @@ def retained_sales(lines: pd.DataFrame) -> pd.DataFrame:
 
 
 def _price_measures(sales: pd.DataFrame) -> dict[str, Any]:
+    """Counts always; statistics only from 30 sales, so no file can hold one sale's price.
+
+    Quartiles use pandas' default linear interpolation.
+    """
     values = sales["value"]
     per_m2 = (values / sales["surface"])[sales["surface"] > 0]
+    nan = float("nan")
+    enough, enough_m2 = len(values) >= MIN_SALES, len(per_m2) >= MIN_SALES
     return {
         "n": int(len(values)),
-        "median": float(values.median()),
-        "q1": float(values.quantile(0.25)),
-        "q3": float(values.quantile(0.75)),
-        "mean": float(values.mean()),
+        "median": float(values.median()) if enough else nan,
+        "q1": float(values.quantile(0.25)) if enough else nan,
+        "q3": float(values.quantile(0.75)) if enough else nan,
+        "mean": float(values.mean()) if enough else nan,
         "n_m2": int(len(per_m2)),
-        "median_m2": float(per_m2.median()) if len(per_m2) else float("nan"),
-        "q1_m2": float(per_m2.quantile(0.25)) if len(per_m2) else float("nan"),
-        "q3_m2": float(per_m2.quantile(0.75)) if len(per_m2) else float("nan"),
+        "median_m2": float(per_m2.median()) if enough_m2 else nan,
+        "q1_m2": float(per_m2.quantile(0.25)) if enough_m2 else nan,
+        "q3_m2": float(per_m2.quantile(0.75)) if enough_m2 else nan,
     }
 
 
@@ -424,6 +435,7 @@ def tax_aggregates(tax: dict[int, pd.DataFrame], coefficients: dict[int, float],
                 "weighted_rate": rate,
                 "average_rate": float(100 * current["amount"].sum() / current["base"].sum()),
                 "communes": int(len(current)),
+                "stable_communes": int(len(stable_weights)),
                 "base": float(current["base"].sum()),
                 "amount": float(current["amount"].sum()),
             })
@@ -482,6 +494,17 @@ def build_housing_silver(raw_root: Path, silver_root: Path, force: bool = False)
         partial.write_text(content, encoding="utf-8")
         partial.replace(target / name)
     return manifest
+
+
+def housing_gold_rows(raw_root: Path, silver_root: Path) -> list[dict[str, Any]]:
+    """Build Silver if needed and return its Gold rows; none when Bronze lacks the sources.
+
+    Silver left by an earlier build is never used without the Bronze inputs
+    that produced it.
+    """
+    if build_housing_silver(raw_root, silver_root) is None:
+        return []
+    return load_housing_series(silver_root)
 
 
 # --- Gold rows -------------------------------------------------------------------------------
@@ -543,7 +566,7 @@ def _tax_row(record: dict[str, Any], measure: str, provenance: dict[str, Any]) -
         "value": round(float(record[measure]), 3),
         "unit": "%" if measure == "average_rate" else f"indice base 100 en {TAX_BASE_YEAR}",
         "count_unit": "communes",
-        "count": int(record["communes"]),
+        "count": int(record["communes"] if measure == "average_rate" else record["stable_communes"]),
         "measure_type": "rate" if measure == "average_rate" else "index",
         "source_id": REI_SOURCE_ID,
         "source_release": provenance.get("source_release", ""),
@@ -564,7 +587,7 @@ def load_housing_series(silver_root: Path) -> list[dict[str, Any]]:
         return []
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("schema") != SILVER_SCHEMA:
-        raise ValueError("Housing Silver has an unknown schema: rebuild it with `make housing-silver`")
+        raise ValueError("Housing Silver has an unknown schema: rebuild it with `make prepare-data`")
     provenance = manifest["provenance"]
     rows = []
     for record in pd.read_csv(target / "prices.csv", dtype={"geography_id": str}).to_dict(orient="records"):

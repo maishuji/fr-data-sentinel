@@ -112,3 +112,4 @@ Details and caveats for each domain are in [Data coverage](docs/data-coverage.md
 
 The code is released under the [MIT License](LICENSE).
 The data is not: each source keeps its own licence (for example the Licence Ouverte 2.0, the Eurostat reuse policy or CC BY 4.0). The licence of every source is declared in the [source registry](src/france_dashboard/sources.py), copied into the Bronze manifest at fetch time, and listed for the demo extract in [demo/README.md](demo/README.md).
+The department boundaries used by the housing map are under the ODbL; see [their notice](src/france_dashboard/geo/NOTICE.md).

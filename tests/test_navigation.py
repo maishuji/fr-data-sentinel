@@ -75,9 +75,9 @@ def send(pathname, search="", changed=("url.pathname",), family="existing", **co
 
 
 class RoutingTests(unittest.TestCase):
-    def test_navigation_has_nine_tabs_in_reading_order(self):
+    def test_navigation_has_ten_tabs_in_reading_order(self):
         self.assertEqual([page.label for page in routing.PAGES], [
-            "Accueil", "Économie", "Niveau de vie", "Société", "Population", "Sécurité", "Opinions",
+            "Accueil", "Économie", "Niveau de vie", "Logement", "Société", "Population", "Sécurité", "Opinions",
             "International et comparaisons", "Sources et méthodes",
         ])
         self.assertEqual(set(dashboard.BLOCK_BUILDERS), set(routing.BLOCKS))
@@ -184,11 +184,11 @@ class OverviewTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_ten_cards_link_to_the_section_that_shows_their_series(self):
+    def test_twelve_cards_link_to_the_section_that_shows_their_series(self):
         page = dashboard._overview_page()  # pylint: disable=protected-access
         links = [item for item in components(page) if getattr(item, "className", "") == "fdv-card"]
         expected = [(key, section) for _, cards in dashboard.OVERVIEW_THEMES for key, _, _, section in cards]
-        self.assertEqual(len(links), 10)
+        self.assertEqual(len(links), 12)
         for link, (indicator_id, section) in zip(links, expected):
             path, _, query = link.href.partition("?")
             route = routing.resolve(path, query, CHOICES)

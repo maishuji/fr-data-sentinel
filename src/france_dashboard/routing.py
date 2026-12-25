@@ -49,6 +49,11 @@ PAGES = (
         Section("logement", "Coût du logement"),
         Section("aides-sociales", "Aides sociales (RSA)", "rsa-profile-dimension"),
     )),
+    Page("logement", "Logement", (
+        Section("prix", "Prix de vente", "housing-kind"),
+        Section("taxe-fonciere", "Taxe foncière", "housing-tax-geography"),
+        Section("prix-et-taxe", "Prix et taxe"),
+    )),
     Page("societe", "Société", (
         Section("esperance-de-vie", "Espérance de vie"),
         Section("education", "Niveau d’études", "attainment-indicator"),

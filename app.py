@@ -31,6 +31,7 @@ from france_dashboard.series_page import add_discontinuity_markers, build_series
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
 from france_dashboard.social_assistance_page import RSA_PROFILE_DIMENSIONS, build_rsa_covered_figure, build_rsa_profile_figure, rsa_covered_summary, rsa_source_note, social_assistance_layout, social_assistance_rows  # noqa: E402
 from france_dashboard.education_page import build_education_figure, education_layout, education_national_summary, education_source_note  # noqa: E402
+from france_dashboard import housing_page  # noqa: E402
 from france_dashboard.filosofi_page import INDICATORS as FILOSOFI_INDICATORS, build_filosofi_figure, filosofi_layout, filosofi_national_summary, filosofi_rows, filosofi_source_note  # noqa: E402
 from france_dashboard.religion_page import build_religion_figure, religion_export_rows, religion_layout, religion_source_note, religion_summary, religion_table  # noqa: E402
 from france_dashboard.religion_snapshot import ons_religion_rows, pew_no_religion_rows, teo2_affiliation_rows  # noqa: E402
@@ -107,6 +108,8 @@ SERIES_SECTIONS = {
         "", {"housing_cost_overburden_rate": "Taux de surcharge"},
     ),
 }
+SERIES_SEE_ALSO = {"housing-cost": ("prix de vente et taxe foncière (page Logement)", ("logement", "prix"))}
+HOUSING_CARD_INDICATORS = {"housing_house_median_price", "housing_apartment_median_price"}
 # Overview cards by theme: indicator, short label, page, section.
 OVERVIEW_THEMES = (
     ("Économie", (
@@ -118,6 +121,10 @@ OVERVIEW_THEMES = (
     ("Niveau de vie", (
         ("at_risk_of_poverty_rate", "Risque de pauvreté (enquête)", "niveau-de-vie", "pauvrete"),
         ("housing_cost_overburden_rate", "Surcharge des coûts du logement", "niveau-de-vie", "logement"),
+    )),
+    ("Logement", (
+        ("housing_house_median_price", "Prix médian des maisons vendues", "logement", "prix"),
+        ("housing_apartment_median_price", "Prix médian des appartements vendus", "logement", "prix"),
     )),
     ("Société", (
         ("life_expectancy_birth_total", "Espérance de vie à la naissance", "societe", "esperance-de-vie"),
@@ -266,6 +273,10 @@ def _card_notes(rows: pd.DataFrame, unit: str) -> list[str]:
 def _latest_card(indicator_id: str, frame: pd.DataFrame | None = None, category: str | None = None, label: str = "", href: str = ""):
     """Show the latest national value; with ``href`` the whole card is a link."""
     source = DATA if frame is None else frame
+    if indicator_id in HOUSING_CARD_INDICATORS and not source.empty:
+        # The national price covers France without Alsace, Moselle and Mayotte (DVF).
+        source = source[source["indicator_id"].eq(indicator_id) & source["geography_id"].eq(housing_page.FRANCE_DVF)]
+        source = source.assign(geography_id="FR")
     if category is not None and not source.empty:
         source = source[source["category"].eq(category)]
     indicator = INDICATORS[indicator_id]
@@ -347,6 +358,15 @@ def _options(labels: dict[str, str]) -> list[dict[str, str]]:
     return [{"label": label, "value": value} for value, label in labels.items()]
 
 
+def _card_route_value(indicator_id: str) -> str:
+    """Value of the target section's main control that a home card opens."""
+    if indicator_id == HOMICIDE_RATE_INDICATOR:
+        return "Homicides"
+    if indicator_id in HOUSING_CARD_INDICATORS:
+        return "apartment" if "apartment" in indicator_id else "house"
+    return indicator_id
+
+
 def _overview_page():
     if DATA.empty:
         return empty_state("du tableau de bord")
@@ -355,8 +375,7 @@ def _overview_page():
             [
                 html.H3(theme, id=f"theme-{routing.slugify(theme)}", className="fdv-theme-title"),
                 *(
-                    _latest_card(indicator_id, label=label, href=_page_href(
-                        page, section, "Homicides" if indicator_id == HOMICIDE_RATE_INDICATOR else indicator_id))
+                    _latest_card(indicator_id, label=label, href=_page_href(page, section, _card_route_value(indicator_id)))
                     for indicator_id, label, page, section in cards
                 ),
             ],
@@ -416,10 +435,12 @@ def _economy_page():
 def _series_section(key: str):
     """Build a section whose chart has no control."""
     heading, introduction, title, names = SERIES_SECTIONS[key]
+    see_also = SERIES_SEE_ALSO.get(key)
     return html.Div([
         panel([
             html.H2(heading, style={"marginTop": 0}),
             html.P(french_text(introduction), style={"color": COLORS["muted"], "maxWidth": "960px", "lineHeight": "1.55", "marginBottom": 0}),
+            *([html.P(["Voir aussi : ", dcc.Link(see_also[0], href=_page_href(*see_also[1]))], className="fdv-see-also")] if see_also else []),
         ]),
         panel(graph(f"{key}-chart", build_series_figure(DATA, INDICATORS, names, title)), marginTop="16px"),
         source_panel(_source_note(next(iter(names))), ("Télécharger les données (CSV)", f"{key}-download-button", f"{key}-download")),
@@ -650,6 +671,8 @@ def _route_choices() -> routing.Choices:
             ("education_primary_age_foreign_share", "education_lower_secondary_age_foreign_share"), "education_primary_age_foreign_share"),
         ("securite", "faits-enregistres"): categories(SAFETY_INDICATOR),
         ("securite", "nationalite"): categories("recorded_safety_nationality"),
+        ("logement", "prix"): ids(housing_page.KINDS, "house"),
+        ("logement", "taxe-fonciere"): ids((code for code, _ in housing_page.tax_geographies(DATA)), housing_page.TAX_FRANCE),
         ("opinions", "enquetes"): ids(SURVEY_INDICATORS, SURVEY_INDICATORS[0]),
         ("international", "series-francaises"): ids(COMPARISON_INDICATORS, "real_gdp_per_capita"),
         ("sources", "disponibilite"): ids((option["value"] for option in availability_area_options()), "crime_and_linkage"),
@@ -668,6 +691,10 @@ BLOCK_BUILDERS = {
     ("niveau-de-vie", "pauvrete"): lambda: _series_section("poverty-trend"),
     ("niveau-de-vie", "logement"): lambda: _series_section("housing-cost"),
     ("niveau-de-vie", "aides-sociales"): lambda: social_assistance_layout(DATA, panel, COLORS, INDICATORS),
+    ("logement", "prix"): lambda: housing_page.price_layout(DATA, COLORS, html.Span([
+        "Voir aussi : ", dcc.Link("surcharge des coûts du logement (page Niveau de vie)", href=_page_href("niveau-de-vie", "logement"))])),
+    ("logement", "taxe-fonciere"): lambda: housing_page.tax_layout(DATA, COLORS),
+    ("logement", "prix-et-taxe"): lambda: housing_page.comparison_layout(DATA, COLORS),
     ("societe", "esperance-de-vie"): lambda: _series_section("life-expectancy"),
     ("societe", "education"): _attainment_section,
     ("population", "immigration"): _migration_page,
@@ -829,10 +856,62 @@ for graph_id in (
     "economy-chart", "attainment-chart", "education-nationality-chart", "filosofi-chart", "religion-chart", "survey-chart",
     "rsa-covered-chart", "rsa-profile-chart", "migration-chart", "crime-chart", "crime-nationality-chart",
     "international-chart", "availability-chart", "comparison-chart",
+    "housing-map", "housing-ranking", "housing-tax-chart", "housing-rate-chart", "housing-compare-chart",
 ):
     app.clientside_callback(
         ClientsideFunction("fdv", "chartSummary"), Output(f"{graph_id}-summary", "children"), Input(graph_id, "figure"),
     )
+
+
+@app.callback(
+    Output("housing-map", "figure"),
+    Output("housing-ranking", "figure"),
+    Output("housing-table", "children"),
+    Output("housing-headline", "children"),
+    Input("housing-kind", "value"),
+    Input("housing-measure", "value"),
+    Input("housing-year", "value"),
+    Input("housing-level", "value"),
+    prevent_initial_call=False,
+)
+@described
+def update_housing_prices(kind, measure, year, level):
+    kind, measure, level = kind or "house", measure or "median", level or "DEP"
+    year = year or (housing_page.price_years(DATA) or [""])[-1]
+    return (
+        housing_page.patch_price_map(DATA, kind, measure, year),
+        housing_page.build_price_ranking(DATA, kind, measure, year, level),
+        housing_page.price_table(DATA, kind, measure, year, level),
+        housing_page.price_headline(DATA, kind, measure, year),
+    )
+
+
+@app.callback(Output("housing-download", "data"), Input("housing-download-button", "n_clicks"),
+              State("housing-kind", "value"), State("housing-measure", "value"), State("housing-year", "value"),
+              prevent_initial_call=True)
+def download_housing_prices(_clicks, kind, measure, year):
+    rows = housing_page.price_download_rows(DATA, kind or "house", measure or "median", year or "")
+    return dcc.send_data_frame(rows.to_csv, f"logement-prix-{kind}-{measure}-{year}.csv", index=False)
+
+
+@app.callback(Output("housing-tax-chart", "figure"), Output("housing-tax-note", "children"),
+              Input("housing-tax-geography", "value"))
+@described
+def update_housing_tax(geography_id):
+    geography_id = geography_id or housing_page.TAX_FRANCE
+    return housing_page.build_tax_figure(DATA, geography_id), housing_page.tax_note(DATA, geography_id)
+
+
+@app.callback(Output("housing-tax-download", "data"), Input("housing-tax-download-button", "n_clicks"),
+              prevent_initial_call=True)
+def download_housing_tax(_clicks):
+    return dcc.send_data_frame(housing_page.tax_download_rows(DATA).to_csv, "logement-taxe-fonciere.csv", index=False)
+
+
+@app.callback(Output("housing-compare-download", "data"), Input("housing-compare-download-button", "n_clicks"),
+              prevent_initial_call=True)
+def download_housing_comparison(_clicks):
+    return dcc.send_data_frame(housing_page.comparison_download_rows(DATA).to_csv, "logement-prix-et-taxe.csv", index=False)
 
 
 @app.callback(Output("economy-chart", "figure"), Output("economy-source-note", "children"), Input("economy-indicator", "value"))

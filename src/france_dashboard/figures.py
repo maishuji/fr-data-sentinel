@@ -367,10 +367,15 @@ def figure_summary(figure) -> str:
     if figure.data[-1].type == "choropleth":
         # A map: name the extremes of the coloured areas, read from their hover text.
         trace = figure.data[-1]
+        if meta.get("subtitle"):
+            parts.append(_plain(meta["subtitle"]).rstrip(".") + ".")
+        if trace.colorbar.title.text:
+            parts.append(f"Échelle{NARROW_SPACE}: {_plain(trace.colorbar.title.text).rstrip('.')}.")
         areas = [(_plain(str(text).split("<br>", 1)[0]), float(value)) for text, value in zip(trace.text or (), trace.z or ())]
         if areas:
             low, high = min(areas, key=lambda area: area[1]), max(areas, key=lambda area: area[1])
             parts.append(f"{len(areas)} zones, de {format_number(low[1])} ({low[0]}) à {format_number(high[1])} ({high[0]}).")
+        parts.extend(_plain(note.text) for note in figure.layout.annotations)
         return " ".join(parts)
     if meta.get("subtitle"):
         parts.append(_plain(meta["subtitle"]).rstrip(".") + ".")

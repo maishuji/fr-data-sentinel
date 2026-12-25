@@ -17,7 +17,7 @@ from dash import Patch, dcc, html
 
 from .components import EMPTY_MESSAGE, control, control_grid, graph, panel, source_panel
 from .figures import (
-    COLORWAY, NARROW_SPACE, SUBTITLE_TAG, SUBTITLE_WIDTH, TITLE_WIDTH, add_line, base_figure, empty_figure,
+    COLORS, COLORWAY, NARROW_SPACE, SUBTITLE_TAG, SUBTITLE_WIDTH, TITLE_WIDTH, add_line, base_figure, empty_figure,
     figure_summary, format_number, hover_template, wrap_text, year_axis,
 )
 
@@ -26,6 +26,13 @@ BOUNDARIES_PATH = GEO_DIR / "departements-1000m-2026.geojson"
 BOUNDARIES_ATTRIBUTION = "Contours administratifs 2026 (Etalab, d’après IGN ADMIN EXPRESS), ODbL"
 UNCOVERED = ("57", "67", "68", "976")
 UNCOVERED_TEXT = "Non couvert par DVF (Livre foncier d’Alsace-Moselle, Mayotte)"
+SUPPRESSED_TEXT = "Moins de 30 ventes : non publié"
+GREY_MEANING = "non couvert par DVF, moins de 30 ventes ou sans donnée"
+# Neutral grey at about 3:1 against the lightest blue, so an uncovered area never reads as the cheapest.
+GREY = "#8c959d"
+ATTRIBUTION = {"text": f"Fond de carte : {BOUNDARIES_ATTRIBUTION}", "x": 1, "y": 0, "xref": "paper",
+               "yref": "paper", "xanchor": "right", "yanchor": "bottom", "showarrow": False,
+               "font": {"size": 10, "color": "#5f6b76"}}
 FRANCE_DVF = "FRANCE-DVF"
 LOW_SALES = 100
 
@@ -130,17 +137,16 @@ def metropolitan_boundaries() -> dict:
         if code.startswith(("97", "98")):
             continue
         geometry = feature["geometry"]
-        features.append({"type": "Feature", "id": code, "properties": {"code": code},
+        features.append({"type": "Feature", "id": code, "properties": {"code": code, "nom": feature["properties"]["nom"]},
                          "geometry": {"type": geometry["type"], "coordinates": _rounded(geometry["coordinates"])}})
     return {"type": "FeatureCollection", "features": features}
 
 
 def _map_title(kind: str, measure: str, year: str, values: list[float]) -> tuple[str, str]:
     title = f"{MEASURES[measure]} des {KINDS[kind].lower()} par département, {year}"
-    subtitle = "Gris : non couvert par DVF ou moins de 30 ventes"
+    subtitle = f"Gris : {GREY_MEANING}"
     if values:
-        subtitle = (f"Teinte la plus foncée : {_amount(_scale(values)[1], measure)} et plus · "
-                    + "gris : non couvert par DVF ou moins de 30 ventes")
+        subtitle = f"Teinte la plus foncée : {_amount(_scale(values)[1], measure)} et plus · gris : {GREY_MEANING}"
     return title, subtitle
 
 
@@ -151,68 +157,87 @@ def _scale(values: list[float]) -> tuple[float, float]:
 
 
 def _map_values(data: pd.DataFrame, kind: str, measure: str, year: str):
+    """Coloured departments, then grey ones (not covered, under 30 sales or no row) with their reason."""
     rows = price_rows(data, kind, measure, year, "DEP")
-    codes = [feature["id"] for feature in metropolitan_boundaries()["features"]]
     by_code = {str(row["geography_id"])[4:]: row for _, row in rows.iterrows()} if not rows.empty else {}
-    locations, values, text = [], [], []
-    for code in codes:
+    shown = {"locations": [], "z": [], "text": []}
+    grey = {"locations": [], "z": [], "text": []}
+    for feature in metropolitan_boundaries()["features"]:
+        code, name = feature["id"], feature["properties"]["nom"]
         row = by_code.get(code)
         if code in UNCOVERED or row is None or pd.isna(row["value"]):
+            reason = (UNCOVERED_TEXT if code in UNCOVERED else SUPPRESSED_TEXT if row is not None
+                      else "Aucune donnée pour cette sélection")
+            grey["locations"].append(code)
+            grey["z"].append(0)
+            grey["text"].append(f"<b>{name} ({code})</b><br>{reason}")
             continue
-        locations.append(code)
-        values.append(float(row["value"]))
+        shown["locations"].append(code)
+        shown["z"].append(float(row["value"]))
         note = " · moins de 100 ventes" if row["count"] < LOW_SALES else ""
-        text.append(f"<b>{row['geography_name']} ({code})</b><br>{_amount(row['value'], measure)}"
-                    f"<br>{format_number(row['count'])} ventes{note}<br>Écart interquartile : "
-                    f"{_amount(row['value_lower'], measure)} – {_amount(row['value_upper'], measure)}")
-    return locations, values, text
+        shown["text"].append(f"<b>{row['geography_name']} ({code})</b><br>{_amount(row['value'], measure)}"
+                             f"<br>{format_number(row['count'])} ventes{note}<br>Écart interquartile : "
+                             f"{_amount(row['value_lower'], measure)} – {_amount(row['value_upper'], measure)}")
+    return shown, grey
+
+
+def _empty_annotations(values: list[float]) -> list[dict]:
+    if values:
+        return []
+    return [{"text": wrap_text(EMPTY_MESSAGE, TITLE_WIDTH), "x": 0.5, "y": 0.5, "xref": "paper", "yref": "paper",
+             "showarrow": False, "font": {"color": COLORS["muted"], "size": 15}, "bgcolor": "rgba(255,255,255,0.85)"}]
+
+
+def _map_summary(title: str, subtitle: str, measure: str, shown: dict, annotations: list[dict]) -> str:
+    figure = go.Figure(go.Choropleth(locations=shown["locations"], z=shown["z"], text=shown["text"],
+                                     colorbar={"title": {"text": _unit(measure)}}))
+    figure.update_layout(meta={"title": title, "subtitle": subtitle}, annotations=annotations)
+    return figure_summary(figure)
 
 
 def build_price_map(data: pd.DataFrame, kind: str, measure: str, year: str):
-    """The full map: boundaries, uncovered departments and values. Sent once."""
-    locations, values, text = _map_values(data, kind, measure, year)
-    title, subtitle = _map_title(kind, measure, year, values)
-    if not locations:
-        return empty_figure(title, EMPTY_MESSAGE)
+    """The full map: boundaries, grey departments and values. Sent once; always two traces so it can be patched."""
+    shown, grey = _map_values(data, kind, measure, year)
+    title, subtitle = _map_title(kind, measure, year, shown["z"])
     boundaries = metropolitan_boundaries()
+    zmin, zmax = _scale(shown["z"]) if shown["z"] else (0, 1)
     figure = go.Figure()
     figure.add_trace(go.Choropleth(
-        geojson=boundaries, locations=[code for code in UNCOVERED if code.isdigit() and len(code) == 2],
-        z=[0, 0, 0], colorscale=[[0, "#d9e1e7"], [1, "#d9e1e7"]], showscale=False,
-        marker={"line": {"color": "#ffffff", "width": 0.6}}, name="Non couvert",
-        hovertemplate=f"<b>%{{location}}</b><br>{UNCOVERED_TEXT}<extra></extra>",
+        geojson=boundaries, **grey, colorscale=[[0, GREY], [1, GREY]], showscale=False,
+        marker={"line": {"color": "#ffffff", "width": 0.6}}, name="Gris", hovertemplate="%{text}<extra></extra>",
     ))
     figure.add_trace(go.Choropleth(
-        geojson=boundaries, locations=locations, z=values, text=text, hovertemplate="%{text}<extra></extra>",
-        zmin=_scale(values)[0], zmax=_scale(values)[1],
-        colorscale=[[0, "#e8f1f7"], [0.5, "#5b9cc6"], [1, COLORWAY[0]]],
+        geojson=boundaries, **shown, hovertemplate="%{text}<extra></extra>", zmin=zmin, zmax=zmax,
+        colorscale=[[0, "#e8f1f7"], [0.5, "#5b9cc6"], [1, COLORWAY[0]]], showscale=bool(shown["z"]),
         marker={"line": {"color": "#ffffff", "width": 0.6}}, name=MEASURES[measure],
         colorbar={"title": {"text": _unit(measure)}, "thickness": 12, "len": 0.7, "tickformat": ",.0f"},
     ))
     base_figure(figure, title, subtitle, value_axis=None, height=520)
     figure.update_geos(fitbounds="locations", visible=False, projection_type="mercator")
-    figure.update_layout(margin={"l": 0, "r": 0, "b": 0})
+    annotations = _empty_annotations(shown["z"])
+    figure.update_layout(margin={"l": 0, "r": 0, "b": 0}, annotations=[*annotations, ATTRIBUTION])
+    figure.layout.meta["summary"] = _map_summary(title, subtitle, measure, shown, annotations)
     return figure
 
 
 def patch_price_map(data: pd.DataFrame, kind: str, measure: str, year: str):
     """Change only the values, title and colour bar of the map already in the page."""
-    locations, values, text = _map_values(data, kind, measure, year)
-    title, subtitle = _map_title(kind, measure, year, values)
+    shown, grey = _map_values(data, kind, measure, year)
+    title, subtitle = _map_title(kind, measure, year, shown["z"])
     update = Patch()
-    if values:
-        update["data"][1]["zmin"], update["data"][1]["zmax"] = _scale(values)
-    update["data"][1]["locations"] = locations
-    update["data"][1]["z"] = values
-    update["data"][1]["text"] = text
+    for index, trace in enumerate((grey, shown)):
+        for key, value in trace.items():
+            update["data"][index][key] = value
+    update["data"][1]["zmin"], update["data"][1]["zmax"] = _scale(shown["z"]) if shown["z"] else (0, 1)
+    update["data"][1]["showscale"] = bool(shown["z"])
     update["data"][1]["name"] = MEASURES[measure]
     update["data"][1]["colorbar"]["title"]["text"] = _unit(measure)
+    annotations = _empty_annotations(shown["z"])
+    update["layout"]["annotations"] = [*annotations, ATTRIBUTION]
     update["layout"]["title"]["text"] = f"{wrap_text(title, TITLE_WIDTH)}<br>{SUBTITLE_TAG}{wrap_text(subtitle, SUBTITLE_WIDTH)}</span>"
     update["layout"]["meta"]["title"] = title
     update["layout"]["meta"]["subtitle"] = subtitle
-    summary = go.Figure(go.Choropleth(locations=locations, z=values, text=text))
-    summary.update_layout(meta={"title": title})
-    update["layout"]["meta"]["summary"] = figure_summary(summary)
+    update["layout"]["meta"]["summary"] = _map_summary(title, subtitle, measure, shown, annotations)
     return update
 
 
@@ -227,7 +252,7 @@ def build_price_ranking(data: pd.DataFrame, kind: str, measure: str, year: str, 
     rows = rows.sort_values("value")
     labels = rows["geography_name"].astype(str)
     figure = go.Figure(go.Bar(
-        x=rows["value"], y=labels, orientation="h", marker={"color": COLORWAY[0]},
+        x=rows["value"], y=labels, orientation="h", marker={"color": COLORWAY[0]}, name=MEASURES[measure],
         customdata=list(zip(rows["count"].map(format_number), rows["value_lower"].map(lambda value: _amount(value, measure)),
                             rows["value_upper"].map(lambda value: _amount(value, measure)))),
         hovertemplate=hover_template("%{y}", ("Valeur", f"%{{x:,.0f}}{NARROW_SPACE}{_unit(measure)}"),
@@ -255,8 +280,8 @@ def price_table(data: pd.DataFrame, kind: str, measure: str, year: str, level: s
         ])
         for _, row in rows.iterrows()
     ]
-    if level == "DEP":
-        body.append(html.Tr([html.Td("Bas-Rhin, Haut-Rhin, Moselle, Mayotte"), html.Td(UNCOVERED_TEXT, colSpan=5)]))
+    uncovered = "Bas-Rhin, Haut-Rhin, Moselle, Mayotte" if level == "DEP" else "Grand Est, Mayotte"
+    body.append(html.Tr([html.Td(uncovered), html.Td(UNCOVERED_TEXT, colSpan=5)]))
     return html.Div(html.Table([html.Thead(header), html.Tbody(body)], className="fdv-table"), className="fdv-table-scroll")
 
 
@@ -268,7 +293,7 @@ def price_headline(data: pd.DataFrame, kind: str, measure: str, year: str):
     if measure == "median":
         means = _rows(data, MEAN_INDICATORS[kind])
         means = means[means["period"].astype(str).eq(str(year)) & means["geography_id"].eq(FRANCE_DVF)]
-        mean = None if means.empty else means.iloc[0]["value"]
+        mean = None if means.empty or pd.isna(means.iloc[0]["value"]) else means.iloc[0]["value"]
     details = [f"{format_number(row['count'])} ventes",
                f"la moitié entre {_amount(row['value_lower'], measure)} et {_amount(row['value_upper'], measure)}"]
     if mean is not None:
@@ -330,7 +355,10 @@ def tax_note(data: pd.DataFrame, geography_id: str):
     year = str(last["period"])
     used = coefficients[pd.to_numeric(coefficients["period"], errors="coerce").between(int(BASE_YEAR) + 1, int(year))]
     revaluation = float(used["value"].prod()) if not used.empty else 1.0
-    rate_factor = float(rates.iloc[-1]["value"]) / 100
+    same_year = rates[rates["period"].astype(str).eq(year)]
+    if same_year.empty or len(used) != int(year) - int(BASE_YEAR):
+        return html.P(EMPTY_MESSAGE)
+    rate_factor = float(same_year.iloc[0]["value"]) / 100
     return html.P([
         f"De {BASE_YEAR} à {year}, pour un bien dont rien n’a changé, la taxe a été multipliée par ",
         html.Strong(format_number(last["value"] / 100, 3)), " : ",
@@ -350,7 +378,7 @@ def build_rate_ranking(data: pd.DataFrame, year: str | None = None):
     rows = rows[rows["period"].astype(str).eq(year) & rows["geography_id"].astype(str).str.startswith("DEP-")]
     rows = rows.sort_values("value")
     figure = go.Figure(go.Bar(
-        x=rows["value"], y=rows["geography_name"], orientation="h", marker={"color": COLORWAY[3]},
+        x=rows["value"], y=rows["geography_name"], orientation="h", marker={"color": COLORWAY[3]}, name="Taux moyen",
         hovertemplate=hover_template("%{y}", ("Taux moyen", f"%{{x:.1f}}{NARROW_SPACE}%")),
     ))
     base_figure(figure, f"{title}, {year}", "Produit de la taxe / base nette, toutes collectivités ; un taux "
@@ -374,7 +402,7 @@ def _indexed(rows: pd.DataFrame) -> pd.DataFrame:
     rows["_year"] = pd.to_numeric(rows["period"], errors="coerce")
     rows = rows.sort_values("_year")
     base = rows.loc[rows["period"].astype(str).eq(BASE_YEAR), "value"]
-    if base.empty or not base.iloc[0]:
+    if base.empty or pd.isna(base.iloc[0]) or not base.iloc[0]:
         return rows.iloc[0:0]
     rows["value"] = 100 * rows["value"] / float(base.iloc[0])
     return rows
@@ -395,6 +423,9 @@ def comparison_series(data: pd.DataFrame) -> dict[str, pd.DataFrame]:
         hicp = hicp[hicp["geography_id"].eq("FR")].copy()
         hicp["_year"] = pd.to_numeric(hicp["period"], errors="coerce")
         hicp = hicp[hicp["_year"] >= int(BASE_YEAR)].sort_values("_year")
+        # Chain only consecutive years: a gap would silently join two years.
+        consecutive = hicp["_year"].diff().fillna(1).eq(1).cummin()
+        hicp = hicp[consecutive & hicp["value"].notna()]
         if not hicp.empty and hicp["_year"].iloc[0] == int(BASE_YEAR):
             factors = (1 + hicp["value"] / 100).tolist()
             levels, level = [], 100.0
@@ -463,7 +494,9 @@ def price_layout(data: pd.DataFrame, colors: dict[str, str], see_also=None):
         html.Div(price_headline(data, "house", "median", year), id="housing-headline", style={"marginTop": "16px"}),
         html.Div([
             html.Div(panel(graph("housing-map", build_price_map(data, "house", "median", year))), className="fdv-housing-map"),
-            html.Div(panel(graph("housing-ranking")), className="fdv-housing-side"),
+            # The ranking scrolls beside the map on wide screens: focusable so the keyboard can scroll it.
+            html.Div(panel(graph("housing-ranking")), className="fdv-housing-side", tabIndex="0",
+                     role="region", **{"aria-label": "Classement, défilant"}),
         ], className="fdv-housing-grid"),
         panel(html.Div(id="housing-table"), marginTop="16px"),
         source_panel(
@@ -506,7 +539,7 @@ def tax_layout(data: pd.DataFrame, colors: dict[str, str]):
 def comparison_layout(data: pd.DataFrame, colors: dict[str, str]):
     return html.Div([
         _intro("Prix et taxe foncière depuis 2022", (
-            "Les deux séries partent de 100 en 2022, sur les mêmes départements, avec l’inflation pour repère. "
+            "Les séries partent de 100 en 2022, sur les mêmes départements, avec l’inflation pour repère. "
             "Une évolution commune ne prouve pas que l’une cause l’autre : la taxe dépend de valeurs locatives "
             "fixées en 1970, pas du prix de marché."), colors),
         panel(graph("housing-compare-chart", build_comparison_figure(data)), marginTop="16px"),

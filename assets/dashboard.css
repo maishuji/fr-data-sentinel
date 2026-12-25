@@ -475,9 +475,15 @@ a.fdv-card .fdv-card-label,
     align-items: start;
 }
 
-.fdv-housing-side .fdv-panel {
+.fdv-housing-side {
     max-height: 760px;
     overflow-y: auto;
+    border-radius: 8px;
+}
+
+.fdv-housing-side:focus-visible {
+    outline: 3px solid #135c8c;
+    outline-offset: 2px;
 }
 
 .fdv-headline-value {
@@ -516,6 +522,11 @@ a.fdv-card .fdv-card-label,
 }
 
 @media (max-width: 640px) {
+    .fdv-housing-side {
+        max-height: none;
+        overflow-y: visible;
+    }
+
     .fdv-container {
         padding-right: 10px;
         padding-left: 10px;

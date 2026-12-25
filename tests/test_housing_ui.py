@@ -27,7 +27,7 @@ def drawn(figure: dict) -> tuple:
     traces = tuple(tuple((key, str(trace.get(key))) for key in keys) for trace in figure["data"])
     layout = figure["layout"]
     annotations = json.dumps(layout.get("annotations"), sort_keys=True)
-    return (traces, annotations, layout["title"]["text"], layout["meta"]["summary"],
+    return (traces, annotations, layout["title"]["text"], layout["margin"]["t"], layout["meta"]["summary"],
             str(figure["data"][1]["colorbar"]["title"]["text"]))
 
 
@@ -164,6 +164,10 @@ class PartialDataTests(unittest.TestCase):
         gap = frame[~(frame["indicator_id"].eq("hicp_inflation_rate") & frame["period"].eq("2023"))]
         hicp = page.comparison_series(gap)["Prix à la consommation (IPCH)"]
         self.assertEqual(hicp["period"].tolist(), ["2022"])  # 2024 is not chained across the gap
+        missing = frame.assign(value=frame["value"].where(
+            ~(frame["indicator_id"].eq("hicp_inflation_rate") & frame["period"].eq("2023"))))
+        hicp = page.comparison_series(missing)["Prix à la consommation (IPCH)"]
+        self.assertEqual(hicp["period"].tolist(), ["2022"])  # nor across a missing value
         no_mean = frame.assign(value=frame["value"].where(~frame["indicator_id"].eq("housing_house_mean_price")))
         self.assertNotIn("moyenne", str(page.price_headline(no_mean, "house", "median", "2024")))
 

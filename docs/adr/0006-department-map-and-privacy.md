@@ -31,3 +31,20 @@ on a Raspberry Pi.
 - **Commune map:** many communes have fewer than 30 sales a year, and it
   raises the re-identification risk.
 - **100 m boundaries:** 2.75 MB for no visible gain at department scale.
+
+## Implementation notes (M4, 2026-12-25)
+- The boundary file is committed in `src/france_dashboard/geo/` with its
+  ODbL notice. The app keeps the 96 metropolitan departments and rounds the
+  coordinates to 0.01° (about 1 km): 258 KB in the figure.
+- The map is sent once; changing the type, measure or year patches its
+  values only (about 15 KB instead of 260 KB).
+- Alsace-Moselle is drawn in grey, not hatched: Plotly choropleths have no
+  fill pattern. The subtitle, the hover text and a table row say « non
+  couvert par DVF ». Departments under 30 sales would also be grey.
+- Overseas departments are not drawn; they are in the ranking and the table,
+  as this ADR allows.
+- The colour range runs from the 5th to the 95th percentile, so Paris and a
+  few other departments do not flatten the others; the subtitle gives the
+  value of the darkest shade.
+- The table sits under the map and the ranking; on wide screens the map and
+  the ranking are side by side.

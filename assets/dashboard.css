@@ -466,6 +466,55 @@ a.fdv-card .fdv-card-label,
     line-height: 1.5;
 }
 
+/* Logement: map and ranking side by side when there is room. */
+.fdv-housing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: 16px;
+    margin-top: 16px;
+    align-items: start;
+}
+
+.fdv-housing-side .fdv-panel {
+    max-height: 760px;
+    overflow-y: auto;
+}
+
+.fdv-headline-value {
+    margin: 5px 0;
+    color: #135c8c;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.fdv-see-also {
+    color: #586b7c;
+    font-size: 14px;
+}
+
+.fdv-table-scroll {
+    overflow-x: auto;
+}
+
+.fdv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.fdv-table th,
+.fdv-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #d9e1e7;
+    text-align: left;
+}
+
+.fdv-table td:nth-child(n+2):nth-child(-n+5),
+.fdv-table th:nth-child(n+2):nth-child(-n+5) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 640px) {
     .fdv-container {
         padding-right: 10px;

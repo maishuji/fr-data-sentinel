@@ -364,6 +364,14 @@ def figure_summary(figure) -> str:
     parts = [title.rstrip(".") + "."]
     if not figure.data:
         return " ".join([*parts, *(_plain(note.text) for note in figure.layout.annotations)])
+    if figure.data[-1].type == "choropleth":
+        # A map: name the extremes of the coloured areas, read from their hover text.
+        trace = figure.data[-1]
+        areas = [(_plain(str(text).split("<br>", 1)[0]), float(value)) for text, value in zip(trace.text or (), trace.z or ())]
+        if areas:
+            low, high = min(areas, key=lambda area: area[1]), max(areas, key=lambda area: area[1])
+            parts.append(f"{len(areas)} zones, de {format_number(low[1])} ({low[0]}) à {format_number(high[1])} ({high[0]}).")
+        return " ".join(parts)
     if meta.get("subtitle"):
         parts.append(_plain(meta["subtitle"]).rstrip(".") + ".")
     axis = figure.layout.xaxis if figure.data[0].type == "bar" and figure.data[0].orientation == "h" else figure.layout.yaxis

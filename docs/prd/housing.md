@@ -80,8 +80,8 @@ of cause and effect between price and tax.
 |---|---|---|
 | M0 | Source audit | Merged (PR #19). |
 | M1 | PRD and ADRs | Merged (PR #21). |
-| M2 | Fetch and Bronze: DVF releases, REI 2020–2025, boundaries, HICP | Strict validators; manifest provenance checked like the RSA and population sources; tests on fixtures. |
-| M3 | Silver and Gold: price and tax indicators, quality checks D9 | Gold rows reproduce the 2024 audit figures; checks fail on the bad fixtures. |
+| M2 | Fetch and Bronze: DVF releases, REI 2020–2025, boundaries, HICP | Merged (PR #22). |
+| M3 | Silver and Gold: price and tax indicators, quality checks D9 | Gold rows reproduce the 2024 audit figures; checks fail on the bad fixtures. Results in the ADR 0003 and 0004 implementation notes. |
 | M4 | Page `logement` with its three sections and the home cards | Smoke test, layout checked at 1366 px and 390 px. |
 | M5 | Docs, demo and catalogue | Indicator catalogue, data coverage, sources page; demo holds department aggregates only. |
 | M6 (later) | Notaires-Insee price index for the long-term trend | Labelled as an index, never mixed with DVF price levels. |

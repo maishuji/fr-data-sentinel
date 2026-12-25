@@ -99,6 +99,25 @@ make refresh-housing-data  # download everything again, even unchanged releases
   (no re-identification, no indexing). It must never be copied into Gold, the
   demo or git.
 
+`make prepare-data` turns them into aggregates when they are present
+(`src/france_dashboard/housing_prepare.py`, housing PRD milestone M3):
+
+- **Silver:** `data/silver/housing/` holds `prices.csv` (counts, medians,
+  quartiles and means of retained sales by year, kind and France / region /
+  department), `tax.csv` (owner-burden index, voted-rate index and average
+  TFPB rate), `coefficients.csv` and a `manifest.json` with the input
+  checksums and the results of the checks. No file holds a single sale.
+- **Speed:** the first build takes about 5 minutes, mostly to stream the REI
+  workbooks of 2020 to 2022. Later runs reuse the Silver files until a Bronze
+  checksum changes.
+- **Checks that stop the build (PRD D9):** a computed revaluation coefficient
+  that differs from the published value; the 2021 continuity test (at least
+  99 % of communes within 0.05 point); price rows for Alsace, Moselle,
+  Mayotte or their regions; a published price row with fewer than 30 sales;
+  a partial semester used as a year.
+- Without the housing sources, `make prepare-data` builds everything else and
+  the Gold table has no housing rows.
+
 When a section says that its data is unavailable, the Gold table has no rows for it.
 Fetch the missing source with `--source`, run `make prepare-data`, then restart
 the app. The app itself shows visitors no commands.

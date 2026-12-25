@@ -20,6 +20,7 @@ from .catalog import INDICATORS, REGIONS
 from .education_pipeline import load_pisa_series, load_taiwan_moe_completion, load_uis_series
 from .education_nationality_pipeline import load_education_nationality_series
 from .filosofi_pipeline import load_filosofi_series
+from .housing_prepare import build_housing_silver, load_housing_series, validate_housing_observations
 from .demography_pipeline import load_demography_series, parse_jsonstat_series
 from .drees_pipeline import load_drees_series
 from .international_pipeline import load_international_series
@@ -913,6 +914,11 @@ def prepare_data(
         )
     if rsa:
         tables.append(pd.DataFrame(rsa))
+    # Housing: aggregates are rebuilt only when a Bronze input changed (slow REI workbooks).
+    build_housing_silver(raw_root, silver_root)
+    housing = load_housing_series(silver_root)
+    if housing:
+        tables.append(pd.DataFrame(housing))
 
     if not tables:
         raise FileNotFoundError(
@@ -927,6 +933,7 @@ def prepare_data(
     validate_observations(normalized)
     validate_context_observations(normalized)
     validate_international_observations(normalized)
+    validate_housing_observations(normalized)
     serialized = normalized.to_csv(index=False).encode("utf-8")
     dataset_version = hashlib.sha256(serialized).hexdigest()[:16]
     build_metadata = {

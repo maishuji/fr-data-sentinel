@@ -28,7 +28,8 @@ UNCOVERED = ("57", "67", "68", "976")
 UNCOVERED_TEXT = "Non couvert par DVF (Livre foncier d’Alsace-Moselle, Mayotte)"
 SUPPRESSED_TEXT = "Moins de 30 ventes : non publié"
 GREY_MEANING = "non couvert par DVF, moins de 30 ventes ou sans donnée"
-# Neutral grey at about 3:1 against the lightest blue, so an uncovered area never reads as the cheapest.
+# Neutral grey, 2.7:1 against the lightest blue so an uncovered area never reads as the cheapest; it has the
+# lightness of the mid blue, so hue, the hover and the subtitle tell them apart.
 GREY = "#8c959d"
 ATTRIBUTION = {"text": f"Fond de carte : {BOUNDARIES_ATTRIBUTION}", "x": 1, "y": 0, "xref": "paper",
                "yref": "paper", "xanchor": "right", "yanchor": "bottom", "showarrow": False,
@@ -143,7 +144,7 @@ def metropolitan_boundaries() -> dict:
 
 
 def _map_title(kind: str, measure: str, year: str, values: list[float]) -> tuple[str, str]:
-    title = f"{MEASURES[measure]} des {KINDS[kind].lower()} par département, {year}"
+    title = f"{MEASURES[measure]} des {KINDS[kind].lower()} par département" + (f", {year}" if year else "")
     subtitle = f"Gris : {GREY_MEANING}"
     if values:
         subtitle = f"Teinte la plus foncée : {_amount(_scale(values)[1], measure)} et plus · gris : {GREY_MEANING}"
@@ -235,6 +236,8 @@ def patch_price_map(data: pd.DataFrame, kind: str, measure: str, year: str):
     annotations = _empty_annotations(shown["z"])
     update["layout"]["annotations"] = [*annotations, ATTRIBUTION]
     update["layout"]["title"]["text"] = f"{wrap_text(title, TITLE_WIDTH)}<br>{SUBTITLE_TAG}{wrap_text(subtitle, SUBTITLE_WIDTH)}</span>"
+    # The title space depends on its line count: take it from the same layout a fresh build would get.
+    update["layout"]["margin"]["t"] = base_figure(go.Figure(), title, subtitle, value_axis=None, height=520).layout.margin.t
     update["layout"]["meta"]["title"] = title
     update["layout"]["meta"]["subtitle"] = subtitle
     update["layout"]["meta"]["summary"] = _map_summary(title, subtitle, measure, shown, annotations)
@@ -422,10 +425,9 @@ def comparison_series(data: pd.DataFrame) -> dict[str, pd.DataFrame]:
     if not hicp.empty:
         hicp = hicp[hicp["geography_id"].eq("FR")].copy()
         hicp["_year"] = pd.to_numeric(hicp["period"], errors="coerce")
-        hicp = hicp[hicp["_year"] >= int(BASE_YEAR)].sort_values("_year")
-        # Chain only consecutive years: a gap would silently join two years.
-        consecutive = hicp["_year"].diff().fillna(1).eq(1).cummin()
-        hicp = hicp[consecutive & hicp["value"].notna()]
+        hicp = hicp[(hicp["_year"] >= int(BASE_YEAR)) & hicp["value"].notna()].sort_values("_year")
+        # Chain only consecutive years: a gap or a missing value would silently join two years.
+        hicp = hicp[hicp["_year"].diff().fillna(1).eq(1).cummin()]
         if not hicp.empty and hicp["_year"].iloc[0] == int(BASE_YEAR):
             factors = (1 + hicp["value"] / 100).tolist()
             levels, level = [], 100.0

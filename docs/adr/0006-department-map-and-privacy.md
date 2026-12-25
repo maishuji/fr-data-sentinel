@@ -39,8 +39,9 @@ on a Raspberry Pi.
 - The map is sent once; changing the type, measure or year patches its
   values only (about 15 KB instead of 260 KB).
 - Alsace-Moselle is drawn in grey, not hatched: Plotly choropleths have no
-  fill pattern. The grey (`#8c959d`) has about 3:1 contrast with the
-  lightest blue, so it never reads as the cheapest department. Every
+  fill pattern. The grey (`#8c959d`) has a 2.7:1 contrast with the
+  lightest blue, so it never reads as the cheapest department; it has the
+  lightness of the mid blue, so hue, hover and subtitle tell them apart. Every
   metropolitan department without a value is grey too: not covered, under
   30 sales, or no row. Its hover names the department and the reason. The
   subtitle and a table row (department or region level) say « non couvert

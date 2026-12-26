@@ -16,6 +16,7 @@ and recorded offenses are not all crime.
 | Safety | SSMSI recorded-offense categories with counts and compatible rates; recorded homicide victims per 100,000 inhabitants | Victims and persons “mis en cause” by French/foreign nationality |
 | Social assistance — RSA | Share of the resident population covered by RSA | Covered-person count; adult-beneficiary profiles; ten-year year-end presence and seniority; annual RSA exit share |
 | Living standards and poverty | Filosofi 2 median living standard; poverty rate at 60% of metropolitan median | France métropolitaine, regions and departments; 2023 snapshot |
+| Housing | Median house and apartment prices, and per m²; property tax for an unchanged home; voted-rate index | Mean prices; average tax rate; revaluation coefficient |
 | National context series | Life expectancy at birth; EU-SILC at-risk-of-poverty rate; tertiary attainment (25–34); early leavers (18–24); housing cost overburden | Life expectancy of women and men |
 
 The count series remain available because they answer a different question from
@@ -118,6 +119,47 @@ SSMSI homicide victims recorded in year N, sum of the 18 regions
 - **Scope.** SSMSI includes intentional assaults resulting in death and excludes
   attempts. Eurostat's intentional-homicide series (`crim_off_cat`) is narrower:
   882 victims and 1.28 per 100,000 in 2024, against 976 and 1.43 here.
+
+## Housing indicators
+
+The Logement page (see the [housing PRD](prd/housing.md)) uses DGFiP files
+that are aggregated before they reach Gold: no single sale is kept
+([ADR 0006](adr/0006-department-map-and-privacy.md)). Each indicator's
+contract is in `src/france_dashboard/catalog.py`.
+
+| Indicator | Source | Unit | Values | Scope |
+| --- | --- | --- | --- | --- |
+| `housing_house_median_price`, `housing_apartment_median_price` | DVF | € | 2022–2025 | headline |
+| `housing_house_median_price_m2`, `housing_apartment_median_price_m2` | DVF | €/m² | 2022–2025 | headline |
+| `housing_house_mean_price`, `housing_apartment_mean_price` | DVF | € | 2022–2025 | supporting |
+| `housing_tfpb_owner_index` | REI and HICP | index, 2022 = 100 | 2022–2025 | headline |
+| `housing_tfpb_rate_index` | REI | index, 2022 = 100 | 2022–2025 | headline |
+| `housing_tfpb_average_rate` | REI | % | 2022–2025 | supporting |
+| `housing_revaluation_coefficient` | Eurostat monthly HICP | coefficient | 2022–2026 | supporting |
+
+- **Sales ([ADR 0003](adr/0003-sale-scope-and-aggregation.md)).** Only sales of
+  a single house or a single apartment count, outbuildings and land included;
+  sales of several properties and commercial premises are excluded. Houses
+  and apartments are never pooled. Medians are computed from the pooled sales
+  of each level, never as a median of medians.
+- **Publication threshold.** A France, region or department value is published
+  only from 30 sales; the count and the interquartile range come with it, and
+  fewer than 100 sales are flagged.
+- **Coverage.** DVF does not cover Bas-Rhin, Haut-Rhin and Moselle (land
+  register of Alsace-Moselle) or Mayotte, so the France figure is "France hors
+  Alsace, Moselle et Mayotte" (`FRANCE-DVF`) and Grand Est has no regional
+  price.
+- **Property tax ([ADR 0004](adr/0004-owner-tax-burden-index.md)).** The owner
+  index follows the tax on a home that does not change: cumulative revaluation
+  coefficients since 2023 times the change in the total voted rate. Communes
+  are weighted by their 2022 net base, and those whose boundaries changed are
+  left out. It is not a household's bill, and it excludes the household-waste
+  tax (TEOM).
+- **Revaluation coefficient ([ADR 0007](adr/0007-revaluation-coefficient-from-hicp.md)).**
+  Recomputed from the November HICP as article 1518 bis of the tax code
+  defines it, and checked against the published values.
+- **Not a price index.** A median follows what sells each year; a change in
+  the mix of homes moves it without any change in prices.
 
 ## Education and nationality indicators
 

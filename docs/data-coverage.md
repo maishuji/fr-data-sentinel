@@ -8,9 +8,10 @@ are in [Running and refreshing the dashboard](operations.md).
 
 | Tab | Sections |
 | --- | --- |
-| Accueil | Ten linked cards |
+| Accueil | Linked cards grouped by theme |
 | Économie | One page with five indicators |
 | Niveau de vie | Revenus et pauvreté par territoire; Évolution de la pauvreté; Coût du logement; Aides sociales (RSA) |
+| Logement | Prix de vente; Taxe foncière; Prix et taxe |
 | Société | Espérance de vie; Niveau d’études |
 | Population | Population et immigration; Nationalité des enfants scolarisés |
 | Sécurité | Faits enregistrés; Victimes et mis en cause par nationalité |
@@ -62,6 +63,38 @@ remain available from 2016, and other categories keep their published unit.
 (EU) 2019/1700 [took effect that year](https://ec.europa.eu/eurostat/cache/metadata/EN/lfsi_esms.htm).
 The charts mark 2021 and interrupt the line. The two-series comparison stops
 before that year.
+
+## Housing — DVF and REI
+
+The **Logement** tab answers two questions: what homes sell for, and how
+property tax changed for an owner whose home did not change. Definitions are in
+the [indicator catalogue](indicator-catalog.md#housing-indicators).
+
+- **Prix de vente:** median price and median price per m² of houses and
+  apartments, 2022–2025, for France without Alsace, Moselle and Mayotte, 16
+  regions and the departments DVF covers, overseas ones included. The map shows
+  metropolitan France; overseas departments are in the ranking and the table.
+- **Taxe foncière:** the owner index and the voted-rate index, 2022 = 100, for
+  France and each department, with the share due to the national revaluation;
+  average rate by department.
+- **Prix et taxe:** house and apartment medians, the owner index and the HICP
+  on one axis, 2022 = 100.
+
+What it does not cover:
+
+- Alsace-Moselle and Mayotte prices: DVF does not include them. They appear
+  in grey and are never shown as zero.
+- Communes, and any area with fewer than 30 sales: Gold holds only France,
+  region and department aggregates, and no raw sale reaches git, Gold or the
+  demo.
+- Years before 2022: DVF files cover five years and the comparison starts at
+  the 2022 base. A long-term index is a later milestone.
+- Rents, the household-waste tax and individual tax bills.
+
+Sources: [DVF](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres/)
+under the Licence Ouverte 2.0 and the DGFiP terms of use, [REI](https://www.data.gouv.fr/fr/datasets/impots-locaux-fichier-de-recensement-des-elements-dimposition-a-la-fiscalite-directe-locale-rei-4/)
+under the Licence Ouverte 2.0, and Eurostat's monthly HICP. The choices behind
+them are in the [housing source audit](housing-source-audit.md) (French).
 
 ## International demography
 

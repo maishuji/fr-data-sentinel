@@ -4,8 +4,12 @@
 
 Ce document prépare la future page **Logement** : prix médian des ventes de
 maisons et d'appartements par département, région et France, et évolution de
-la taxe foncière sur les propriétés bâties (TFPB). Il s'agit d'un audit de
-faisabilité (« vague 0 ») : **aucun code applicatif n'est encore écrit**.
+la taxe foncière sur les propriétés bâties (TFPB). Il s'agit de l'audit de
+faisabilité (« vague 0 ») écrit avant le code. **La page est en ligne depuis le
+26 décembre 2026** ; ce qui a été construit est décrit dans le
+[catalogue des indicateurs](indicator-catalog.md#housing-indicators) et la
+[couverture des données](data-coverage.md#housing--dvf-and-rei). Les chiffres
+ci-dessous restent ceux de l'audit.
 
 Dernier contrôle : **18 décembre 2026**. Les fichiers ont été téléchargés dans
 un répertoire temporaire, hors du dépôt. Aucune donnée DVF brute n'est

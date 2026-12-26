@@ -23,6 +23,7 @@ PUBLISHERS = (
     ("unesco", "Institut de statistique de l’UNESCO"),
     ("ssmsi", "SSMSI, ministère de l’Intérieur"),
     ("drees", "Drees"),
+    ("dgfip", "DGFiP"),
     ("insee", "Insee"),
     ("oecd", "OCDE"),
     ("imf", "Fonds monétaire international"),

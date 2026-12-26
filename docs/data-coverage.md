@@ -71,8 +71,8 @@ property tax changed for an owner whose home did not change. Definitions are in
 the [indicator catalogue](indicator-catalog.md#housing-indicators).
 
 - **Prix de vente:** median price and median price per m² of houses and
-  apartments, 2022–2025, for France without Alsace, Moselle and Mayotte, 16
-  regions and the departments DVF covers, overseas ones included. The map shows
+  apartments, 2022–2025, for France without Alsace, Moselle and Mayotte, the regions
+  DVF fully covers (all but Grand Est) and the departments DVF covers, overseas ones included. The map shows
   metropolitan France; overseas departments are in the ranking and the table.
 - **Taxe foncière:** the owner index and the voted-rate index, 2022 = 100, for
   France and each department, with the share due to the national revaluation;

@@ -85,6 +85,16 @@ class DemoFixtureIntegrityTests(unittest.TestCase):
             self.assertTrue(terms["publisher"] and terms["license"])
             self.assertTrue(terms["license_url"].startswith("https://"))
 
+    def test_housing_rows_are_aggregates_only(self):
+        housing = self.frame[self.frame["source_id"].isin(["dgfip_dvf", "dgfip_rei"])]
+        self.assertFalse(housing.empty)
+        national = housing["geography_id"].isin(["FR", "FRANCE-DVF"])
+        detail = housing["geography_id"].str.match(r"(DEP|REG)-(?:[0-9]{2,3}|2[AB])$")
+        self.assertTrue((national | detail).all())
+        self.assertTrue(housing.loc[detail, "period"].eq("2025").all())
+        prices = housing[housing["source_id"].eq("dgfip_dvf") & housing["value"].ne("")]
+        self.assertTrue(pd.to_numeric(prices["count"]).ge(30).all())
+
     def test_every_row_keeps_its_provenance(self):
         for column in ("source_id", "source_release", "retrieved_at", "status", "unit"):
             self.assertFalse(self.frame[column].str.strip().eq("").any(), column)

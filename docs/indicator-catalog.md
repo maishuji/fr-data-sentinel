@@ -127,15 +127,18 @@ that are aggregated before they reach Gold: no single sale is kept
 ([ADR 0006](adr/0006-department-map-and-privacy.md)). Each indicator's
 contract is in `src/france_dashboard/catalog.py`.
 
-| Indicator | Source | Unit | Values | Scope |
-| --- | --- | --- | --- | --- |
-| `housing_house_median_price`, `housing_apartment_median_price` | DVF | € | 2022–2025 | headline |
-| `housing_house_median_price_m2`, `housing_apartment_median_price_m2` | DVF | €/m² | 2022–2025 | headline |
-| `housing_house_mean_price`, `housing_apartment_mean_price` | DVF | € | 2022–2025 | supporting |
-| `housing_tfpb_owner_index` | REI and HICP | index, 2022 = 100 | 2022–2025 | headline |
-| `housing_tfpb_rate_index` | REI | index, 2022 = 100 | 2022–2025 | headline |
-| `housing_tfpb_average_rate` | REI | % | 2022–2025 | supporting |
-| `housing_revaluation_coefficient` | Eurostat monthly HICP | coefficient | 2022–2026 | supporting |
+Units, years and scope (`included` or `supporting`) are in that contract and
+in `data/gold/indicator_catalog.json`; this table only says what each one is.
+
+| Indicator | Source | What it measures |
+| --- | --- | --- |
+| `housing_house_median_price`, `housing_apartment_median_price` | DVF | Median sale price |
+| `housing_house_median_price_m2`, `housing_apartment_median_price_m2` | DVF | Median price per m² of built surface |
+| `housing_house_mean_price`, `housing_apartment_mean_price` | DVF | Mean sale price, for the table and the CSV |
+| `housing_tfpb_owner_index` | REI and HICP | Property tax on an unchanged home, 2022 = 100 |
+| `housing_tfpb_rate_index` | REI | Total voted rate, 2022 = 100 |
+| `housing_tfpb_average_rate` | REI | Tax product over net base |
+| `housing_revaluation_coefficient` | Eurostat monthly HICP | Yearly revaluation of rental values |
 
 - **Sales ([ADR 0003](adr/0003-sale-scope-and-aggregation.md)).** Only sales of
   a single house or a single apartment count, outbuildings and land included;
@@ -151,9 +154,9 @@ contract is in `src/france_dashboard/catalog.py`.
   price.
 - **Property tax ([ADR 0004](adr/0004-owner-tax-burden-index.md)).** The owner
   index follows the tax on a home that does not change: cumulative revaluation
-  coefficients since 2023 times the change in the total voted rate. Communes
-  are weighted by their 2022 net base, and those whose boundaries changed are
-  left out. It is not a household's bill, and it excludes the household-waste
+  coefficients since 2023 times the change in the total voted rate. Only
+  communes present in every year since 2022 count, weighted by their 2022 net
+  base. It is not a household's bill, and it excludes the household-waste
   tax (TEOM).
 - **Revaluation coefficient ([ADR 0007](adr/0007-revaluation-coefficient-from-hicp.md)).**
   Recomputed from the November HICP as article 1518 bis of the tax code

@@ -95,7 +95,7 @@ sequenceDiagram
 | 1 | An address such as `/logement/prix?indicateur=apartment`; `routing.py` maps it to a tab, a section and a value. |
 | 3 | Dash layout with the default figures; static files come from `assets/`. |
 | 4 | `POST /_dash-update-component` with the control values, through the same tunnel. |
-| 6 | Full figures, or a Dash `Patch` for the housing map so its boundaries are sent only once ([ADR 0006](adr/0006-department-map-and-privacy.md)). |
+| 5 | Full figures, or a Dash `Patch` for the housing map so its boundaries are sent only once ([ADR 0006](adr/0006-department-map-and-privacy.md)). |
 
 ## Data build
 
@@ -125,8 +125,8 @@ sequenceDiagram
 | # | Detail |
 | --- | --- |
 | 2 | Each file is recorded in `data/bronze/manifest.json` with its URL, retrieval time, licence and checksum. |
-| 5 | Source-specific parsers, then `quality.py`: schema, duplicate keys, units, ranges and source rules. Housing aggregates are cached in `data/silver/housing/` and keyed on their inputs and code. |
-| 6 | The Gold manifest records a dataset version derived from the content. |
+| 4 | Then source-specific parsers and `quality.py`: schema, duplicate keys, units, ranges and source rules. Housing aggregates are cached in `data/silver/housing/` and keyed on their inputs and code. |
+| 5 | The Gold manifest records a dataset version derived from the content. |
 
 ## Data release to the Pi
 
@@ -140,8 +140,7 @@ sequenceDiagram
     participant R as Pi release store
     participant A as Dash app
     L->>R: Copy Gold and checksums
-    Note over R: Verify the checksums
-    R->>R: Point current at it
+    Note over R: Verify, then switch
     R->>A: Recreate the container
     alt healthy within 120 s
         A-->>L: Serving the new release
@@ -152,9 +151,9 @@ sequenceDiagram
 
 | # | Detail |
 | --- | --- |
-| 1 | Flat copy plus `SHA256SUMS` into a temporary directory; nothing is switched yet. |
-| 3 | `current` moves to the new release and `previous` to the old one; `make rollback-data` switches back later. |
-| 4 | `docker compose up --force-recreate --wait`: the app reads Gold only at startup. |
+| 1 | Flat copy plus `SHA256SUMS` into a temporary directory. Once the checksums match, the copy becomes a release, `current` points at it and `previous` at the old one. |
+| 2 | `docker compose up --force-recreate --wait`: the app reads Gold only at startup. |
+| 4 | `current` points back at the old release. Later, `make rollback-data` does the same on request. |
 
 ## Related pages
 

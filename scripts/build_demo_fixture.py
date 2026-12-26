@@ -36,8 +36,16 @@ _INTERIOR = _terms("Ministère de l’Intérieur — DSED", LICENCE_OUVERTE, LIC
 _SSMSI = _terms("Ministère de l’Intérieur — SSMSI", LICENCE_OUVERTE, LICENCE_OUVERTE_URL)
 _INSEE = _terms("Insee", LICENCE_OUVERTE, INSEE_TERMS_URL)
 _EUROSTAT = _terms("Eurostat", "Eurostat reuse policy (source acknowledgement)", EUROSTAT_TERMS_URL)
+_DGFIP_DVF = _terms(
+    "DGFiP", "Licence Ouverte / Open Licence 2.0 (Etalab) and DGFiP DVF terms of use",
+    "https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres/20201026-172435/conditions-generales-dutilisation-20201016.pdf",
+)
 
 REDISTRIBUTABLE = {
+    # Housing: Gold holds only France, region and department aggregates with n >= 30 (ADR 0006).
+    "dgfip_dvf": _DGFIP_DVF,
+    "dgfip_rei": _terms("DGFiP", LICENCE_OUVERTE, LICENCE_OUVERTE_URL),
+    "eurostat_hicp_monthly_fr": _EUROSTAT,
     "drees_barometer": _DREES,
     "drees_rsa_eniacrams_trajectories": _DREES,
     "drees_rsa_national": _DREES,
@@ -92,6 +100,9 @@ INTERNATIONAL_COUNTRIES = ("FR", "DE", "NL", "SE", "DK", "ES", "IT", "JP", "KR")
 INTERNATIONAL_SOURCES = ("eurostat_demography", "ilostat", "world_bank_wdi")
 INTERNATIONAL_START = "2018"
 SURVEY_START = "2020-01"
+HOUSING_SOURCES = ("dgfip_dvf", "dgfip_rei")
+HOUSING_NATIONAL = ("FR", "FRANCE-DVF")
+HOUSING_DETAIL_PERIOD = "2025"
 SELECTION_RULES = [
     "All rows are kept for redistributable sources unless a rule below applies.",
     f"ssmsi_regional_2025: all categories and years, geographies {', '.join(SAFETY_GEOGRAPHIES)} only.",
@@ -100,6 +111,8 @@ SELECTION_RULES = [
     f"{', '.join(INTERNATIONAL_COUNTRIES)} where the source covers them.",
     "eurostat_demography: GB excluded because Eurostat restricts commercial reuse of data for "
     "countries outside the EU, EFTA and candidate countries.",
+    f"{', '.join(HOUSING_SOURCES)}: France ({', '.join(HOUSING_NATIONAL)}) for every year; regions and "
+    f"departments for {HOUSING_DETAIL_PERIOD} only. No finer geography is ever kept.",
 ]
 
 
@@ -112,6 +125,8 @@ def select_demo_rows(gold: pd.DataFrame) -> pd.DataFrame:
     keep &= ~source.isin(INTERNATIONAL_SOURCES) | (
         geography.isin(INTERNATIONAL_COUNTRIES) & period.ge(INTERNATIONAL_START)
     )
+    detail = geography.str.match(r"(DEP|REG)-[0-9AB]{2,3}$") & period.eq(HOUSING_DETAIL_PERIOD)
+    keep &= ~source.isin(HOUSING_SOURCES) | geography.isin(HOUSING_NATIONAL) | detail
     return gold[keep]
 
 

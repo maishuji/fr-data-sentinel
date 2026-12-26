@@ -21,6 +21,12 @@ exclusion.
   Provence-Alpes-Côte d'Azur; Camme starts in January 2020; international
   series start in 2018 for a subset of countries.
 
+**Logement** has France figures for every year, 2022–2025, so the headline,
+the tax chart and the comparison work for any year. Region and department
+figures are kept for 2025 only: for other years the map is grey and the ranking
+empty. All housing rows are aggregates of at least 30 sales; no single sale is
+in the sample.
+
 In **International et comparaisons**, indicators missing from the sample stay
 listed but cannot be selected. The economy section opens on a World Bank series
 for six countries and the demography section on births. The addiction section
@@ -37,7 +43,8 @@ the code, so they are identical in the demo and in a full run.
 ## Licences
 
 The French administrative and Insee sources are under Licence Ouverte 2.0,
-Eurostat data under its reuse policy, World Bank WDI and ILOSTAT under CC BY 4.0,
+Eurostat data under its reuse policy, DGFiP DVF under the Licence Ouverte 2.0
+and the [DGFiP terms of use](https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres/20201026-172435/conditions-generales-dutilisation-20201016.pdf), World Bank WDI and ILOSTAT under CC BY 4.0,
 and the Taiwan (ROC) HPA series under the Open Government Data License 1.0.
 Links are in `manifest.json`. The publishers do not endorse this extract.
 

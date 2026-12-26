@@ -17,7 +17,8 @@ from scripts.build_demo_fixture import EXCLUDED, REDISTRIBUTABLE, build_demo_fix
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "demo" / "gold"
-MAX_FIXTURE_BYTES = 2_500_000
+# Raised from 2.5 MB for the housing aggregates (housing PRD, M5); keep the demo small.
+MAX_FIXTURE_BYTES = 3_000_000
 
 # Runs in a fresh interpreter because app.py loads its data at import time.
 LOADING_PROBE = """
@@ -36,6 +37,9 @@ points = {
     "social_assistance": app.build_rsa_covered_figure(data, app.INDICATORS, app.COLORS),
     "comparison": app.update_comparison_chart("real_gdp_per_capita", "employment_rate", "Homicides", "FR", "rate")[0],
     "international": app.update_international_view("international_unemployment_rate", ["FR", "DE"], None)[0],
+    "housing_ranking": app.update_housing_prices("house", "median", "2025", "DEP")[1],
+    "housing_tax": app.update_housing_tax("FR")[0],
+    "housing_comparison": app.housing_page.build_comparison_figure(data),
 }
 print(json.dumps({
     "rows": len(data),
@@ -104,6 +108,15 @@ class DemoBuilderTests(unittest.TestCase):
             "value": ["114.60", "1", "2", "3", "4"],
         })
         self.assertEqual(select_demo_rows(gold)["value"].tolist(), ["114.60"])
+
+    def test_housing_keeps_aggregates_only(self):
+        gold = pd.DataFrame({
+            "source_id": ["dgfip_dvf"] * 5 + ["dgfip_rei"] * 2,
+            "geography_id": ["FRANCE-DVF", "DEP-2A", "DEP-75", "REG-11", "COM-75056", "FR", "DEP-974"],
+            "period": ["2022", "2025", "2024", "2025", "2025", "2023", "2025"],
+            "value": ["1", "2", "3", "4", "5", "6", "7"],
+        })
+        self.assertEqual(select_demo_rows(gold)["value"].tolist(), ["1", "2", "4", "6", "7"])
 
     def test_rebuilding_from_the_sample_is_reproducible(self):
         with tempfile.TemporaryDirectory() as temporary:

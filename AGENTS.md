@@ -1,5 +1,12 @@
 # Contribution guidelines
 
+## Working in this repository
+
+- **Commands:** `make demo` (no download), `make test` (offline), `make lint` (Pylint; any message fails). Run both checks before a pull request.
+- **Where things live:** [docs/architecture.md](docs/architecture.md) for the components and flows; [docs/README.md](docs/README.md) for every page, the source of truth of each fact, and which page to update with a change.
+- **Data:** raw source files stay in the git-ignored `data/`. Only aggregates reach Gold or `demo/`; raw DVF never does.
+- **Documentation:** update it in the same pull request as the code, following [Keeping the documentation current](docs/README.md#keeping-the-documentation-current). Design work starts with a PRD and ADRs in `docs/prd/` and `docs/adr/`.
+
 ## Vocabulary and meaning
 
 - Use ordinary vocabulary consistently. Do not alter, narrow, broaden, or obscure a word's meaning to advance a political framing; explain specialized definitions where needed.

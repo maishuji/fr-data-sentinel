@@ -80,7 +80,8 @@ source; it does not keep a second copy that has to be maintained.
 | --- | --- |
 | A tab or section | The Coverage table in the [README](../README.md#coverage) |
 | An indicator | [Indicator catalogue](indicator-catalog.md) and [data coverage](data-coverage.md) |
-| A source or its licence | The source audit of its domain and [demo/README.md](../demo/README.md) if the demo uses it |
+| A source or its licence | The source audit of its domain, [data coverage](data-coverage.md), and [demo/README.md](../demo/README.md) if the demo uses it |
+| Tests, lint or CI | Development / Testing in the [README](../README.md#development--testing) |
 | A command or variable | [Operations](operations.md) and, for the main path, the [README](../README.md) |
 | A component, store or flow | [Architecture](architecture.md) and its diagrams |
 | A decision | A new ADR, or an implementation note in the existing one |

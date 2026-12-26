@@ -24,8 +24,8 @@ exclusion.
 **Logement** has France figures for every year, 2022–2025, so the headline,
 the tax chart and the comparison work for any year. Region and department
 figures are kept for 2025 only: for other years the map is grey and the ranking
-empty. All housing rows are aggregates of at least 30 sales; no single sale is
-in the sample.
+empty. Every price row aggregates at least 30 sales and tax rows aggregate
+communes; no single sale is in the sample.
 
 In **International et comparaisons**, indicators missing from the sample stay
 listed but cannot be selected. The economy section opens on a World Bank series

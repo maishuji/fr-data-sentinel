@@ -19,6 +19,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from france_dashboard.quality import validate_international_observations, validate_observations  # noqa: E402
+from france_dashboard.sources import HOUSING_DATA_GOUV_DOWNLOADS  # noqa: E402
 
 LICENCE_OUVERTE = "Licence Ouverte / Open Licence 2.0 (Etalab)"
 LICENCE_OUVERTE_URL = "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
@@ -38,7 +39,7 @@ _INSEE = _terms("Insee", LICENCE_OUVERTE, INSEE_TERMS_URL)
 _EUROSTAT = _terms("Eurostat", "Eurostat reuse policy (source acknowledgement)", EUROSTAT_TERMS_URL)
 _DGFIP_DVF = _terms(
     "DGFiP", "Licence Ouverte / Open Licence 2.0 (Etalab) and DGFiP DVF terms of use",
-    "https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres/20201026-172435/conditions-generales-dutilisation-20201016.pdf",
+    HOUSING_DATA_GOUV_DOWNLOADS["dgfip_dvf"]["license_url"],
 )
 
 REDISTRIBUTABLE = {
@@ -125,7 +126,7 @@ def select_demo_rows(gold: pd.DataFrame) -> pd.DataFrame:
     keep &= ~source.isin(INTERNATIONAL_SOURCES) | (
         geography.isin(INTERNATIONAL_COUNTRIES) & period.ge(INTERNATIONAL_START)
     )
-    detail = geography.str.match(r"(DEP|REG)-[0-9AB]{2,3}$") & period.eq(HOUSING_DETAIL_PERIOD)
+    detail = geography.str.match(r"(DEP|REG)-(?:[0-9]{2,3}|2[AB])$") & period.eq(HOUSING_DETAIL_PERIOD)
     keep &= ~source.isin(HOUSING_SOURCES) | geography.isin(HOUSING_NATIONAL) | detail
     return gold[keep]
 

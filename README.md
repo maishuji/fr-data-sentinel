@@ -35,7 +35,7 @@ I have my own biases and I choose which indicators to add, so this project is no
 - **Layered data pipeline:** Bronze archives of source files, normalized Silver observations, and a Gold table read by the app.
 - **Provenance:** source URL, retrieval time, licence and SHA-256 for each archived file; source, release and status on each observation; a dataset version derived from the Gold content.
 - **Data-quality checks:** schema, duplicate-key, unit, range and source-specific rules run before publication. A failed build keeps the previous Gold table.
-- **Tests and CI:** unit, pipeline and interface tests, Pylint, a dependency audit with `pip-audit`, and Hadolint for the Dockerfile.
+- **Tests and CI:** offline unit, pipeline, interface and documentation tests, linting and a dependency audit on every pull request ([details](#development--testing)).
 - **Packaging and orchestration:** a hardened Docker image served by gunicorn (read-only, non-root, smoke-tested in CI), Compose, a Helm chart for K3s, Prometheus metrics, and a weekly Airflow DAG. The DAG and the chart have not been validated on a production host.
 
 ### Architecture
@@ -87,8 +87,6 @@ make run    # serves the existing Gold table
 ```
 
 `make run` never rebuilds data; after a download, rebuild with `make prepare-data`. The housing sources (about 1 GB) are fetched only on request with `make housing-data`. Partial downloads, refreshes, Compose and deployment are in [Running and refreshing the dashboard](docs/operations.md).
-
-Every tab, section and main indicator has its own address, such as `/securite?indicateur=vols-avec-armes`, so a view can be shared as a link.
 
 All other documentation is indexed in [docs/README.md](docs/README.md): indicator catalogue, source audits, design records and operations.
 

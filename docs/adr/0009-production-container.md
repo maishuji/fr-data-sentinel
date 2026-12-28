@@ -38,6 +38,9 @@ user data.
   and started as `gunicorn --config gunicorn.conf.py app:server`. Its control
   socket is disabled: it would be created in the read-only home directory, and
   nothing uses it.
+- Each new worker loads the home page once before it serves visitors
+  (2026-12-28). Dash registers its scripts during a worker's first request, and
+  scripts requested meanwhile were refused, which left the page blank.
 - `FRANCE_DASHBOARD_METRICS=off` makes `/metrics` answer 404 (ADR 0012).
 - Prometheus counters are per process; the Helm chart, which scrapes them,
   sets `GUNICORN_WORKERS=1`.

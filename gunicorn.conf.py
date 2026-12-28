@@ -43,3 +43,13 @@ access_log_format = '%(t)s "%(r)s" %(s)s %(b)s %(M)sms'
 # directory and the root filesystem is read-only, so it would only log a
 # warning. Nothing uses it: workers are managed by restarting the container.
 control_socket_disable = True
+
+
+def post_worker_init(worker):
+    """Load the home page once, before this worker serves visitors.
+
+    Dash registers its scripts during a worker's first request. A browser asks
+    for them all at once, so on a new worker some were refused with an error
+    500 and the visitor saw a blank page.
+    """
+    worker.app.wsgi().test_client().get("/")

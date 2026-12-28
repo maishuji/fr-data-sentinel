@@ -24,7 +24,11 @@ preload_app = True
 # The longest callbacks (international comparisons) take well under a second.
 timeout = int(os.environ.get("GUNICORN_TIMEOUT", "60"))
 graceful_timeout = 20
-keepalive = 5
+
+# Must stay above the 90 seconds for which the Cloudflare Tunnel keeps an idle
+# connection to reuse it. If the server closes first, a request sent at that
+# moment is lost and the visitor gets an error 502.
+keepalive = 120
 
 # Recycle workers now and then so a slow leak cannot grow without bound.
 max_requests = 2000

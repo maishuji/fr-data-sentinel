@@ -1,6 +1,8 @@
 import os
+import runpy
 import unittest
 from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
@@ -269,6 +271,11 @@ class DashboardTests(unittest.TestCase):
     def test_gunicorn_entry_point_is_the_flask_server(self):
         import app as dashboard  # pylint: disable=import-outside-toplevel
         self.assertIs(dashboard.server, app.server)
+
+    def test_gunicorn_keeps_idle_connections_longer_than_the_tunnel(self):
+        tunnel_idle_seconds = 90  # cloudflared's default keepAliveTimeout
+        config = runpy.run_path(str(Path(__file__).parents[1] / "gunicorn.conf.py"))
+        self.assertGreater(config["keepalive"], tunnel_idle_seconds)
 
 
 if __name__ == "__main__":

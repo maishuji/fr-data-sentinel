@@ -95,6 +95,20 @@ check /economie 200 '<html lang="fr">'
 check /_dash-layout 200 '"props"'
 check /metrics 404
 
+# The Cloudflare Tunnel reuses connections that were idle for up to 90 seconds.
+# If the server closes one first, a visitor's request can get an error 502.
+if ! docker exec "$name" python -c '
+import http.client, time
+connection = http.client.HTTPConnection("127.0.0.1", 8050, timeout=5)
+for pause in (10, 0):
+    connection.request("GET", "/healthz")
+    connection.getresponse().read()
+    time.sleep(pause)
+'; then
+  echo "FAIL the server closed a connection that was idle for 10 seconds"; exit 1
+fi
+echo "ok   a connection still works after 10 idle seconds"
+
 server="$(docker exec "$name" sh -c 'cat /proc/1/cmdline | tr "\0" " "')"
 case "$server" in
   *gunicorn*) echo "ok   PID 1 is gunicorn" ;;

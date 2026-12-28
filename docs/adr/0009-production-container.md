@@ -41,6 +41,10 @@ user data.
 - Each new worker loads the home page once before it serves visitors
   (2026-12-28). Dash registers its scripts during a worker's first request, and
   scripts requested meanwhile were refused, which left the page blank.
+- Idle connections stay open for 120 seconds (2026-12-28; 5 before). The
+  Cloudflare Tunnel reuses them for up to
+  [90 seconds](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/),
+  and a request sent just as the server closed one failed with an error 502.
 - `FRANCE_DASHBOARD_METRICS=off` makes `/metrics` answer 404 (ADR 0012).
 - Prometheus counters are per process; the Helm chart, which scrapes them,
   sets `GUNICORN_WORKERS=1`.

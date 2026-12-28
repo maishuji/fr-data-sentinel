@@ -154,11 +154,13 @@ scraped, run one worker (`GUNICORN_WORKERS=1`, as the Helm chart does) so
 the series stay consistent; the public deployment turns `/metrics` off.
 
 `scripts/smoke_test_image.sh`, run by CI on every change, starts the image
-with the same settings and `FRANCE_DASHBOARD_METRICS=off`, then checks
+with the same settings and `FRANCE_DASHBOARD_METRICS=off`. It first checks that
+a new worker serves Dash's scripts when a browser asks for them all at once, then
 `/healthz`, two pages, the Dash layout, that `/metrics` answers 404, that the
 server is gunicorn running as a non-root user on a read-only filesystem, and
 that the logs hold no error. With the demo data the container uses about
-140 MB; with the full Gold (12 MB of CSV), about 150 MB.
+205 MB (2026-12-28); with the full Gold (12 MB of CSV), about 150 MB (2026-12-23, before
+each worker loaded the home page at start).
 
 ## Releasing the image
 

@@ -18,19 +18,47 @@ cleanup() {
     echo "--- container logs ---"
     docker logs "$name" 2>&1 | tail -40 || true
   fi
-  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker rm -f "$name" "$name-cold" >/dev/null 2>&1 || true
+  [ -z "${codes:-}" ] || rm -f "$codes"
   exit "$status"
 }
 trap cleanup EXIT
 
-docker run -d --name "$name" \
-  --read-only --tmpfs /tmp:size=64m \
-  --cap-drop ALL --security-opt no-new-privileges:true \
-  --memory 768m \
-  -e FRANCE_DASHBOARD_METRICS=off \
-  -v "$gold:/app/data/gold:ro" \
-  -p "127.0.0.1:${port}:8050" \
-  "$image" >/dev/null
+start() { # container name, optional extra docker arguments
+  local container="$1"
+  shift
+  docker run -d --name "$container" \
+    --read-only --tmpfs /tmp:size=64m \
+    --cap-drop ALL --security-opt no-new-privileges:true \
+    --memory 768m \
+    -e FRANCE_DASHBOARD_METRICS=off \
+    -v "$gold:/app/data/gold:ro" \
+    -p "127.0.0.1:${port}:8050" \
+    "$@" "$image" >/dev/null
+}
+
+# A browser asks a new worker for all of Dash's scripts at once. Each must be
+# served, or the visitor sees a blank page. One worker makes this repeatable.
+start "$name-cold" -e GUNICORN_WORKERS=1
+for _ in $(seq 1 100); do
+  docker logs "$name-cold" 2>&1 | grep -q "Booting worker" && break
+  sleep 0.2
+done
+codes="$(mktemp)"
+for _ in 1 2 3 4 5 6 7 8; do
+  curl -sS --max-time 20 -o /dev/null -w '%{http_code}\n' \
+    "$base/_dash-component-suites/dash/dash-renderer/build/dash_renderer.min.js" >> "$codes" &
+done
+wait
+if [ "$(grep -c '^200$' "$codes")" != 8 ]; then
+  echo "FAIL a new worker refused scripts: $(tr '\n' ' ' < "$codes")"
+  docker logs "$name-cold" 2>&1 | tail -20
+  exit 1
+fi
+echo "ok   a new worker serves every script at once"
+docker rm -f "$name-cold" >/dev/null
+
+start "$name"
 
 echo "Waiting for the health check..."
 for _ in $(seq 1 60); do

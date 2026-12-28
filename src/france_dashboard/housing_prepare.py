@@ -405,7 +405,7 @@ def tax_aggregates(tax: dict[int, pd.DataFrame], coefficients: dict[int, float],
     coverage = float(weights.sum() / base_year["base"].sum())
     if coverage < TAX_MIN_BASE_COVERAGE:
         raise ValueError(f"Communes present in every tax year hold only {coverage:.4f} of the 2022 base")
-    scopes = {FRANCE_ID: (FRANCE_NAME, lambda frame: frame.index == frame.index)}
+    scopes = {FRANCE_ID: (FRANCE_NAME, lambda frame: frame.index.notna())}
     scopes[FRANCE_DVF_ID] = (FRANCE_DVF_NAME, lambda frame: ~frame["department"].isin(DVF_EXCLUDED_DEPARTMENTS))
     for code in sorted(set(base_year["department"]) - REI_EXCLUDED_DEPARTMENTS):
         if code not in geography:

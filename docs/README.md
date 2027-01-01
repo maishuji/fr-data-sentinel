@@ -23,6 +23,7 @@ Pages marked (French) are written in French, like the dashboard.
 | [Architecture](architecture.md) | Context and container views, page view, data build and data release |
 | [Architecture decision records](adr/README.md) | One decision per record, with its status |
 | [Housing PRD](prd/housing.md) | Requirements and milestones of the Logement page |
+| [Economy by sector PRD](prd/economy-sectors.md) | Requirements and milestones of the sector and car industry sections |
 | [Deployment PRD](prd/deployment.md) | Requirements of the Raspberry Pi deployment |
 | [Research roadmap](research-roadmap.md) | Candidate extensions, not yet approved for publication |
 

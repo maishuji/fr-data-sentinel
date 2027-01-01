@@ -698,7 +698,9 @@ BLOCK_BUILDERS = {
     ("economie", "indicateurs"): _economy_page,
     ("economie", "secteurs"): lambda: sectors_page.sectors_layout(DATA, COLORS, html.Span([
         "Voir aussi : ", dcc.Link("industrie, services et agriculture en part du PIB, par pays (page International)",
-                                  href=_page_href("international", "economie"))])),
+                                  href=_page_href("international", "economie")),
+        ". Les chiffres diffèrent : la Banque mondiale rapporte les secteurs au PIB, et son industrie comprend la "
+        "construction, qui est ici une ligne à part."])),
     ("economie", "automobile"): lambda: sectors_page.car_layout(DATA, COLORS),
     ("niveau-de-vie", "territoires"): lambda: filosofi_layout(COLORS),
     ("niveau-de-vie", "pauvrete"): lambda: _series_section("poverty-trend"),
@@ -1381,7 +1383,8 @@ def update_international_view(indicator_id, country_codes, period, year_range=No
             "Voir aussi : ", dcc.Link("secteurs d’activité en part de la valeur ajoutée (page Économie)",
                                       href=_page_href("economie", "secteurs")),
             ". Ces indicateurs de la Banque mondiale rapportent les secteurs au PIB (nomenclature CITI) ; "
-            "la page Économie les rapporte à la valeur ajoutée, d’après Eurostat : les chiffres diffèrent."],
+            "la page Économie les rapporte à la valeur ajoutée, d’après Eurostat, et y sépare la construction de "
+            "l’industrie : les chiffres diffèrent."],
             className="fdv-see-also")])
     return figure, table, note
 

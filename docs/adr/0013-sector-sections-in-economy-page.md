@@ -45,9 +45,12 @@ implementation note).
   links back.
 - `automobile`: the C29 share of value added and of employment for France,
   Germany, Spain and Italy, or France alone (`car-comparison`, default
-  `voisins`); then the monthly index for the last 36 months, with the
-  full-year averages in the note. A value flagged as not published shows
-  "non publié" in the table, not a gap.
+  `voisins`); a table with the C29 amount and the total it is divided by;
+  then the monthly index over the 36 calendar months up to the last published
+  month, with the averages of complete years in the note. The source note
+  gives one Eurostat update date per dataset.
+- A value the source flags as not published leaves a gap in the charts (the
+  line is never drawn across it) and reads "non publié" in the tables.
 - Without Gold data, each section shows an empty chart instead of failing
   (tests in `tests/test_economy_sectors_ui.py`).
 - Layout check on 2027-01-01 with headless Chromium at 1366 px: the top

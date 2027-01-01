@@ -61,9 +61,20 @@ _COLUMNS = ("indicator_id", "period", "geography_id", "geography_name", "categor
 def _rows(data: pd.DataFrame, indicator_id: str) -> pd.DataFrame:
     if data.empty or "indicator_id" not in data:
         return pd.DataFrame(columns=list(_COLUMNS))
-    rows = data[data["indicator_id"].eq(indicator_id)].copy()
+    rows = data[data["indicator_id"].eq(indicator_id)]
+    rows = rows.reindex(columns=list(dict.fromkeys([*rows.columns, *_COLUMNS, "denominator_value"])))
     rows["value"] = pd.to_numeric(rows["value"], errors="coerce")
     return rows
+
+
+def _flagged(row) -> bool:
+    """A missing value the source explains with a flag, shown as « non publié »."""
+    return row is not None and pd.isna(row["value"]) and str(row["status"]) not in {"", "published", "nan", "None"}
+
+
+def _drawn(rows: pd.DataFrame) -> pd.DataFrame:
+    """Rows with a value, plus flagged missing ones: they stay as gaps, never joined across."""
+    return rows[rows["value"].notna() | rows.apply(_flagged, axis=1).astype(bool)] if not rows.empty else rows
 
 
 def _with_segments(rows: pd.DataFrame) -> pd.DataFrame:
@@ -90,11 +101,10 @@ def _sector_values(data: pd.DataFrame, geography_id: str, period: str) -> dict[s
     return {row["category"]: row for _, row in rows.iterrows()}
 
 
-def _share_text(row) -> str:
+def _share_text(row, digits: int = 1) -> str:
     if row is None or pd.isna(row["value"]):
-        flagged = row is not None and str(row["status"]) not in {"", "published", "nan"}
-        return "non publié" if flagged else "—"
-    return f"{format_number(row['value'], 1)}{NARROW_SPACE}%"
+        return "non publié" if _flagged(row) else "—"
+    return f"{format_number(row['value'], digits)}{NARROW_SPACE}%"
 
 
 def _status_note(row) -> str:
@@ -121,8 +131,8 @@ def build_sector_bars(data: pd.DataFrame):
         figure.add_trace(go.Bar(
             x=[base[code]["value"] if code in base else None for code in codes], y=labels, orientation="h",
             name=BASE_YEAR, marker={"color": COLORWAY[1], "pattern": {"shape": PATTERNS[1], **PATTERN_STYLE}},
-            customdata=[[label] for label in full],
-            hovertemplate=hover_template("%{customdata[0]}", (BASE_YEAR, f"%{{x:,.1f}}{NARROW_SPACE}%")),
+            customdata=[[_status_note(base.get(code)), label] for code, label in zip(codes, full)],
+            hovertemplate=hover_template("%{customdata[1]}", (BASE_YEAR, f"%{{x:,.1f}}{NARROW_SPACE}%%{{customdata[0]}}")),
         ))
     figure.add_trace(go.Bar(
         x=[latest[code]["value"] for code in codes], y=labels, orientation="h", name=year,
@@ -142,9 +152,7 @@ def build_sector_trend(data: pd.DataFrame, code: str):
     code = code if code in SECTOR_LABELS else DEFAULT_SECTOR
     title = f"{SECTOR_LABELS[code]} : part dans la valeur ajoutée"
     rows = _rows(data, SECTOR_SHARE)
-    rows = rows[rows["category"].eq(code) & rows["value"].notna()]
-    if rows.empty:
-        return empty_figure(title, EMPTY_MESSAGE)
+    rows = _drawn(rows[rows["category"].eq(code)])
     figure = go.Figure()
     years = []
     for style, (geography_id, name) in enumerate(((FRANCE, "France"), (EUROPE, "Union européenne (27 pays)"))):
@@ -153,9 +161,11 @@ def build_sector_trend(data: pd.DataFrame, code: str):
             continue
         add_line(figure, series, name=name, unit="%", digits=1, style=style, legend=True, segment="_segment",
                  value_name="Part")
-        years.extend(series["_year"])
+        years.extend(series.loc[series["value"].notna(), "_year"])
+    if not years:
+        return empty_figure(title, EMPTY_MESSAGE)
     first, last = int(min(years)), int(max(years))
-    base_figure(figure, title, f"{first}–{last}, en % de la valeur ajoutée, prix courants")
+    base_figure(figure, title, f"{first}–{last}, en % de la valeur ajoutée, prix courants" + _gap_note(rows))
     year_axis(figure, years)
     figure.update_yaxes(title="% de la valeur ajoutée", rangemode="tozero")
     return figure
@@ -181,10 +191,29 @@ def sector_table(data: pd.DataFrame):
                     className="fdv-table-scroll")
 
 
-def _release(data: pd.DataFrame, indicator_id: str) -> str:
+def _gap_note(rows: pd.DataFrame) -> str:
+    return " · valeurs non publiées laissées vides" if rows["value"].isna().any() else ""
+
+
+def _latest_release(data: pd.DataFrame, indicator_id: str) -> str:
     rows = _rows(data, indicator_id)
     releases = sorted(rows["source_release"].dropna().astype(str).unique()) if not rows.empty else []
-    return f"Mise à jour Eurostat : {french_date(releases[-1])}." if releases else ""
+    return french_date(releases[-1]) if releases else ""
+
+
+def _release(data: pd.DataFrame, indicator_id: str) -> str:
+    date = _latest_release(data, indicator_id)
+    return f"Mise à jour Eurostat : {date}." if date else ""
+
+
+def car_releases(data: pd.DataFrame) -> str:
+    """One date per Eurostat dataset: the three car series are not published together."""
+    dates = [(label, _latest_release(data, indicator_id)) for indicator_id, label in (
+        (CAR_VALUE_ADDED_SHARE, "valeur ajoutée"), (CAR_EMPLOYMENT_SHARE, "emploi"),
+        (CAR_PRODUCTION_INDEX, "indice mensuel"))]
+    dates = [f"{label} {date}" for label, date in dates if date]
+    return ("Mises à jour Eurostat : " + ", ".join(dates) + ". Les données annuelles paraissent environ un an "
+            "après l’année, l’indice mensuel environ deux mois après le mois.") if dates else ""
 
 
 # --- Car industry ----------------------------------------------------------------------------------
@@ -193,13 +222,18 @@ def _countries(comparison: str) -> tuple[str, ...]:
     return (FRANCE,) if comparison == "france" else SECTOR_COUNTRIES
 
 
+# Title end, unit and subtitle end of each car share indicator.
+CAR_SHARES = {
+    CAR_VALUE_ADDED_SHARE: ("la valeur ajoutée", "% de la valeur ajoutée", ", prix courants"),
+    CAR_EMPLOYMENT_SHARE: ("l’emploi", "% de l’emploi", ""),
+}
+
+
 def build_car_share_figure(data: pd.DataFrame, indicator_id: str, comparison: str):
-    employment = indicator_id == CAR_EMPLOYMENT_SHARE
-    title = "Part de la fabrication automobile dans " + ("l’emploi" if employment else "la valeur ajoutée")
+    subject, unit, prices = CAR_SHARES[indicator_id]
+    title = f"Part de la fabrication automobile dans {subject}"
     rows = _rows(data, indicator_id)
-    rows = rows[rows["category"].eq(CAR_INDUSTRY) & rows["value"].notna()]
-    if rows.empty:
-        return empty_figure(title, EMPTY_MESSAGE)
+    rows = _drawn(rows[rows["category"].eq(CAR_INDUSTRY) & rows["geography_id"].isin(_countries(comparison))])
     figure = go.Figure()
     years = []
     for style, geography_id in enumerate(_countries(comparison)):
@@ -209,11 +243,12 @@ def build_car_share_figure(data: pd.DataFrame, indicator_id: str, comparison: st
         name = str(series["geography_name"].iloc[0])
         add_line(figure, series, name=name, unit="%", digits=2, style=style, legend=True, segment="_segment",
                  value_name="Part")
-        years.extend(series["_year"])
+        years.extend(series.loc[series["value"].notna(), "_year"])
+    if not years:
+        return empty_figure(title, EMPTY_MESSAGE)
     first, last = int(min(years)), int(max(years))
-    unit = "% de l’emploi" if employment else "% de la valeur ajoutée"
-    subtitle = f"Division C29, {first}–{last}, en {unit}" + ("" if employment else ", prix courants")
-    subtitle += " · chaque pays jusqu’à sa dernière année publiée"
+    subtitle = f"Division C29, {first}–{last}, en {unit}{prices} · chaque pays jusqu’à sa dernière année publiée"
+    subtitle += _gap_note(rows)
     base_figure(figure, title, subtitle)
     year_axis(figure, years)
     figure.update_yaxes(title=unit, rangemode="tozero")
@@ -221,13 +256,20 @@ def build_car_share_figure(data: pd.DataFrame, indicator_id: str, comparison: st
 
 
 def index_window(data: pd.DataFrame) -> pd.DataFrame:
+    """The 36 calendar months up to the last published month, flagged missing months included."""
     rows = _rows(data, CAR_PRODUCTION_INDEX)
-    rows = rows[rows["geography_id"].eq(FRANCE) & rows["value"].notna()].sort_values("period")
-    return rows.tail(INDEX_MONTHS)
+    rows = _drawn(rows[rows["geography_id"].eq(FRANCE)]).sort_values("period")
+    published = rows.loc[rows["value"].notna(), "period"]
+    if published.empty:
+        return rows.iloc[0:0]
+    last = pd.Period(str(published.iloc[-1]), freq="M")
+    months = pd.PeriodIndex(rows["period"].astype(str), freq="M")
+    return rows[(months > last - INDEX_MONTHS) & (months <= last)]
 
 
 def full_year_averages(rows: pd.DataFrame) -> dict[int, float]:
-    """Average of each calendar year whose twelve months are all in the window."""
+    """Average of each calendar year whose twelve months all have a value in the window."""
+    rows = rows[rows["value"].notna()]
     years = rows["period"].astype(str).str[:4].astype(int)
     counts = years.value_counts()
     return {int(year): float(rows.loc[years.eq(year), "value"].mean())
@@ -252,8 +294,9 @@ def build_car_index_figure(data: pd.DataFrame):
             hovertemplate=hover_template(f"Moyenne {year}", ("Indice", f"{format_number(average, 1)}")),
         ))
     last = rows.iloc[-1]
-    base_figure(figure, title, f"Indice de volume, base 100 en 2021, corrigé des variations saisonnières · "
-                f"{french_period(rows['period'].iloc[0])} à {french_period(last['period'])}")
+    base_figure(figure, title, "Indice de volume, base 100 en 2021, corrigé des variations saisonnières et des jours "
+                f"ouvrables · {french_period(rows['period'].iloc[0])} à {french_period(last['period'])}"
+                + _gap_note(rows))
     ticks = [month for month in rows["_month"] if month.month in (1, 7)]
     figure.update_xaxes(title=None, tickvals=ticks,
                         ticktext=[f"{SHORT_MONTHS[month.month - 1]} {month.year}" for month in ticks])
@@ -265,7 +308,7 @@ def index_note(data: pd.DataFrame):
     rows = index_window(data)
     if rows.empty:
         return html.P(EMPTY_MESSAGE)
-    last = rows.iloc[-1]
+    last = rows[rows["value"].notna()].iloc[-1]
     period = str(last["period"])
     year_before = f"{int(period[:4]) - 1}{period[4:]}"
     all_rows = _rows(data, CAR_PRODUCTION_INDEX)
@@ -273,13 +316,22 @@ def index_note(data: pd.DataFrame):
     text = [f"Dernier mois publié : {french_period(period)}, indice ", html.Strong(format_number(last["value"], 1))]
     if not previous.empty and pd.notna(previous.iloc[0]["value"]):
         text += [f" ({french_period(year_before)} : {format_number(previous.iloc[0]['value'], 1)})"]
-    text.append(". Les derniers mois sont révisés par l’Insee pendant plusieurs mois.")
+    averages = full_year_averages(rows)
+    if averages:
+        text.append(". Moyenne des années complètes : " + " ; ".join(
+            f"{year} : {format_number(value, 1)}" for year, value in averages.items()))
+    text.append(". Les valeurs récentes peuvent être révisées par l’Insee.")
     return html.P(text)
 
 
 def _latest_row(rows: pd.DataFrame, geography_id: str):
-    rows = rows[rows["geography_id"].eq(geography_id) & rows["value"].notna()].sort_values("period")
+    """Latest published or flagged year: a confidential last year reads « non publié », not an older value."""
+    rows = _drawn(rows[rows["geography_id"].eq(geography_id)]).sort_values("period")
     return rows.iloc[-1] if not rows.empty else None
+
+
+def _amount(row, digits: int, column: str = "count") -> str:
+    return "—" if row is None or pd.isna(pd.to_numeric(row[column], errors="coerce")) else format_number(row[column], digits)
 
 
 def car_table(data: pd.DataFrame, comparison: str):
@@ -288,8 +340,9 @@ def car_table(data: pd.DataFrame, comparison: str):
     if value_added.empty and employment.empty:
         return html.P(EMPTY_MESSAGE)
     header = html.Tr([html.Th(text) for text in (
-        "Pays", "Année", "Part de la valeur ajoutée", "Valeur ajoutée (M€ courants)", "Année",
-        "Part de l’emploi", "Emploi (milliers de personnes)")])
+        "Pays", "Année", "Part de la valeur ajoutée", "Valeur ajoutée C29 (M€ courants)",
+        "Valeur ajoutée totale (M€ courants)", "Année", "Part de l’emploi", "Emploi C29 (milliers de personnes)",
+        "Emploi total (milliers de personnes)")])
     body = []
     for geography_id in _countries(comparison):
         added = _latest_row(value_added, geography_id)
@@ -300,13 +353,16 @@ def car_table(data: pd.DataFrame, comparison: str):
         body.append(html.Tr([
             html.Td(name),
             html.Td("" if added is None else str(added["period"])),
-            html.Td("—" if added is None else _share_text(added) + _status_note(added)),
-            html.Td("—" if added is None else format_number(added["count"], 0)),
+            html.Td(_share_text(added, 2) + _status_note(added)),
+            html.Td(_amount(added, 0)),
+            html.Td(_amount(added, 0, "denominator_value")),
             html.Td("" if jobs is None else str(jobs["period"])),
-            html.Td("—" if jobs is None else _share_text(jobs) + _status_note(jobs)),
-            html.Td("—" if jobs is None else format_number(jobs["count"], 1)),
+            html.Td(_share_text(jobs, 2) + _status_note(jobs)),
+            html.Td(_amount(jobs, 1)),
+            html.Td(_amount(jobs, 1, "denominator_value")),
         ]))
-    caption = html.Caption("Dernière année publiée par pays, division C29.")
+    caption = html.Caption("Dernière année publiée par pays, division C29. Part = montant C29 ÷ total du même pays "
+                           "et de la même année.")
     return html.Div(html.Table([caption, html.Thead(header), html.Tbody(body)], className="fdv-table"),
                     className="fdv-table-scroll")
 
@@ -360,9 +416,10 @@ def car_layout(data: pd.DataFrame, colors: dict[str, str]):
     return html.Div([
         panel([
             *_intro("Industrie automobile", (
-                "La fabrication de véhicules automobiles, de remorques et d’équipements (division C29) : son poids "
-                "dans l’économie et dans l’emploi depuis 1995, comparé aux trois autres grands pays producteurs de "
-                "l’Union, puis l’évolution récente de sa production, mois par mois."), colors),
+                "La construction de véhicules automobiles, de remorques et de semi-remorques (division C29, "
+                "équipements automobiles compris) : son poids dans l’économie et dans l’emploi depuis 1995, comparé "
+                "à l’Allemagne, l’Espagne et l’Italie, trois autres grands pays producteurs de l’Union, puis "
+                "l’évolution récente de sa production, mois par mois."), colors),
             control_grid(control("Pays", dcc.RadioItems(id="car-comparison", options=options, value=DEFAULT_COMPARISON)),
                          width=320),
         ]),
@@ -383,7 +440,8 @@ def car_layout(data: pd.DataFrame, colors: dict[str, str]):
                        "elles sont publiées par la PFA et des sociétés privées, sans licence ouverte trouvée. "
                        "Une marque française n’est pas une voiture fabriquée en France."),
                 html.P("La valeur de l’Union européenne pour C29 est confidentielle depuis 2015 : elle n’est pas "
-                       "affichée. " + " ".join(filter(None, (_release(data, CAR_VALUE_ADDED_SHARE),)))),
+                       "affichée."),
+                html.P(car_releases(data)),
                 *_links(EUROSTAT_SOURCES[CAR_VALUE_ADDED_SHARE], EUROSTAT_SOURCES[CAR_EMPLOYMENT_SHARE],
                         EUROSTAT_SOURCES[CAR_PRODUCTION_INDEX], ("Méthode : PRD et décisions du projet", METHOD_LINK)),
             ]),

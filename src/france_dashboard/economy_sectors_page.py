@@ -74,7 +74,8 @@ def _flagged(row) -> bool:
 
 def _drawn(rows: pd.DataFrame) -> pd.DataFrame:
     """Rows with a value, plus flagged missing ones: they stay as gaps, never joined across."""
-    return rows[rows["value"].notna() | rows.apply(_flagged, axis=1).astype(bool)] if not rows.empty else rows
+    flagged = ~rows["status"].fillna("").astype(str).isin({"", "published", "nan", "None"})
+    return rows[rows["value"].notna() | flagged]
 
 
 def _with_segments(rows: pd.DataFrame) -> pd.DataFrame:
@@ -319,7 +320,7 @@ def index_note(data: pd.DataFrame):
     averages = full_year_averages(rows)
     if averages:
         text.append(". Moyenne des années complètes : " + " ; ".join(
-            f"{year} : {format_number(value, 1)}" for year, value in averages.items()))
+            f"{format_number(value, 1)} en {year}" for year, value in averages.items()))
     text.append(". Les valeurs récentes peuvent être révisées par l’Insee.")
     return html.P(text)
 
@@ -361,7 +362,7 @@ def car_table(data: pd.DataFrame, comparison: str):
             html.Td(_amount(jobs, 1)),
             html.Td(_amount(jobs, 1, "denominator_value")),
         ]))
-    caption = html.Caption("Dernière année publiée par pays, division C29. Part = montant C29 ÷ total du même pays "
+    caption = html.Caption("Dernière année disponible par pays (publiée ou signalée non publiée), division C29. Part = montant C29 ÷ total du même pays "
                            "et de la même année.")
     return html.Div(html.Table([caption, html.Thead(header), html.Tbody(body)], className="fdv-table"),
                     className="fdv-table-scroll")

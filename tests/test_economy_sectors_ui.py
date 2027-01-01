@@ -48,6 +48,14 @@ def texts(component) -> str:
     return " ".join(texts(child) for child in items)
 
 
+def hrefs(component) -> list[str]:
+    """Every link target of a Dash component tree."""
+    found = [component.href] if getattr(component, "href", None) else []
+    children = getattr(component, "children", None)
+    items = children if isinstance(children, (list, tuple)) else [children] if children is not None else []
+    return found + [href for child in items for href in hrefs(child)]
+
+
 class SectorSectionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -244,8 +252,10 @@ class AppWiringTests(unittest.TestCase):
         sectors = texts(dashboard.BLOCK_BUILDERS[("economie", "secteurs")]())
         self.assertIn("page International", sectors)
         self.assertIn("construction", sectors)
+        self.assertIn(routing.page_path("international", "economie"), hrefs(dashboard.BLOCK_BUILDERS[("economie", "secteurs")]()))
         _, _, note = dashboard.update_international_view("international_industry_value_added_gdp", ["FR"], None)
         self.assertIn("page Économie", texts(note))
+        self.assertIn(routing.page_path("economie", "secteurs"), hrefs(note))
 
 
 if __name__ == "__main__":

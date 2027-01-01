@@ -31,3 +31,9 @@ October 2025, 92.3 in August 2026 (lowest since April 2022), 98.7 in October
 - **Registrations (car sales in France):** measure demand, including imports,
   not French output; see ADR 0016.
 - **Quarterly accounts by branch:** fewer points and no C29 detail.
+
+## Implementation notes (M2, 2027-01-01)
+- Source `eurostat_car_production_index` in `sources.py`, from January 2015;
+  rows are built in `sector_pipeline.py` with monthly periods (`YYYY-MM`).
+- The frozen response in `tests/fixtures/eurostat_sectors/` gives 2015-01 to
+  2026-10 and the values quoted above.

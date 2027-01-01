@@ -14,6 +14,7 @@ import requests
 
 from .sources import (
     DATA_GOUV_DATASET_API, DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_LICENSE_URL, EUROSTAT_SERIES,
+    SECTOR_EUROSTAT_SERIES,
     HOUSING_DATA_GOUV_DOWNLOADS, HOUSING_FILE_DOWNLOADS, HOUSING_SOURCE_IDS,
     DREES_RSA_DOWNLOADS, DREES_SURVEY_DOWNLOAD, FILOSOFI_DOWNLOADS, INSEE_ANNUAL_POPULATION_DOWNLOADS,
     INSEE_RSA_POPULATION_DOWNLOADS,
@@ -360,7 +361,8 @@ def fetch_all(
                       | set(DREES_SURVEY_DOWNLOAD) | set(DREES_RSA_DOWNLOADS)
                       | set(INSEE_RSA_POPULATION_DOWNLOADS) | set(INSEE_ANNUAL_POPULATION_DOWNLOADS)
                       | set(FILOSOFI_DOWNLOADS)
-                      | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES) | HOUSING_SOURCE_IDS)
+                      | set(EUROSTAT_SERIES) | set(DEMOGRAPHY_EUROSTAT_SERIES) | set(SECTOR_EUROSTAT_SERIES)
+                      | HOUSING_SOURCE_IDS)
     if selected is not None and selected - registered:
         raise ValueError("Unknown source IDs: " + ", ".join(sorted(selected - registered)))
     raw_root.mkdir(parents=True, exist_ok=True)
@@ -639,7 +641,7 @@ def fetch_all(
             failed += 1
             print(f"Failed: {source_id}: {error}")
 
-    for source_id, spec in {**EUROSTAT_SERIES, **DEMOGRAPHY_EUROSTAT_SERIES}.items():
+    for source_id, spec in {**EUROSTAT_SERIES, **DEMOGRAPHY_EUROSTAT_SERIES, **SECTOR_EUROSTAT_SERIES}.items():
         if selected is not None and source_id not in selected:
             continue
         existing = manifest["sources"].get(source_id, {})
@@ -649,7 +651,7 @@ def fetch_all(
             continue
         timestamp = _version_stamp()
         try:
-            params = {**spec["filters"], "lang": "EN", "sinceTimePeriod": "2000"}
+            params = {**spec["filters"], "lang": "EN", "sinceTimePeriod": spec.get("since", "2000")}
             response = _get_with_retries(session, f"{EUROSTAT_API}{spec['dataset']}", params=params, timeout=60)
             response.raise_for_status()
             document = response.json()

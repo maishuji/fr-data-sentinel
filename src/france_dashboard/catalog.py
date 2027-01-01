@@ -490,6 +490,42 @@ INDICATORS = {
         "source_url": "https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales",
         "note": "Calcul du projet : somme des 18 régions SSMSI / population nationale Insee. Hors tentatives d’homicide. Les taux régionaux reposent sur un autre dénominateur, les populations régionales du fichier SSMSI (millésime 2023 repris en 2024 et 2025); ils ne se recoupent donc pas exactement avec ce taux national. Population : série Insee 001641586 (population totale au 1er janvier, Mayotte incluse); les années récentes sont provisoires et révisées par l’Insee, et le taux est marqué provisoire comme sa population.",
     },
+    "economy_sector_value_added_share": {
+        "label": "Part de chaque secteur dans la valeur ajoutée",
+        "area": "Économie",
+        "unit": "% de la valeur ajoutée",
+        "description": "Valeur ajoutée brute d’un secteur (nomenclature A*10) rapportée à la valeur ajoutée brute de toutes les branches, en prix courants.",
+        "source_id": "eurostat_sector_value_added",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_a10/default/table?lang=fr",
+        "note": "Part de la valeur ajoutée, pas du PIB (le PIB ajoute les impôts nets sur les produits). En prix courants, une part industrielle peut baisser sans baisse des volumes, car les prix des biens montent moins vite que ceux des services. L’immobilier inclut les loyers que paieraient les propriétaires occupants (loyers imputés).",
+    },
+    "car_industry_value_added_share": {
+        "label": "Part de la fabrication automobile dans la valeur ajoutée",
+        "area": "Économie",
+        "unit": "% de la valeur ajoutée",
+        "description": "Valeur ajoutée brute de la division C29 (véhicules automobiles, remorques et semi-remorques) rapportée à celle de toutes les branches, en prix courants.",
+        "source_id": "eurostat_car_value_added",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_a64/default/table?lang=fr",
+        "note": "Division C29 seulement, équipementiers classés en C29 compris; la filière automobile de l’Insee, plus large, compte aussi des fournisseurs d’autres branches. Effet prix : voir la part des secteurs.",
+    },
+    "car_industry_employment_share": {
+        "label": "Part de la fabrication automobile dans l’emploi",
+        "area": "Économie",
+        "unit": "% de l’emploi",
+        "description": "Personnes employées dans la division C29 rapportées à l’emploi de toutes les branches (comptes nationaux).",
+        "source_id": "eurostat_car_employment",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_a64_e/default/table?lang=fr",
+        "note": "Les intérimaires travaillant dans les usines sont comptés dans les services (activités de services administratifs, N78), pas dans C29.",
+    },
+    "car_industry_production_index": {
+        "label": "Production de l’industrie automobile (indice mensuel)",
+        "area": "Économie",
+        "unit": "indice 2021 = 100",
+        "description": "Indice de la production industrielle de la division C29, corrigé des variations saisonnières et des jours ouvrables.",
+        "source_id": "eurostat_car_production_index",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/sts_inpr_m/default/table?lang=fr",
+        "note": "Indice de volume calculé par l’Insee et republié par Eurostat; les derniers mois sont révisés. Ne se convertit pas en euros et ne se compare pas à la valeur ajoutée sur un même axe.",
+    },
 }
 
 
@@ -542,6 +578,10 @@ _INDICATOR_CONTRACT_ROWS = [
     ('housing_tfpb_rate_index', 'included', 'index', 'Taux total voté de TFPB N / taux 2022 × 100, moyenne des communes pondérée par leur base nette 2022.', 'Taux total voté de TFPB en 2022 (base 100)', 'Communes présentes dans le REI chaque année de 2022 à N; France et départements', '2022–2025 dans les fichiers REI utilisés; annuel', 'Décisions des collectivités seulement, sans la revalorisation des bases; TEOM exclue.'),
     ('housing_tfpb_average_rate', 'supporting', 'rate', 'Produit total de TFPB / base nette communale × 100.', 'Base nette communale de TFPB', 'Toutes les communes du REI de l’année; France et départements', '2022–2025 dans les fichiers REI utilisés; annuel', 'S’applique à des valeurs locatives cadastrales de 1970, non au prix du bien : un taux plus élevé ne veut pas dire un impôt plus élevé.'),
     ('housing_revaluation_coefficient', 'supporting', 'coefficient', '1 + glissement de l’IPCH de novembre N-2 à novembre N-1 (article 1518 bis du CGI), arrondi au millième, plancher 1.', 'Aucun; coefficient légal', 'France (IPCH mensuel Eurostat, code FR)', '2022–2026; annuel', 'Recalculé depuis l’IPCH et contrôlé contre les valeurs publiées; s’applique aux locaux d’habitation, pas aux locaux professionnels.'),
+    ("economy_sector_value_added_share", "included", "share", "Valeur ajoutée brute du secteur / valeur ajoutée brute de toutes les branches (TOTAL) × 100, même pays, même année, millions d’euros courants; calcul du projet.", "Valeur ajoutée brute de toutes les branches (TOTAL)", "France et Union européenne (27 pays)", "Depuis 1995; annuel; dernière année selon le millésime Eurostat", "Part de la valeur ajoutée, pas du PIB; prix courants, donc effet prix entre biens et services; l’industrie manufacturière (C) est une partie de l’industrie (B-E), pas un secteur de plus."),
+    ("car_industry_value_added_share", "included", "share", "Valeur ajoutée brute de C29 / valeur ajoutée brute de toutes les branches (TOTAL) × 100, même pays, même année, millions d’euros courants; calcul du projet.", "Valeur ajoutée brute de toutes les branches (TOTAL)", "France, Allemagne, Espagne, Italie", "Depuis 1995; annuel; le détail par branche paraît environ un an après les grands secteurs", "Division C29 seulement; les fournisseurs classés dans d’autres branches n’y sont pas; prix courants; valeur de l’UE confidentielle depuis 2015, donc absente."),
+    ("car_industry_employment_share", "included", "share", "Personnes employées dans C29 / personnes employées dans toutes les branches (TOTAL) × 100, même pays, même année; calcul du projet.", "Emploi de toutes les branches (TOTAL), comptes nationaux", "France, Allemagne, Espagne, Italie", "Depuis 1995; annuel", "Intérimaires comptés dans les services (N78); personnes, pas équivalents temps plein."),
+    ("car_industry_production_index", "included", "index", "Indice publié (CVS-CJO, base 100 en 2021), sans recalcul.", "Aucun; indice de volume", "France", "Mensuel depuis janvier 2015; environ deux mois de délai", "Mesure la production en volume, pas la valeur ajoutée ni l’emploi; révisé pendant plusieurs mois."),
 ]
 INDICATOR_CONTRACTS = {
     indicator_id: {
@@ -584,6 +624,8 @@ INDICATOR_ORDER_BY_AREA = {
     "Économie": [
         "real_gdp_per_capita", "employment_rate", "unemployment_rate",
         "hicp_inflation_rate", "public_debt_gdp",
+        "economy_sector_value_added_share", "car_industry_value_added_share",
+        "car_industry_employment_share", "car_industry_production_index",
     ],
     "Population et immigration": [
         "immigrant_population_share", "foreign_population_share",

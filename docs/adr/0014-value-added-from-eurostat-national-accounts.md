@@ -71,3 +71,23 @@ provisional):
   (PRD P4).
 - **Chain-linked volumes:** right for growth rates, wrong for shares (volumes
   of different industries do not add up).
+
+## Implementation notes (M2, 2027-01-01)
+- Queries: `SECTOR_EUROSTAT_SERIES` in `src/france_dashboard/sources.py`;
+  each one sets its own start period (`since`), and several codes of one
+  dimension go in one request.
+- Parser: `parse_jsonstat_cube` in `src/france_dashboard/eurostat.py` keeps
+  every cell, with a value or a flag. The flag helpers moved there from
+  `pipeline.py`; flags are now matched without case, and the `|C` form of the
+  API reads "confidentiel".
+- Rows: `src/france_dashboard/sector_pipeline.py`. A share row keeps the
+  industry value in `count`, the total in `denominator_value` and the sector
+  code in `category`. A response whose dimensions differ from the query is
+  refused.
+- Checks: `validate_sector_observations` in `quality.py` (PRD D7).
+- The frozen responses in `tests/fixtures/eurostat_sectors/` reproduce the
+  figures above (France C29: 1.17 % in 1995, 0.57 % in 2024; employment
+  198 600 and 100 900). Italy C29 carries a break flag in 2010, which opens a
+  new segment.
+- Gold built on 2027-01-01 on the development machine: 1 064 new rows, four
+  indicators; the 18 288 other rows are identical to the Gold in production.

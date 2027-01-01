@@ -12,6 +12,7 @@ from .countries import COUNTRIES, display_country_name
 from .drees_pipeline import DREES_QUESTIONS
 from .international import ADDICTION_INDICATORS, INTERNATIONAL_INDICATORS
 from .rsa_pipeline import RSA_YEARS
+from .sector_pipeline import CAR_PRODUCTION_INDEX, SECTOR_INDICATORS, SECTOR_PARTITION, SECTOR_SHARE
 from .sources import EUROSTAT_CONTEXT_SERIES
 
 REQUIRED_COLUMNS = {
@@ -472,3 +473,51 @@ def _validate_addiction_observation(row, indicator):
         raise ValueError("Addiction uncertainty bounds must be ordered.")
     if value is not None and ((lower is not None and lower > value) or (upper is not None and value > upper)):
         raise ValueError("Addiction uncertainty bounds must enclose the estimate.")
+
+
+def validate_sector_observations(frame: pd.DataFrame) -> None:
+    """Check the sector and car industry rows (PRD economy-sectors, D7).
+
+    - every share equals its two inputs (``count`` / ``denominator_value``);
+    - one total per country and year, shared by all its rows;
+    - the ten A*10 sectors (without ``C`` and ``TOTAL``) add up to the total
+      within 0.1 %;
+    - a row without a value is a confidential one.
+    """
+    rows = frame[frame["indicator_id"].isin(SECTOR_INDICATORS)]
+    if rows.empty:
+        return
+    values = pd.to_numeric(rows["value"], errors="coerce")
+    silent = values.isna() & ~rows["status"].astype(str).str.contains("confidentiel")
+    if silent.any():
+        raise ValueError("Sector observations contain a missing value that is not flagged confidential.")
+    for indicator_id, series in rows.groupby("indicator_id"):
+        if not series["unit"].eq(INDICATORS[indicator_id]["unit"]).all():
+            raise ValueError(f"Sector observations have an unexpected unit: {indicator_id}.")
+    index = rows[rows["indicator_id"].eq(CAR_PRODUCTION_INDEX)]
+    index_values = pd.to_numeric(index["value"], errors="coerce").dropna()
+    if not index["period"].astype(str).str.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])").all() or (index_values <= 0).any():
+        raise ValueError("Car production index rows must be monthly and positive.")
+
+    shares = rows[~rows["indicator_id"].eq(CAR_PRODUCTION_INDEX)]
+    shares = shares.assign(
+        _value=pd.to_numeric(shares["value"], errors="coerce"),
+        _part=pd.to_numeric(shares["count"], errors="coerce"),
+        _total=pd.to_numeric(shares["denominator_value"], errors="coerce"),
+    )
+    if not shares["period"].astype(str).str.fullmatch(r"(19|20)\d{2}").all():
+        raise ValueError("Sector share rows must be annual.")
+    published = shares.dropna(subset=["_value"])
+    rebuilt = published["_part"] / published["_total"] * 100
+    if not (rebuilt - published["_value"]).abs().le(1e-9).all() or not published["_value"].between(0, 100).all():
+        raise ValueError("A sector share does not match its value and total.")
+    for (indicator_id, geography_id, period), group in published.groupby(["indicator_id", "geography_id", "period"]):
+        if group["_total"].nunique() != 1:
+            raise ValueError(f"Sector shares of {indicator_id} {geography_id} {period} use different totals.")
+        if indicator_id != SECTOR_SHARE:
+            continue
+        partition = group[group["category"].isin(SECTOR_PARTITION)]
+        if len(partition) == len(SECTOR_PARTITION):
+            total = group["_total"].iloc[0]
+            if abs(partition["_part"].sum() - total) > total * 0.001:
+                raise ValueError(f"The A*10 sectors of {geography_id} {period} do not add up to the total.")

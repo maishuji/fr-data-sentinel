@@ -44,8 +44,10 @@ provisional):
   existing one accepts one value per dimension); it keeps missing periods and
   their flags. Confidential values are shown as "non publié". EU27 is not
   shown in the car charts.
-- Rows for DE, ES and IT carry `comparability` and `source_entity`, as the
-  International rows do.
+- The indicator contracts live in `catalog.py` (area "Économie"). Every row
+  of these series, France included, carries `comparability` and
+  `source_entity`, as the International rows do, so the CSV columns are the
+  same for every row.
 
 ## Consequences
 - The annual car figures lag by about a year; the monthly index (ADR 0015)
@@ -61,8 +63,9 @@ provisional):
 - **Insee national accounts files:** same French figures, longer history, but
   one more parser and no neighbour countries.
 - **Published percentages (`unit=PC_TOT`):** simpler, but rounded to one
-  decimal and not available for C29; computing every share the same way keeps
-  one method and an exact sum check.
+  decimal (C29 for France reads 0.6 % in 2023 and 2024, which hides its
+  change); computing every share in Silver from million euros keeps one method
+  and an exact sum check.
 - **Insee "filière automobile" survey:** wider scope including suppliers
   from other industries, but a survey for a few years only; cited in a note
   (PRD P4).

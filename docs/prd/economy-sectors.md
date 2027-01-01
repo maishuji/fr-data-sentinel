@@ -83,8 +83,8 @@ industry, the long trend, the latest months and a comparison with neighbours.
 | D4 | Monthly output comes from `sts_inpr_m` (C29, seasonally and calendar adjusted, index 2021 = 100), France, from January 2015 ([ADR 0015](../adr/0015-monthly-output-index-as-fresh-signal.md)). |
 | D5 | These series go through a new multi-dimension JSON-stat parser that keeps periods without a value and their flags, and through the break logic used for context series (`_eurostat_segments`). Flags are matched without regard to case, so `C` is labelled "confidentiel" like `c` (with a test). Provisional values are labelled; a break opens a new chart segment; a confidential value is shown as "non publié", never as zero or interpolated. |
 | D6 | Every row keeps the Eurostat `updated` timestamp of its dataset, shown in the source note: the annual detail by industry lags by about a year, the monthly index by about two months. |
-| D7 | Quality checks block publication when: the A*10 sectors of a country and year (without `C`, which is part of `B-E`, and without `TOTAL`) differ from `TOTAL` by more than 0.1 %, the rounding of values published to 0.1 million euros; a share is computed from an industry and a total of different country, year or unit; a value is missing without a flag inside a country's own published range. A country whose latest year is not yet published is not an error: each country is shown up to its own last year. |
-| D8 | Rows for DE, ES and IT carry `comparability` and `source_entity` like the International page rows; all four countries follow the same regulation (ESA 2010), so they are `comparable`. |
+| D7 | Quality checks block publication when: the A*10 sectors of a country and year (without `C`, which is part of `B-E`, and without `TOTAL`) differ from `TOTAL` by more than 0.1 % (largest gap measured on 2027-01-01: 0.00001 %; the margin allows for rounding and small revisions); a share is computed from an industry and a total of different country, year or unit; a value is missing without a flag inside a country's own published range. A country whose latest year is not yet published is not an error: each country is shown up to its own last year. |
+| D8 | The indicator contracts live in `catalog.py`. Every row, France included, carries `comparability` and `source_entity` like the International page rows, so the CSV columns are the same for every row; all four countries follow the same regulation (ESA 2010), so they are `comparable`. |
 
 ### Page
 
@@ -95,7 +95,7 @@ industry, the long trend, the latest months and a comparison with neighbours.
 | P3 | `automobile`: three charts, each with its own unit and axis: C29 share of value added (FR, DE, ES, IT on one axis, all in %); C29 share of employment (same countries); monthly output index (FR, last 36 months; an average line for each full calendar year in the window, none for part-years). Table and CSV export for each chart. |
 | P4 | A short note on `automobile` states the scope: division C29 only, the price effect, agency workers excluded, the Insee filière figure in Insee's own words, and why brand market shares are not shown. |
 | P5 | Titles are neutral and descriptive ("Part de la fabrication automobile dans la valeur ajoutée"), with the period in the subtitle. No "collapse" or "record" wording. |
-| P6 | "Voir aussi" links both ways with International › economy, whose World Bank indicators give industry, services and agriculture as a share of GDP (ISIC, another source): the note explains why the figures differ. |
+| P6 | "Voir aussi" links both ways with International › Pays : économie, travail, éducation (`/international/economie`), whose World Bank indicators give industry, services and agriculture as a share of GDP (ISIC, another source): the note explains why the figures differ. |
 | P7 | Home page: no new card in the first version (owner decision, see section 9). |
 | P8 | The CSV exports keep `status`, `break_id` and `source_release`. |
 

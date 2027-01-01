@@ -63,7 +63,7 @@ class FlagTests(unittest.TestCase):
         self.assertEqual(eurostat_status("|C"), "confidentiel")
         self.assertEqual(eurostat_status("p"), "provisoire")
         self.assertEqual(eurostat_status(""), "published")
-        self.assertEqual(eurostat_status("z"), "z")
+        self.assertEqual(eurostat_status("q"), "q")
 
 
 class CubeParserTests(unittest.TestCase):
@@ -190,7 +190,7 @@ class BadFixtureTests(unittest.TestCase):
         self.assertTrue(_row(frame, CAR_VALUE_ADDED_SHARE, "FR", "C29", "2011")["break_id"].endswith("_2011_rupture"))
         validate_sector_observations(frame)
 
-    def test_any_flag_excuses_a_missing_value(self):
+    def test_a_not_significant_flag_excuses_a_missing_value(self):
         document = self.documents["eurostat_car_employment"]
         position = _cell_position(document, geo="ES", nace_r2="C29", time="2005")
         del document["value"][position]
@@ -203,6 +203,32 @@ class BadFixtureTests(unittest.TestCase):
         document = self.documents["eurostat_car_value_added"]
         del document["value"][_cell_position(document, geo="FR", nace_r2="C29", time="2010")]
         document["status"][_cell_position(document, geo="FR", nace_r2="TOTAL", time="2010")] = "p"
+        with self.assertRaisesRegex(ValueError, "missing without a flag in 2010"):
+            _load(self.documents)
+
+    def test_a_qualifying_flag_does_not_excuse_a_missing_value(self):
+        document = self.documents["eurostat_sector_value_added"]
+        position = _cell_position(document, geo="FR", nace_r2="F", time="2010")
+        del document["value"][position]
+        document.setdefault("status", {})[position] = "p"
+        with self.assertRaisesRegex(ValueError, "missing without a flag in 2010"):
+            _load(self.documents)
+
+    def test_a_confidential_total_keeps_a_row_without_a_number(self):
+        document = self.documents["eurostat_car_value_added"]
+        position = _cell_position(document, geo="FR", nace_r2="TOTAL", time="2010")
+        del document["value"][position]
+        document["status"][position] = "c"
+        row = _row(_load(self.documents), CAR_VALUE_ADDED_SHARE, "FR", "C29", "2010")
+        self.assertTrue(math.isnan(row["value"]))
+        self.assertEqual(row["denominator_status"], "confidentiel")
+
+    def test_each_absent_input_needs_its_own_flag(self):
+        document = self.documents["eurostat_car_value_added"]
+        part = _cell_position(document, geo="FR", nace_r2="C29", time="2010")
+        del document["value"][part]
+        document["status"][part] = "c"
+        del document["value"][_cell_position(document, geo="FR", nace_r2="TOTAL", time="2010")]
         with self.assertRaisesRegex(ValueError, "missing without a flag in 2010"):
             _load(self.documents)
 
@@ -220,6 +246,12 @@ class BadFixtureTests(unittest.TestCase):
         row = _row(_load(self.documents), CAR_PRODUCTION_INDEX, "FR", "C29", "2020-05")
         self.assertTrue(math.isnan(row["value"]))
         self.assertEqual(row["status"], "confidentiel")
+
+class GoldCheckTests(unittest.TestCase):
+    """validate_sector_observations on rows altered after the build."""
+
+    def setUp(self):
+        self.documents = _documents()
 
     def test_a_total_of_another_year_is_refused(self):
         frame = _load(self.documents)
@@ -268,6 +300,12 @@ class BadFixtureTests(unittest.TestCase):
         frame.loc[mask, "denominator_value"] = frame.loc[mask, "denominator_value"] * 2
         frame.loc[mask, "value"] = frame.loc[mask, "count"] / frame.loc[mask, "denominator_value"] * 100
         with self.assertRaisesRegex(ValueError, "different totals"):
+            validate_sector_observations(frame)
+
+    def test_a_provisional_row_without_a_number_is_refused(self):
+        frame = _load(self.documents)
+        frame.loc[frame.index[0], ["value", "status"]] = [float("nan"), "provisoire"]
+        with self.assertRaisesRegex(ValueError, "missing value without a flag"):
             validate_sector_observations(frame)
 
     def test_an_unflagged_missing_value_in_gold_is_refused(self):

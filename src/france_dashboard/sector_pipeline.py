@@ -15,7 +15,7 @@ import pandas as pd
 
 from .catalog import INDICATORS
 from .countries import display_country_name
-from .eurostat import eurostat_segments, eurostat_status, parse_jsonstat_cube
+from .eurostat import eurostat_segments, eurostat_status, explains_missing, parse_jsonstat_cube
 from .sources import SECTOR_COUNTRIES, SECTOR_EUROSTAT_SERIES
 
 # Official French labels of the NACE Rev. 2 A*10 breakdown. ``C`` is part of
@@ -87,19 +87,19 @@ def _periods_between(first: str, last: str) -> list[str]:
     return [str(month) for month in months]
 
 
-def _check_no_silent_gap(series: list[tuple[str, float | None, str]], label: str) -> None:
-    """Block a value missing without a flag inside the series' own published range.
+def _check_no_silent_gap(series: list[tuple[str, bool, bool]], label: str) -> None:
+    """Block an absent value whose source does not say why, inside the series' own published range.
 
-    Periods after the last published value (a year not yet released) are not
-    gaps: each country is shown up to its own last year.
+    ``series`` holds (period, published, excused). Periods after the last published value (a year not
+    yet released) are not gaps: each country is shown up to its own last year.
     """
-    published = [period for period, value, _ in series if value is not None]
+    published = [period for period, is_published, _ in series if is_published]
     if not published:
         return
-    known = {period: (value, flags) for period, value, flags in series}
+    known = {period: (is_published, excused) for period, is_published, excused in series}
     for period in _periods_between(published[0], published[-1]):
-        value, flags = known.get(period, (None, ""))
-        if value is None and not flags:
+        is_published, excused = known.get(period, (False, False))
+        if not is_published and not excused:
             raise ValueError(f"{label}: value missing without a flag in {period}.")
 
 
@@ -144,9 +144,11 @@ def _share_rows(cells: list[dict[str, Any]], source_id: str, spec: dict[str, Any
                 series.append((period, share, flags))
                 inputs[period] = (part["value"], total["value"], total["flags"], part["flags"])
             label = f"{source_id} {geography_id} {industry}"
-            # A gap is excused only by a flag on the value that is missing, not by one on the other input.
+            # Every absent input needs a flag of its own that explains it (confidential…).
             _check_no_silent_gap([
-                (period, share, (part_flags if part_value is None else "") + (total_flags if total_value is None else ""))
+                (period, share is not None,
+                 (part_value is not None or explains_missing(part_flags))
+                 and (total_value is not None or explains_missing(total_flags)))
                 for (period, share, _), (part_value, total_value, total_flags, part_flags)
                 in zip(series, (inputs[period] for period in periods))
             ], label)
@@ -155,8 +157,9 @@ def _share_rows(cells: list[dict[str, Any]], source_id: str, spec: dict[str, Any
             for period, value, flags in series:
                 if period in kept:
                     value, flags, break_id = kept[period]
-                elif inputs[period][3]:
-                    break_id = ""  # the industry value is flagged (confidential…): shown as "non publié"
+                elif ((inputs[period][0] is None and explains_missing(inputs[period][3]))
+                      or (inputs[period][1] is None and explains_missing(inputs[period][2]))):
+                    break_id = ""  # an input is confidential or otherwise withheld: shown as "non publié"
                 else:
                     continue  # not published yet, whatever the flags of the total
                 part_value, total_value, total_flags, _ = inputs[period]
@@ -183,13 +186,14 @@ def _share_rows(cells: list[dict[str, Any]], source_id: str, spec: dict[str, Any
 def _index_rows(cells: list[dict[str, Any]], source_id: str, spec: dict[str, Any],
                 metadata: dict[str, Any], release: str, entities: dict[str, str]) -> list[dict[str, Any]]:
     series = sorted((cell["time"], cell["value"], cell["flags"]) for cell in cells)
-    _check_no_silent_gap(series, source_id)
+    _check_no_silent_gap([(period, value is not None, explains_missing(flags)) for period, value, flags in series],
+                         source_id)
     kept = {period: (value, flags, break_id) for period, value, flags, break_id in eurostat_segments(series, source_id)}
     rows = []
     for period, value, flags in series:
         if period in kept:
             value, flags, break_id = kept[period]
-        elif flags:
+        elif explains_missing(flags):
             break_id = ""
         else:
             continue

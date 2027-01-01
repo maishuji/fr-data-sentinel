@@ -59,6 +59,10 @@ def _geography_name(code: str) -> str:
 
 def _check_dimensions(document: dict[str, Any], spec: dict[str, Any], source_id: str) -> None:
     """Refuse a response whose dimensions differ from the query in ``sources.py``."""
+    allowed = {*spec["filters"], "time"} | ({"nace_r2"} if source_id == "eurostat_sector_value_added" else set())
+    extra = set(document.get("id", [])) - allowed
+    if extra:
+        raise ValueError(f"{source_id}: unexpected Eurostat dimensions {sorted(extra)}.")
     for dimension, expected in spec["filters"].items():
         expected_codes = set(expected) if isinstance(expected, list) else {expected}
         indexes = document.get("dimension", {}).get(dimension, {}).get("category", {}).get("index", {})
@@ -95,7 +99,7 @@ def _check_no_silent_gap(series: list[tuple[str, float | None, str]], label: str
     known = {period: (value, flags) for period, value, flags in series}
     for period in _periods_between(published[0], published[-1]):
         value, flags = known.get(period, (None, ""))
-        if value is None and "c" not in flags:
+        if value is None and not flags:
             raise ValueError(f"{label}: value missing without a flag in {period}.")
 
 
@@ -138,19 +142,24 @@ def _share_rows(cells: list[dict[str, Any]], source_id: str, spec: dict[str, Any
                 if part["value"] is not None and total["value"]:
                     share = part["value"] / total["value"] * 100
                 series.append((period, share, flags))
-                inputs[period] = (part["value"], total["value"])
+                inputs[period] = (part["value"], total["value"], total["flags"], part["flags"])
             label = f"{source_id} {geography_id} {industry}"
-            _check_no_silent_gap(series, label)
+            # A gap is excused only by a flag on the value that is missing, not by one on the other input.
+            _check_no_silent_gap([
+                (period, share, (part_flags if part_value is None else "") + (total_flags if total_value is None else ""))
+                for (period, share, _), (part_value, total_value, total_flags, part_flags)
+                in zip(series, (inputs[period] for period in periods))
+            ], label)
             kept = {period: (value, flags, break_id)
                     for period, value, flags, break_id in eurostat_segments(series, label.replace(" ", "_"))}
             for period, value, flags in series:
                 if period in kept:
                     value, flags, break_id = kept[period]
-                elif "c" in flags:
-                    break_id = ""  # confidential: a row without a value, shown as "non publié"
+                elif inputs[period][3]:
+                    break_id = ""  # the industry value is flagged (confidential…): shown as "non publié"
                 else:
-                    continue
-                part_value, total_value = inputs[period]
+                    continue  # not published yet, whatever the flags of the total
+                part_value, total_value, total_flags, _ = inputs[period]
                 rows.append({
                     **_base_row(indicator_id, source_id, spec, metadata, release, geography_id,
                                 entities.get(geography_id, "")),
@@ -164,6 +173,7 @@ def _share_rows(cells: list[dict[str, Any]], source_id: str, spec: dict[str, Any
                     "denominator_year": period,
                     "denominator_source_id": source_id,
                     "denominator_source_release": release,
+                    "denominator_status": eurostat_status(total_flags),
                     "status": eurostat_status(flags),
                     "break_id": break_id,
                 })
@@ -174,8 +184,15 @@ def _index_rows(cells: list[dict[str, Any]], source_id: str, spec: dict[str, Any
                 metadata: dict[str, Any], release: str, entities: dict[str, str]) -> list[dict[str, Any]]:
     series = sorted((cell["time"], cell["value"], cell["flags"]) for cell in cells)
     _check_no_silent_gap(series, source_id)
+    kept = {period: (value, flags, break_id) for period, value, flags, break_id in eurostat_segments(series, source_id)}
     rows = []
-    for period, value, flags, break_id in eurostat_segments(series, source_id):
+    for period, value, flags in series:
+        if period in kept:
+            value, flags, break_id = kept[period]
+        elif flags:
+            break_id = ""
+        else:
+            continue
         rows.append({
             **_base_row(CAR_PRODUCTION_INDEX, source_id, spec, metadata, release, "FR", entities.get("FR", "")),
             "period": period,
@@ -188,23 +205,31 @@ def _index_rows(cells: list[dict[str, Any]], source_id: str, spec: dict[str, Any
     return rows
 
 
+def sector_rows(source_id: str, document: dict[str, Any], metadata: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Check one Eurostat response and build its rows; raise ``ValueError`` when it is unusable.
+
+    The fetch step calls it too, so that a bad response never replaces the last good archive.
+    """
+    spec = SECTOR_EUROSTAT_SERIES[source_id]
+    metadata = metadata or {}
+    _check_dimensions(document, spec, source_id)
+    release = document.get("updated", metadata.get("source_release", "release not recorded"))
+    cells = parse_jsonstat_cube(document)
+    entities = _source_entities(document)
+    if source_id == "eurostat_car_production_index":
+        return _index_rows(cells, source_id, spec, metadata, release, entities)
+    return _share_rows(cells, source_id, spec, metadata, release, entities)
+
+
 def load_sector_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]:
     """Build the sector and car industry rows from the archived Eurostat responses."""
     manifest_path = raw_root / "manifest.json"
     sources = json.loads(manifest_path.read_text(encoding="utf-8")).get("sources", {}) if manifest_path.exists() else {}
     rows: list[dict[str, Any]] = []
-    for source_id, spec in SECTOR_EUROSTAT_SERIES.items():
+    for source_id in SECTOR_EUROSTAT_SERIES:
         metadata = sources.get(source_id, {})
         path = raw_root / metadata["path"] if metadata.get("path") else None
         if path is None or not path.is_file():
             continue
-        document = json.loads(path.read_text(encoding="utf-8"))
-        _check_dimensions(document, spec, source_id)
-        release = document.get("updated", metadata.get("source_release", "release not recorded"))
-        cells = parse_jsonstat_cube(document)
-        entities = _source_entities(document)
-        if source_id == "eurostat_car_production_index":
-            rows.extend(_index_rows(cells, source_id, spec, metadata, release, entities))
-        else:
-            rows.extend(_share_rows(cells, source_id, spec, metadata, release, entities))
+        rows.extend(sector_rows(source_id, json.loads(path.read_text(encoding="utf-8")), metadata))
     return [pd.DataFrame(rows)] if rows else []

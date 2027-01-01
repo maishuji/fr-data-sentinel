@@ -515,7 +515,7 @@ INDICATORS = {
         "description": "Personnes employées dans la division C29 rapportées à l’emploi de toutes les branches (comptes nationaux).",
         "source_id": "eurostat_car_employment",
         "source_url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_a64_e/default/table?lang=fr",
-        "note": "Les intérimaires travaillant dans les usines sont comptés dans les services (activités de services administratifs, N78), pas dans C29.",
+        "note": "Les intérimaires travaillant dans les usines sont comptés dans les activités liées à l’emploi (N78), une branche des services, pas dans C29.",
     },
     "car_industry_production_index": {
         "label": "Production de l’industrie automobile (indice mensuel)",

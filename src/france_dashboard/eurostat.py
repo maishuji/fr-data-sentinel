@@ -83,7 +83,9 @@ def parse_jsonstat_cube(document: dict[str, Any]) -> list[dict[str, Any]]:
         raise ValueError("Eurostat response does not have a usable time dimension.")
     codes_by_dimension = []
     for dimension_id in dimension_ids:
-        indexes = document.get("dimension", {}).get(dimension_id, {}).get("category", {}).get("index", {})
+        category = document.get("dimension", {}).get(dimension_id, {}).get("category", {})
+        # JSON-stat may omit the index of a one-value dimension and give only its label.
+        indexes = category.get("index") or {code: position for position, code in enumerate(category.get("label", {}))}
         if isinstance(indexes, list):
             indexes = {code: position for position, code in enumerate(indexes)}
         ordered = [code for code, _ in sorted(indexes.items(), key=lambda item: item[1])]

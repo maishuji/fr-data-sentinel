@@ -82,8 +82,12 @@ provisional):
   API reads "confidentiel".
 - Rows: `src/france_dashboard/sector_pipeline.py`. A share row keeps the
   industry value in `count`, the total in `denominator_value` and the sector
-  code in `category`. A response whose dimensions differ from the query is
-  refused.
+  code in `category`; `denominator_status` keeps the flags of the total, so a
+  reader can tell which input is provisional. A response with other codes or
+  extra dimensions than the query is refused, at fetch time too: the last
+  good archive then stays current.
+- `source_entity` keeps the entity as Eurostat names it (English labels, as
+  the International rows do); `geography_name` is the French name.
 - Checks: `validate_sector_observations` in `quality.py` (PRD D7).
 - The frozen responses in `tests/fixtures/eurostat_sectors/` reproduce the
   figures above (France C29: 1.17 % in 1995, 0.57 % in 2024; employment

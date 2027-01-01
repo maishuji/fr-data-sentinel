@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
+import requests
 
 from france_dashboard.eurostat import eurostat_status, normalize_flags, parse_jsonstat_cube
 from france_dashboard.fetch import fetch_all
@@ -163,6 +164,82 @@ class BadFixtureTests(unittest.TestCase):
         self.assertEqual(row["status"], "confidentiel")
         validate_sector_observations(frame)
 
+    def test_an_extra_dimension_is_refused(self):
+        document = self.documents["eurostat_car_value_added"]
+        document["id"].insert(1, "s_adj")
+        document["size"].insert(1, 1)
+        document["dimension"]["s_adj"] = {"category": {"index": {"NSA": 0}}}
+        with self.assertRaisesRegex(ValueError, "unexpected Eurostat dimensions"):
+            _load(self.documents)
+
+    def test_a_break_on_the_total_alone_opens_a_segment(self):
+        document = self.documents["eurostat_car_value_added"]
+        document["status"].pop(_cell_position(document, geo="IT", nace_r2="C29", time="2010"), None)
+        document["status"][_cell_position(document, geo="IT", nace_r2="TOTAL", time="2010")] = "b"
+        row = _row(_load(self.documents), CAR_VALUE_ADDED_SHARE, "IT", "C29", "2010")
+        self.assertTrue(row["break_id"].endswith("_2010_rupture"))
+        self.assertEqual(row["denominator_status"], "rupture de série")
+
+    def test_a_break_in_a_year_without_value_moves_to_the_next_year(self):
+        document = self.documents["eurostat_car_value_added"]
+        position = _cell_position(document, geo="FR", nace_r2="C29", time="2010")
+        del document["value"][position]
+        document["status"][position] = "bc"
+        frame = _load(self.documents)
+        self.assertTrue(math.isnan(_row(frame, CAR_VALUE_ADDED_SHARE, "FR", "C29", "2010")["value"]))
+        self.assertTrue(_row(frame, CAR_VALUE_ADDED_SHARE, "FR", "C29", "2011")["break_id"].endswith("_2011_rupture"))
+        validate_sector_observations(frame)
+
+    def test_any_flag_excuses_a_missing_value(self):
+        document = self.documents["eurostat_car_employment"]
+        position = _cell_position(document, geo="ES", nace_r2="C29", time="2005")
+        del document["value"][position]
+        document.setdefault("status", {})[position] = "n"
+        frame = _load(self.documents)
+        self.assertEqual(_row(frame, CAR_EMPLOYMENT_SHARE, "ES", "C29", "2005")["status"], "non significatif")
+        validate_sector_observations(frame)
+
+    def test_a_flag_on_the_total_does_not_excuse_a_missing_industry_value(self):
+        document = self.documents["eurostat_car_value_added"]
+        del document["value"][_cell_position(document, geo="FR", nace_r2="C29", time="2010")]
+        document["status"][_cell_position(document, geo="FR", nace_r2="TOTAL", time="2010")] = "p"
+        with self.assertRaisesRegex(ValueError, "missing without a flag in 2010"):
+            _load(self.documents)
+
+    def test_a_silent_monthly_gap_blocks_the_build(self):
+        document = self.documents["eurostat_car_production_index"]
+        del document["value"][_cell_position(document, time="2020-05")]
+        with self.assertRaisesRegex(ValueError, "missing without a flag in 2020-05"):
+            _load(self.documents)
+
+    def test_a_confidential_month_is_kept_without_a_number(self):
+        document = self.documents["eurostat_car_production_index"]
+        position = _cell_position(document, time="2020-05")
+        del document["value"][position]
+        document.setdefault("status", {})[position] = "c"
+        row = _row(_load(self.documents), CAR_PRODUCTION_INDEX, "FR", "C29", "2020-05")
+        self.assertTrue(math.isnan(row["value"]))
+        self.assertEqual(row["status"], "confidentiel")
+
+    def test_a_total_of_another_year_is_refused(self):
+        frame = _load(self.documents)
+        frame.loc[frame.index[0], "denominator_year"] = "1990"
+        with self.assertRaisesRegex(ValueError, "another year or source"):
+            validate_sector_observations(frame)
+
+    def test_mixed_count_units_are_refused(self):
+        frame = _load(self.documents)
+        frame.loc[frame.index[0], "count_unit"] = "milliards d’euros"
+        with self.assertRaisesRegex(ValueError, "mixes count units"):
+            validate_sector_observations(frame)
+
+    def test_a_year_with_a_missing_sector_is_refused(self):
+        frame = _load(self.documents)
+        mask = ((frame["indicator_id"] == SECTOR_SHARE) & (frame["geography_id"] == "FR")
+                & (frame["category"] == "F") & (frame["period"] == "2020"))
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            validate_sector_observations(frame[~mask])
+
     def test_an_unexpected_dimension_is_refused(self):
         document = self.documents["eurostat_car_employment"]
         document["dimension"]["geo"]["category"]["index"] = {"FR": 0, "DE": 1, "ES": 2, "PL": 3}
@@ -196,7 +273,7 @@ class BadFixtureTests(unittest.TestCase):
     def test_an_unflagged_missing_value_in_gold_is_refused(self):
         frame = _load(self.documents)
         frame.loc[frame.index[0], "value"] = float("nan")
-        with self.assertRaisesRegex(ValueError, "not flagged confidential"):
+        with self.assertRaisesRegex(ValueError, "missing value without a flag"):
             validate_sector_observations(frame)
 
 
@@ -237,6 +314,37 @@ class FetchQueryTests(unittest.TestCase):
         self.assertEqual(params["nama_10_a64"]["sinceTimePeriod"], "1995")
         self.assertEqual(params["nama_10_a64"]["geo"], ["FR", "DE", "ES", "IT"])
         self.assertEqual(params["sts_inpr_m"]["sinceTimePeriod"], "2015-01")
+        url = requests.Request("GET", "https://example.test/data", params=params["nama_10_a64"]).prepare().url
+        self.assertIn("geo=FR&geo=DE&geo=ES&geo=IT", url)
+
+    def test_a_bad_response_is_not_archived(self):
+        documents = _documents()
+        document = documents["eurostat_car_employment"]
+        document["dimension"]["geo"]["category"]["index"] = {"FR": 0, "DE": 1, "ES": 2, "PL": 3}
+
+        class Response:
+            status_code = 200
+            headers = {"content-type": "application/json"}
+            url = "https://ec.europa.eu/eurostat/api/test"
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return copy.deepcopy(document)
+
+        class Session:
+            headers = {}
+
+            def get(self, *_args, **_kwargs):
+                return Response()
+
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch("france_dashboard.fetch.requests.Session", return_value=Session()):
+            root = Path(temporary) / "bronze"
+            self.assertEqual(fetch_all(root, source_ids=["eurostat_car_employment"]), (0, 1))
+            manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8")) if (root / "manifest.json").exists() else {}
+            self.assertNotIn("eurostat_car_employment", manifest.get("sources", {}))
 
 
 if __name__ == "__main__":

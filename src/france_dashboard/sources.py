@@ -560,3 +560,42 @@ HOUSING_FILE_DOWNLOADS = {
     },
 }
 HOUSING_SOURCE_IDS = frozenset(HOUSING_DATA_GOUV_DOWNLOADS) | frozenset(HOUSING_FILE_DOWNLOADS)
+
+# Economy by sector and car industry (PRD economy-sectors, ADRs 0014 and 0015).
+# Values in current prices or persons; every share is computed in Silver from
+# the industry and TOTAL of the same country and year.
+SECTOR_COUNTRIES = ("FR", "DE", "ES", "IT")
+SECTOR_EUROSTAT_SERIES: dict[str, dict[str, Any]] = {
+    "eurostat_sector_value_added": {
+        "dataset": "nama_10_a10",
+        "filters": {"freq": "A", "na_item": "B1G", "unit": "CP_MEUR", "geo": ["FR", "EU27_2020"]},
+        "since": "1995",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_a10/default/table?lang=fr",
+    },
+    "eurostat_car_value_added": {
+        "dataset": "nama_10_a64",
+        "filters": {
+            "freq": "A", "na_item": "B1G", "unit": "CP_MEUR",
+            "nace_r2": ["C29", "TOTAL"], "geo": list(SECTOR_COUNTRIES),
+        },
+        "since": "1995",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_a64/default/table?lang=fr",
+    },
+    "eurostat_car_employment": {
+        "dataset": "nama_10_a64_e",
+        "filters": {
+            "freq": "A", "na_item": "EMP_DC", "unit": "THS_PER",
+            "nace_r2": ["C29", "TOTAL"], "geo": list(SECTOR_COUNTRIES),
+        },
+        "since": "1995",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_a64_e/default/table?lang=fr",
+    },
+    "eurostat_car_production_index": {
+        "dataset": "sts_inpr_m",
+        "filters": {
+            "freq": "M", "indic_bt": "PRD", "nace_r2": "C29", "s_adj": "SCA", "unit": "I21", "geo": "FR",
+        },
+        "since": "2015-01",
+        "source_url": "https://ec.europa.eu/eurostat/databrowser/view/sts_inpr_m/default/table?lang=fr",
+    },
+}

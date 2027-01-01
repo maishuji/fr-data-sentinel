@@ -24,7 +24,7 @@ class AddictionFetchTests(unittest.TestCase):
         session.get.side_effect = [requests.ConnectionError("transient")] * failures + [response]
         with ExitStack() as stack:
             for name in (
-                "RAW_DOWNLOADS", "EUROSTAT_SERIES", "DEMOGRAPHY_EUROSTAT_SERIES",
+                "RAW_DOWNLOADS", "EUROSTAT_SERIES", "DEMOGRAPHY_EUROSTAT_SERIES", "SECTOR_EUROSTAT_SERIES",
                 "SURVEY_DOWNLOADS", "DREES_SURVEY_DOWNLOAD", "DREES_RSA_DOWNLOADS",
                 "INSEE_RSA_POPULATION_DOWNLOADS", "INSEE_ANNUAL_POPULATION_DOWNLOADS", "FILOSOFI_DOWNLOADS",
             ):

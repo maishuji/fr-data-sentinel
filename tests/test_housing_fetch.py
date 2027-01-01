@@ -344,7 +344,8 @@ class HousingFetchTests(unittest.TestCase):
         empty = {name: {} for name in (
             "RAW_DOWNLOADS", "SURVEY_DOWNLOADS", "DREES_SURVEY_DOWNLOAD", "INSEE_RSA_POPULATION_DOWNLOADS",
             "INSEE_ANNUAL_POPULATION_DOWNLOADS", "DREES_RSA_DOWNLOADS", "INTERNATIONAL_DOWNLOADS",
-            "EUROSTAT_SERIES", "DEMOGRAPHY_EUROSTAT_SERIES", "FILOSOFI_DOWNLOADS")}
+            "EUROSTAT_SERIES", "DEMOGRAPHY_EUROSTAT_SERIES", "SECTOR_EUROSTAT_SERIES",
+            "FILOSOFI_DOWNLOADS")}
         session = FakeSession({})
         with tempfile.TemporaryDirectory() as directory, \
                 patch.multiple("france_dashboard.fetch", **empty), \

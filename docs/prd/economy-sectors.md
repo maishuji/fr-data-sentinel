@@ -113,7 +113,7 @@ industry, the long trend, the latest months and a comparison with neighbours.
 | Milestone | Content | Done when |
 |---|---|---|
 | M1 | PRD and ADRs | Merged after review. |
-| M2 | Multi-dimension parser, fetch, Bronze, Silver and Gold for D1–D4, quality checks D7, catalogue entries | From the fixtures frozen on 2027-01-01, Gold reproduces the figures of the ADR 0014 and 0015 context sections; checks fail on bad fixtures. Results in ADR 0014 and 0015 implementation notes. |
+| M2 | Multi-dimension parser, fetch, Bronze, Silver and Gold for D1–D4, quality checks D7, catalogue entries | Done: results in the ADR 0014 and 0015 implementation notes. |
 | M3 | Sections `secteurs` and `automobile`, "voir aussi" links | Smoke test; layout checked at 1366 px and 390 px; navigation still on one line. |
 | M4 | Docs and demo | Indicator catalogue, data coverage, README coverage row, sources page, demo fixture. |
 | M5 (later) | Origin of cars sold | Only once a reusable source is confirmed ([ADR 0016](../adr/0016-origin-of-cars-sold.md)). |

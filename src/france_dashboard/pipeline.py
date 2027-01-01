@@ -27,8 +27,11 @@ from .international_pipeline import load_international_series
 from .labour_pipeline import load_ilostat_series
 from .quality import (
     validate_context_observations, validate_international_observations, validate_observations,
+    validate_sector_observations,
 )
 from .rsa_pipeline import load_rsa_series, parse_insee_annual_population, parse_insee_population
+from .eurostat import eurostat_segments as _eurostat_segments, eurostat_status as _eurostat_status
+from .sector_pipeline import load_sector_series
 from .sources import EUROSTAT_CONTEXT_SERIES, EUROSTAT_SERIES, RAW_DOWNLOADS
 from .survey_pipeline import load_survey_series
 
@@ -689,56 +692,6 @@ def load_homicide_rate(
     return [pd.DataFrame(records)] if records else []
 
 
-_EUROSTAT_FLAG_LABELS = {
-    "b": "rupture de série",
-    "c": "confidentiel",
-    "d": "définition différente",
-    "e": "estimé",
-    "f": "prévision",
-    "n": "non significatif",
-    "p": "provisoire",
-    "r": "révisé",
-    "s": "estimation Eurostat",
-    "u": "peu fiable",
-}
-
-
-def _eurostat_status(flags: str) -> str:
-    """Translate Eurostat flags, keeping the raw code when one is unknown."""
-    if not flags:
-        return "published"
-    if any(flag not in _EUROSTAT_FLAG_LABELS for flag in flags):
-        return flags
-    return ", ".join(_EUROSTAT_FLAG_LABELS[flag] for flag in flags)
-
-
-def _eurostat_segments(
-    series: list[tuple[str, float | None, str]], source_id: str
-) -> list[tuple[str, float, str, str]]:
-    """Attach a break ID wherever the source breaks or changes its definition.
-
-    A flag published on a period without a value is carried to the next
-    observed period, otherwise the break would vanish with the missing value.
-    """
-    segments = []
-    pending_break = False
-    previous_definition = None
-    for period, value, flags in series:
-        pending_break = pending_break or "b" in flags
-        if value is None:
-            continue
-        definition = "d" in flags
-        break_id = ""
-        if pending_break:
-            break_id = f"{source_id}_{period}_rupture"
-        elif previous_definition is not None and definition != previous_definition:
-            break_id = f"{source_id}_{period}_définition"
-        segments.append((period, value, flags, break_id))
-        pending_break = False
-        previous_definition = definition
-    return segments
-
-
 def load_eurostat_series(raw_root: Path = Path("data/bronze")) -> list[pd.DataFrame]:
     """Load the most recent locally fetched Eurostat series for the MVP."""
     manifest = _read_manifest(raw_root)
@@ -883,6 +836,7 @@ def prepare_data(
     tables.extend(load_homicide_rate(safety, raw_root))
     tables.extend(load_safety_nationality_series(raw_root, fallback_root))
     tables.extend(load_eurostat_series(raw_root))
+    tables.extend(load_sector_series(raw_root))
     tables.extend(load_international_series(raw_root))
     tables.extend(load_demography_series(raw_root))
     tables.extend(load_addiction_series(raw_root))
@@ -933,6 +887,7 @@ def prepare_data(
     validate_context_observations(normalized)
     validate_international_observations(normalized)
     validate_housing_observations(normalized)
+    validate_sector_observations(normalized)
     serialized = normalized.to_csv(index=False).encode("utf-8")
     dataset_version = hashlib.sha256(serialized).hexdigest()[:16]
     build_metadata = {

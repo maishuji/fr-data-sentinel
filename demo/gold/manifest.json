@@ -1,12 +1,12 @@
 {
   "demo": true,
-  "dataset_version": "9be43c0f5f574d73",
-  "parent_dataset_version": "50ec680f139505d6",
-  "built_at": "2026-12-26T16:20:16+00:00",
+  "dataset_version": "9a48a08a9727d0fb",
+  "parent_dataset_version": "c00bb8d168d09bf3",
+  "built_at": "2027-01-01T20:12:07+00:00",
   "schema": "common-observation-v6",
-  "rows": 4009,
-  "indicators": 60,
-  "sha256": "9be43c0f5f574d737d0866e3afc16ae45a090c6655fb0420de70eb9f2e7cfdcc",
+  "rows": 4407,
+  "indicators": 64,
+  "sha256": "9a48a08a9727d0fb8109b5238b936bca40032cdcb38af374a88707d88309f567",
   "modification_notice": "Subset of normalized public data; values and provenance columns are unchanged from the parent Gold table. Publishers do not endorse this extract.",
   "selection_rules": [
     "All rows are kept for redistributable sources unless a rule below applies.",
@@ -14,7 +14,9 @@
     "insee_camme: months from 2020-01.",
     "eurostat_demography, ilostat, world_bank_wdi: years from 2018, countries FR, DE, NL, SE, DK, ES, IT, JP, KR where the source covers them.",
     "eurostat_demography: GB excluded because Eurostat restricts commercial reuse of data for countries outside the EU, EFTA and candidate countries.",
-    "dgfip_dvf, dgfip_rei: France (FR, FRANCE-DVF) for every year; regions and departments for 2025 only. No finer geography is ever kept."
+    "dgfip_dvf, dgfip_rei: France (FR, FRANCE-DVF) for every year; regions and departments for 2025 only. No finer geography is ever kept.",
+    "eurostat_sector_value_added, eurostat_car_value_added, eurostat_car_employment: base year 1995 and years from 2015.",
+    "eurostat_car_production_index: months from 2023-01."
   ],
   "sources": {
     "dgfip_dvf": {
@@ -48,6 +50,21 @@
       "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
     },
     "eurostat_at_risk_of_poverty": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_car_employment": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_car_production_index": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_car_value_added": {
       "publisher": "Eurostat",
       "license": "Eurostat reuse policy (source acknowledgement)",
       "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
@@ -103,6 +120,11 @@
       "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
     },
     "eurostat_life_expectancy_women": {
+      "publisher": "Eurostat",
+      "license": "Eurostat reuse policy (source acknowledgement)",
+      "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"
+    },
+    "eurostat_sector_value_added": {
       "publisher": "Eurostat",
       "license": "Eurostat reuse policy (source acknowledgement)",
       "license_url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice"

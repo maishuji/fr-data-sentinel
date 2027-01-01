@@ -9,7 +9,7 @@ are in [Running and refreshing the dashboard](operations.md).
 | Tab | Sections |
 | --- | --- |
 | Accueil | Linked cards grouped by theme |
-| Économie | One page with five indicators |
+| Économie | Indicateurs; Secteurs d’activité; Industrie automobile |
 | Niveau de vie | Revenus et pauvreté par territoire; Évolution de la pauvreté; Coût du logement; Aides sociales (RSA) |
 | Logement | Prix de vente; Taxe foncière; Prix et taxe |
 | Société | Espérance de vie; Niveau d’études |
@@ -95,6 +95,34 @@ Sources: [DVF](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-fonciere
 under the Licence Ouverte 2.0 and the DGFiP terms of use, [REI](https://www.data.gouv.fr/fr/datasets/impots-locaux-fichier-de-recensement-des-elements-dimposition-a-la-fiscalite-directe-locale-rei-4/)
 under the Licence Ouverte 2.0, and Eurostat's monthly HICP. The choices behind
 them are in the [housing source audit](housing-source-audit.md) (French).
+
+## Economy by sector — Eurostat national accounts
+
+The **Économie** tab answers two questions: which sectors create the value
+produced in France, and how much weight the car industry has kept. Definitions
+are in the [indicator catalogue](indicator-catalog.md#economy-sector-indicators);
+the choices are in the [economy sectors PRD](prd/economy-sectors.md).
+
+- **Secteurs d’activité:** the share of each of the ten A*10 sectors (and of
+  manufacturing within industry) in gross value added at current prices,
+  1995–2025, for France and the European Union.
+- **Industrie automobile:** the share of the manufacture of motor vehicles
+  (division C29) in value added and in employment, 1995–2024, for France,
+  Germany, Spain and Italy; the monthly output index of C29 in France,
+  2021 = 100, seasonally adjusted, January 2015 to October 2026.
+
+What it does not cover:
+
+- Value added is not GDP: GDP adds net taxes on products. Shares at current
+  prices also move with relative prices, not only with output.
+- The wider car "filière" (parts made in other divisions, sales, repair) and
+  agency workers, who are counted in employment services (N78).
+- Brand or company shares, and the origin of cars sold: no reusable open
+  source yet ([ADR 0016](adr/0016-origin-of-cars-sold.md)).
+- The EU27 C29 aggregate, flagged confidential by Eurostat from 2015.
+
+Sources: Eurostat `nama_10_a10`, `nama_10_a64`, `nama_10_a64_e` and
+`sts_inpr_m`, under the Eurostat reuse policy.
 
 ## International demography
 

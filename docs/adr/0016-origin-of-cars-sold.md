@@ -1,6 +1,6 @@
 # ADR 0016: Origin of cars sold in France deferred
 
-- **Status:** Proposed
+- **Status:** Accepted (2027-01-01)
 - **Date:** 2027-01-01
 
 ## Context
@@ -32,7 +32,7 @@ rise of Chinese brands. Three different measures are often mixed:
   one "French share".
 - Milestone M5 adds one measure once a reusable source is confirmed. Customs
   imports by partner is the open candidate, with its transit caveat
-  (PRD open question 3).
+  (PRD section 9, item 3).
 
 ## Consequences
 - The first version does not answer "what share of cars sold are Chinese".

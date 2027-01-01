@@ -18,7 +18,7 @@ A record marked *retroactive* documents a decision the code already follows.
 | [0010](0010-gold-data-releases.md) | Gold data shipped as versioned releases | Accepted |
 | [0011](0011-image-delivery.md) | Image delivery to the Pi | Accepted |
 | [0012](0012-public-access-through-cloudflare-tunnel.md) | Public access through a Cloudflare Tunnel | Accepted |
-| [0013](0013-sector-sections-in-economy-page.md) | Sector sections in the "Économie" page | Proposed |
-| [0014](0014-value-added-from-eurostat-national-accounts.md) | Value added by industry from Eurostat national accounts | Proposed |
-| [0015](0015-monthly-output-index-as-fresh-signal.md) | Monthly output index as the recent signal | Proposed |
-| [0016](0016-origin-of-cars-sold.md) | Origin of cars sold in France deferred | Proposed |
+| [0013](0013-sector-sections-in-economy-page.md) | Sector sections in the "Économie" page | Accepted |
+| [0014](0014-value-added-from-eurostat-national-accounts.md) | Value added by industry from Eurostat national accounts | Accepted |
+| [0015](0015-monthly-output-index-as-fresh-signal.md) | Monthly output index as the recent signal | Accepted |
+| [0016](0016-origin-of-cars-sold.md) | Origin of cars sold in France deferred | Accepted |

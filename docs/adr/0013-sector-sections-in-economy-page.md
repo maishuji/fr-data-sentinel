@@ -33,3 +33,25 @@ implementation note).
   (other sectors, other countries) that makes its figures fair.
 - **A section in "International":** the main reader question is French; the
   comparison with neighbours is one chart, not the subject.
+
+## Implementation notes (M3, 2027-01-01)
+- Layouts, figures and tables: `src/france_dashboard/economy_sectors_page.py`.
+  The routes, callbacks and CSV downloads are wired in `app.py`; the two
+  sections are declared in `src/france_dashboard/routing.py`.
+- `secteurs`: grouped bars for 1995 (hatched) and the latest year (solid),
+  with short axis labels and the official name in the hover, then the chosen
+  sector over time (`sector-code`, default `B-E`). A "Voir aussi" link leads
+  to the World Bank shares of GDP on `/international/economie`, and that page
+  links back.
+- `automobile`: the C29 share of value added and of employment for France,
+  Germany, Spain and Italy, or France alone (`car-comparison`, default
+  `voisins`); then the monthly index for the last 36 months, with the
+  full-year averages in the note. A value flagged as not published shows
+  "non publié" in the table, not a gap.
+- Without Gold data, each section shows an empty chart instead of failing
+  (tests in `tests/test_economy_sectors_ui.py`).
+- Layout check on 2027-01-01 with headless Chromium at 1366 px: the top
+  navigation still fits on one line and the section bar shows the three
+  sections. The headless capture collapses charts filled by callbacks, and
+  at 390 px it cuts every page, including existing ones, so the narrow layout
+  still needs a check in a real browser.

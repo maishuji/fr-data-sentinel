@@ -31,6 +31,7 @@ from france_dashboard.series_page import add_discontinuity_markers, build_series
 from france_dashboard.survey_page import SURVEY_INDICATORS, build_survey_figure, survey_layout, survey_source_note  # noqa: E402
 from france_dashboard.social_assistance_page import RSA_PROFILE_DIMENSIONS, build_rsa_covered_figure, build_rsa_profile_figure, rsa_covered_summary, rsa_source_note, social_assistance_layout, social_assistance_rows  # noqa: E402
 from france_dashboard.education_page import build_education_figure, education_layout, education_national_summary, education_source_note  # noqa: E402
+from france_dashboard import economy_sectors_page as sectors_page  # noqa: E402
 from france_dashboard import housing_page  # noqa: E402
 from france_dashboard.filosofi_page import INDICATORS as FILOSOFI_INDICATORS, build_filosofi_figure, filosofi_layout, filosofi_national_summary, filosofi_rows, filosofi_source_note  # noqa: E402
 from france_dashboard.religion_page import build_religion_figure, religion_export_rows, religion_layout, religion_source_note, religion_summary, religion_table  # noqa: E402
@@ -107,6 +108,10 @@ SERIES_SECTIONS = {
         "Part des personnes dont le ménage consacre plus de 40 % de son revenu disponible au logement, allocations logement déduites.",
         "", {"housing_cost_overburden_rate": "Taux de surcharge"},
     ),
+}
+SECTOR_SEE_ALSO_INDICATORS = {
+    "international_agriculture_value_added_gdp", "international_industry_value_added_gdp",
+    "international_services_value_added_gdp",
 }
 SERIES_SEE_ALSO = {"housing-cost": ("prix de vente et taxe foncière (page Logement)", ("logement", "prix"))}
 HOUSING_CARD_INDICATORS = {"housing_house_median_price", "housing_apartment_median_price"}
@@ -665,6 +670,8 @@ def _route_choices() -> routing.Choices:
 
     choices = {
         ("economie", "indicateurs"): ids(ECONOMY_INDICATORS, "real_gdp_per_capita"),
+        ("economie", "secteurs"): ids(sectors_page.SECTOR_LABELS, sectors_page.DEFAULT_SECTOR),
+        ("economie", "automobile"): ids(sectors_page.COMPARISONS, sectors_page.DEFAULT_COMPARISON),
         ("niveau-de-vie", "territoires"): ids(FILOSOFI_INDICATORS, FILOSOFI_INDICATORS[1]),
         ("niveau-de-vie", "aides-sociales"): ids(RSA_PROFILE_DIMENSIONS, "sex"),
         ("societe", "education"): ids(ATTAINMENT_INDICATORS, "tertiary_attainment_25_34"),
@@ -689,6 +696,10 @@ ROUTE_CHOICES = _route_choices()
 BLOCK_BUILDERS = {
     ("accueil", "accueil"): _overview_page,
     ("economie", "indicateurs"): _economy_page,
+    ("economie", "secteurs"): lambda: sectors_page.sectors_layout(DATA, COLORS, html.Span([
+        "Voir aussi : ", dcc.Link("industrie, services et agriculture en part du PIB, par pays (page International)",
+                                  href=_page_href("international", "economie"))])),
+    ("economie", "automobile"): lambda: sectors_page.car_layout(DATA, COLORS),
     ("niveau-de-vie", "territoires"): lambda: filosofi_layout(COLORS),
     ("niveau-de-vie", "pauvrete"): lambda: _series_section("poverty-trend"),
     ("niveau-de-vie", "logement"): lambda: _series_section("housing-cost"),
@@ -859,6 +870,7 @@ for graph_id in (
     "rsa-covered-chart", "rsa-profile-chart", "migration-chart", "crime-chart", "crime-nationality-chart",
     "international-chart", "availability-chart", "comparison-chart",
     "housing-map", "housing-ranking", "housing-tax-chart", "housing-rate-chart", "housing-compare-chart",
+    "sector-bars", "sector-chart", "car-value-added-chart", "car-employment-chart", "car-index-chart",
 ):
     app.clientside_callback(
         ClientsideFunction("fdv", "chartSummary"), Output(f"{graph_id}-summary", "children"), Input(graph_id, "figure"),
@@ -914,6 +926,40 @@ def download_housing_tax(_clicks):
               prevent_initial_call=True)
 def download_housing_comparison(_clicks):
     return dcc.send_data_frame(housing_page.comparison_download_rows(DATA).to_csv, "logement-prix-et-taxe.csv", index=False)
+
+
+@app.callback(Output("sector-chart", "figure"), Input("sector-code", "value"))
+@described
+def update_sector_chart(code):
+    return sectors_page.build_sector_trend(DATA, code or sectors_page.DEFAULT_SECTOR)
+
+
+@app.callback(Output("car-value-added-chart", "figure"), Output("car-employment-chart", "figure"),
+              Output("car-table", "children"), Input("car-comparison", "value"))
+@described
+def update_car_charts(comparison):
+    comparison = comparison or sectors_page.DEFAULT_COMPARISON
+    return (sectors_page.build_car_share_figure(DATA, sectors_page.CAR_VALUE_ADDED_SHARE, comparison),
+            sectors_page.build_car_share_figure(DATA, sectors_page.CAR_EMPLOYMENT_SHARE, comparison),
+            sectors_page.car_table(DATA, comparison))
+
+
+def _register_indicator_download(name: str, indicator_id: str, filename: str) -> None:
+    """One CSV button per chart, with every contract column of its indicator."""
+    def download(_clicks):
+        return dcc.send_data_frame(_download_indicator(indicator_id).to_csv, filename, index=False)
+    download.__name__ = f"download_{name.replace('-', '_')}"
+    app.callback(Output(f"{name}-download", "data"), Input(f"{name}-download-button", "n_clicks"),
+                 prevent_initial_call=True)(download)
+
+
+for _name, _indicator_id, _filename in (
+    ("sector", sectors_page.SECTOR_SHARE, "economie-secteurs-valeur-ajoutee.csv"),
+    ("car-value-added", sectors_page.CAR_VALUE_ADDED_SHARE, "industrie-automobile-valeur-ajoutee.csv"),
+    ("car-employment", sectors_page.CAR_EMPLOYMENT_SHARE, "industrie-automobile-emploi.csv"),
+    ("car-index", sectors_page.CAR_PRODUCTION_INDEX, "industrie-automobile-production-mensuelle.csv"),
+):
+    _register_indicator_download(_name, _indicator_id, _filename)
 
 
 @app.callback(Output("economy-chart", "figure"), Output("economy-source-note", "children"), Input("economy-indicator", "value"))
@@ -1330,6 +1376,13 @@ def update_international_view(indicator_id, country_codes, period, year_range=No
         selected_data = DATA[pd.to_numeric(DATA["period"], errors="coerce").between(*year_range)]
     table = international_table(selected_data, indicator_id, country_codes, period, format_number, COLORS)
     note = international_source_note(selected_data, indicator_id, country_codes, COLORS)
+    if indicator_id in SECTOR_SEE_ALSO_INDICATORS:
+        note = html.Div([note, html.P([
+            "Voir aussi : ", dcc.Link("secteurs d’activité en part de la valeur ajoutée (page Économie)",
+                                      href=_page_href("economie", "secteurs")),
+            ". Ces indicateurs de la Banque mondiale rapportent les secteurs au PIB (nomenclature CITI) ; "
+            "la page Économie les rapporte à la valeur ajoutée, d’après Eurostat : les chiffres diffèrent."],
+            className="fdv-see-also")])
     return figure, table, note
 
 @app.callback(

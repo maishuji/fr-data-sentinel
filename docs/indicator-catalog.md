@@ -164,6 +164,34 @@ in `data/gold/indicator_catalog.json`; this table only says what each one is.
 - **Not a price index.** A median follows what sells each year; a change in
   the mix of homes moves it without any change in prices.
 
+## Economy sector indicators
+
+The Économie page sections `secteurs` and `automobile` (see the
+[economy sectors PRD](prd/economy-sectors.md)) use Eurostat national accounts
+and short-term statistics ([ADR 0014](adr/0014-value-added-from-eurostat-national-accounts.md),
+[ADR 0015](adr/0015-monthly-output-index-as-fresh-signal.md)). Each
+indicator's contract is in `src/france_dashboard/catalog.py`.
+
+| Indicator | Source | What it measures |
+| --- | --- | --- |
+| `economy_sector_value_added_share` | `nama_10_a10` | Share of an A*10 sector in gross value added, current prices |
+| `car_industry_value_added_share` | `nama_10_a64` | Share of division C29 in gross value added, current prices |
+| `car_industry_employment_share` | `nama_10_a64_e` | Share of division C29 in total employment (persons) |
+| `car_industry_production_index` | `sts_inpr_m` | Volume of C29 output, 2021 = 100, seasonally adjusted |
+
+- **Same country, same year.** Each share divides the industry by the total
+  (`TOTAL`) of the same country, year and release; the row keeps both in
+  `count` and `denominator_value`, and the flags of the total in
+  `denominator_status`.
+- **Partition.** The ten A*10 sectors add up to the total within 0.1 %;
+  manufacturing (`C`) is part of industry (`B-E`) and is not added again.
+- **Missing values.** A value absent from the source is kept only when a flag
+  explains it (confidential, not available, not applicable); a provisional or
+  break flag never excuses a gap. A break opens a new segment on the charts.
+- **Not GDP, not volume.** Value added excludes net taxes on products, and a
+  share at current prices can fall while output holds. The monthly index is a
+  volume, not a share.
+
 ## Education and nationality indicators
 
 The **Population** tab (section **Nationalité des enfants scolarisés**) implements two weighted Insee census proxies:

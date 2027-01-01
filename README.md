@@ -49,7 +49,7 @@ The interface is in French. Every tab, section and main indicator has its own ad
 | Tab | Main content | Main sources |
 | --- | --- | --- |
 | Accueil | Latest value, change and status of the key indicators, grouped by theme and linked to their series | All below |
-| Économie | Real GDP per capita, HICP inflation, unemployment, employment, public debt | Eurostat |
+| Économie | Real GDP per capita, HICP inflation, unemployment, employment, public debt; share of each sector in value added since 1995; car industry share of value added and employment, France and three neighbours, and monthly car output | Eurostat |
 | Niveau de vie | Median living standard and poverty by territory, 2023 snapshot; poverty trend; housing cost overburden; RSA coverage, profiles and trajectories | Insee Filosofi 2, Eurostat (EU-SILC), DREES |
 | Logement | Median house and apartment prices by department and region (map, ranking, table); property tax for an unchanged home, voted rates; prices and tax against inflation, base 100 in 2022 | DGFiP DVF and REI, Eurostat HICP |
 | Société | Life expectancy at birth; tertiary attainment and early school leavers | Eurostat |

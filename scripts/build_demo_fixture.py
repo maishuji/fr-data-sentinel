@@ -64,6 +64,11 @@ REDISTRIBUTABLE = {
     "eurostat_life_expectancy_total": _EUROSTAT,
     "eurostat_life_expectancy_women": _EUROSTAT,
     "eurostat_tertiary_attainment": _EUROSTAT,
+    # Economy sectors: national accounts shares and the monthly car output index (ADR 0014, 0015).
+    "eurostat_sector_value_added": _EUROSTAT,
+    "eurostat_car_value_added": _EUROSTAT,
+    "eurostat_car_employment": _EUROSTAT,
+    "eurostat_car_production_index": _EUROSTAT,
     "ilostat": _terms("International Labour Organization", CC_BY, "https://www.ilo.org/rights-and-permissions"),
     "insee_camme": _INSEE,
     "insee_filosofi_2023": _INSEE,
@@ -104,6 +109,10 @@ SURVEY_START = "2020-01"
 HOUSING_SOURCES = ("dgfip_dvf", "dgfip_rei")
 HOUSING_NATIONAL = ("FR", "FRANCE-DVF")
 HOUSING_DETAIL_PERIOD = "2025"
+SECTOR_SOURCES = ("eurostat_sector_value_added", "eurostat_car_value_added", "eurostat_car_employment")
+SECTOR_BASE_YEAR = "1995"
+SECTOR_START = "2015"
+CAR_INDEX_START = "2023-01"
 SELECTION_RULES = [
     "All rows are kept for redistributable sources unless a rule below applies.",
     f"ssmsi_regional_2025: all categories and years, geographies {', '.join(SAFETY_GEOGRAPHIES)} only.",
@@ -114,6 +123,8 @@ SELECTION_RULES = [
     "countries outside the EU, EFTA and candidate countries.",
     f"{', '.join(HOUSING_SOURCES)}: France ({', '.join(HOUSING_NATIONAL)}) for every year; regions and "
     f"departments for {HOUSING_DETAIL_PERIOD} only. No finer geography is ever kept.",
+    f"{', '.join(SECTOR_SOURCES)}: base year {SECTOR_BASE_YEAR} and years from {SECTOR_START}.",
+    f"eurostat_car_production_index: months from {CAR_INDEX_START}.",
 ]
 
 
@@ -128,6 +139,8 @@ def select_demo_rows(gold: pd.DataFrame) -> pd.DataFrame:
     )
     detail = geography.str.match(r"(DEP|REG)-(?:[0-9]{2,3}|2[AB])$") & period.eq(HOUSING_DETAIL_PERIOD)
     keep &= ~source.isin(HOUSING_SOURCES) | geography.isin(HOUSING_NATIONAL) | detail
+    keep &= ~source.isin(SECTOR_SOURCES) | period.eq(SECTOR_BASE_YEAR) | period.ge(SECTOR_START)
+    keep &= ~source.eq("eurostat_car_production_index") | period.ge(CAR_INDEX_START)
     return gold[keep]
 
 

@@ -482,15 +482,16 @@ def validate_sector_observations(frame: pd.DataFrame) -> None:
     - one total per country and year, shared by all its rows;
     - the ten A*10 sectors (without ``C`` and ``TOTAL``) add up to the total
       within 0.1 %;
-    - a row without a value is a confidential one.
+    - a row without a value carries a source flag (confidential…);
+    - the total is of the same year and source, and each indicator has one count unit.
     """
     rows = frame[frame["indicator_id"].isin(SECTOR_INDICATORS)]
     if rows.empty:
         return
     values = pd.to_numeric(rows["value"], errors="coerce")
-    silent = values.isna() & ~rows["status"].astype(str).str.contains("confidentiel")
+    silent = values.isna() & rows["status"].fillna("").astype(str).isin({"", "published"})
     if silent.any():
-        raise ValueError("Sector observations contain a missing value that is not flagged confidential.")
+        raise ValueError("Sector observations contain a missing value without a flag.")
     for indicator_id, series in rows.groupby("indicator_id"):
         if not series["unit"].eq(INDICATORS[indicator_id]["unit"]).all():
             raise ValueError(f"Sector observations have an unexpected unit: {indicator_id}.")
@@ -507,6 +508,17 @@ def validate_sector_observations(frame: pd.DataFrame) -> None:
     )
     if not shares["period"].astype(str).str.fullmatch(r"(19|20)\d{2}").all():
         raise ValueError("Sector share rows must be annual.")
+    same_year = shares["denominator_year"].astype(str).eq(shares["period"].astype(str))
+    same_source = shares["denominator_source_id"].astype(str).eq(shares["source_id"].astype(str))
+    if not (same_year.all() and same_source.all()):
+        raise ValueError("A sector share uses a total of another year or source.")
+    if (shares.groupby("indicator_id")["count_unit"].nunique() > 1).any():
+        raise ValueError("A sector indicator mixes count units.")
+    for (geography_id, period), group in shares[shares["indicator_id"].eq(SECTOR_SHARE)].groupby(
+            ["geography_id", "period"]):
+        present = set(group["category"]) & set(SECTOR_PARTITION)
+        if group["_value"].notna().any() and present != set(SECTOR_PARTITION):
+            raise ValueError(f"The A*10 sectors of {geography_id} {period} are incomplete.")
     published = shares.dropna(subset=["_value"])
     rebuilt = published["_part"] / published["_total"] * 100
     if not (rebuilt - published["_value"]).abs().le(1e-9).all() or not published["_value"].between(0, 100).all():
@@ -517,7 +529,7 @@ def validate_sector_observations(frame: pd.DataFrame) -> None:
         if indicator_id != SECTOR_SHARE:
             continue
         partition = group[group["category"].isin(SECTOR_PARTITION)]
-        if len(partition) == len(SECTOR_PARTITION):
+        if partition["category"].nunique() == len(SECTOR_PARTITION) == len(partition):
             total = group["_total"].iloc[0]
             if abs(partition["_part"].sum() - total) > total * 0.001:
                 raise ValueError(f"The A*10 sectors of {geography_id} {period} do not add up to the total.")

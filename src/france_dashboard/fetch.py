@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from .sector_pipeline import sector_rows
 from .sources import (
     DATA_GOUV_DATASET_API, DEMOGRAPHY_EUROSTAT_SERIES, EUROSTAT_API, EUROSTAT_LICENSE_URL, EUROSTAT_SERIES,
     SECTOR_EUROSTAT_SERIES,
@@ -657,6 +658,8 @@ def fetch_all(
             document = response.json()
             if document.get("class") != "dataset" or not document.get("value"):
                 raise ValueError("Eurostat returned an empty or unexpected JSON-stat response.")
+            if source_id in SECTOR_EUROSTAT_SERIES:
+                sector_rows(source_id, document)  # raises: the last good archive stays current
             content = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             if old_path and old_path.is_file() and existing.get("sha256") == _sha256(content):
                 print(f"Unchanged: {source_id} ({old_path.name})")

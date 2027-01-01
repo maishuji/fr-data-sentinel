@@ -1,6 +1,6 @@
 # PRD: Economy by sector, with a car industry view
 
-- **Status:** Proposed
+- **Status:** Accepted (2027-01-01), after review; section 9 records the defaults applied.
 - **Date:** 2027-01-01
 - **Decisions:** [ADR 0013](../adr/0013-sector-sections-in-economy-page.md) to
   [ADR 0016](../adr/0016-origin-of-cars-sold.md).
@@ -126,13 +126,17 @@ industry, the long trend, the latest months and a comparison with neighbours.
   the table.
 - A value flagged confidential is never displayed as a number.
 
-## 9. Open questions for the owner
+## 9. Defaults applied (2027-01-01)
 
-1. **Home card:** add "Part de l'industrie manufacturière" or the car share to
-   the home page? Proposed: not in v1, to keep the home page short.
-2. **Comparison countries:** Germany, Spain and Italy (the other large EU car
-   producers). Add Czechia or Slovakia, where the industry weighs more?
-3. **Origin of cars (M5):** use customs import values by partner country as an
-   interim measure, with its caveat, or wait for a brand-level source?
-4. **Long series:** Insee publishes value added by branch since 1949. Add it
-   later for the broad sectors, in a separate labelled series?
+The owner asked to implement after the plan review. These questions were open;
+the plan goes ahead with the proposed default, which the owner may change
+later.
+
+1. **Home card:** none in v1, to keep the home page short.
+2. **Comparison countries:** Germany, Spain and Italy, the other large EU car
+   producers. Czechia or Slovakia, where the industry weighs more, can be added
+   later in `sources.py`.
+3. **Origin of cars (M5):** deferred; customs imports by partner country stay
+   the open candidate, with their transit caveat.
+4. **Long series:** Insee value added by branch since 1949 is not used in v1;
+   it could be added later as a separate labelled series.

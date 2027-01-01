@@ -1,6 +1,6 @@
 # ADR 0014: Value added by industry from Eurostat national accounts
 
-- **Status:** Proposed
+- **Status:** Accepted (2027-01-01)
 - **Date:** 2027-01-01
 
 ## Context
@@ -56,8 +56,8 @@ provisional):
   more slowly than service prices. The notes say so.
 - Eurostat revises recent years; each Gold release keeps the `updated`
   timestamp, and provisional values are labelled.
-- Insee's long series since 1949 is not used in the first version (PRD open
-  question 4).
+- Insee's long series since 1949 is not used in the first version (PRD section 9,
+  item 4).
 
 ## Alternatives considered
 - **Insee national accounts files:** same French figures, longer history, but

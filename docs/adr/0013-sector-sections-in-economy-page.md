@@ -1,6 +1,6 @@
 # ADR 0013: Sector sections in the "Économie" page
 
-- **Status:** Proposed
+- **Status:** Accepted (2027-01-01)
 - **Date:** 2027-01-01
 
 ## Context

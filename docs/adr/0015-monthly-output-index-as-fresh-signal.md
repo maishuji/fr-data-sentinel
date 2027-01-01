@@ -1,6 +1,6 @@
 # ADR 0015: Monthly output index as the recent signal
 
-- **Status:** Proposed
+- **Status:** Accepted (2027-01-01)
 - **Date:** 2027-01-01
 
 ## Context

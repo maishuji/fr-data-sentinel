@@ -493,7 +493,7 @@ def validate_sector_observations(frame: pd.DataFrame) -> None:
     statuses = rows["status"].fillna("").astype(str)
     # A raw code is kept when one of its flags is unknown (eurostat_status): read its flags then.
     explained = statuses.str.contains("|".join(MISSING_LABELS)) | (
-        statuses.str.fullmatch(r"[a-z]+") & statuses.map(explains_missing))
+        statuses.str.fullmatch(r"[a-z]{1,5}") & statuses.ne("published") & statuses.map(explains_missing))
     silent = values.isna() & ~explained
     if silent.any():
         raise ValueError("Sector observations contain a missing value without a flag.")

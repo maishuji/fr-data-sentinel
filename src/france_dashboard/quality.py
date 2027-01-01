@@ -10,7 +10,7 @@ import pandas as pd
 from .catalog import INDICATORS
 from .countries import COUNTRIES, display_country_name
 from .drees_pipeline import DREES_QUESTIONS
-from .eurostat import MISSING_LABELS
+from .eurostat import MISSING_LABELS, explains_missing
 from .international import ADDICTION_INDICATORS, INTERNATIONAL_INDICATORS
 from .rsa_pipeline import RSA_YEARS
 from .sector_pipeline import CAR_PRODUCTION_INDEX, SECTOR_INDICATORS, SECTOR_PARTITION, SECTOR_SHARE
@@ -490,7 +490,10 @@ def validate_sector_observations(frame: pd.DataFrame) -> None:
     if rows.empty:
         return
     values = pd.to_numeric(rows["value"], errors="coerce")
-    explained = rows["status"].fillna("").astype(str).str.contains("|".join(MISSING_LABELS))
+    statuses = rows["status"].fillna("").astype(str)
+    # A raw code is kept when one of its flags is unknown (eurostat_status): read its flags then.
+    explained = statuses.str.contains("|".join(MISSING_LABELS)) | (
+        statuses.str.fullmatch(r"[a-z]+") & statuses.map(explains_missing))
     silent = values.isna() & ~explained
     if silent.any():
         raise ValueError("Sector observations contain a missing value without a flag.")

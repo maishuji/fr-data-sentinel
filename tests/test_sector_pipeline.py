@@ -232,6 +232,15 @@ class BadFixtureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing without a flag in 2010"):
             _load(self.documents)
 
+    def test_an_unknown_flag_next_to_a_missing_flag_is_kept(self):
+        document = self.documents["eurostat_car_value_added"]
+        position = _cell_position(document, geo="FR", nace_r2="C29", time="2010")
+        del document["value"][position]
+        document["status"][position] = "cx"
+        frame = _load(self.documents)
+        self.assertEqual(_row(frame, CAR_VALUE_ADDED_SHARE, "FR", "C29", "2010")["status"], "cx")
+        validate_sector_observations(frame)
+
     def test_a_silent_monthly_gap_blocks_the_build(self):
         document = self.documents["eurostat_car_production_index"]
         del document["value"][_cell_position(document, time="2020-05")]

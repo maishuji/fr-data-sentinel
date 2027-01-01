@@ -42,7 +42,11 @@ class Page:
 
 PAGES = (
     Page("accueil", "Accueil", (Section("accueil", "Accueil"),)),
-    Page("economie", "Économie", (Section("indicateurs", "Indicateurs", "economy-indicator"),)),
+    Page("economie", "Économie", (
+        Section("indicateurs", "Indicateurs", "economy-indicator"),
+        Section("secteurs", "Secteurs d’activité", "sector-code"),
+        Section("automobile", "Industrie automobile", "car-comparison"),
+    )),
     Page("niveau-de-vie", "Niveau de vie", (
         Section("territoires", "Revenus et pauvreté par territoire", "filosofi-indicator"),
         Section("pauvrete", "Évolution de la pauvreté"),

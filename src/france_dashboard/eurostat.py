@@ -11,12 +11,22 @@ EUROSTAT_FLAG_LABELS = {
     "d": "définition différente",
     "e": "estimé",
     "f": "prévision",
+    "m": "manquant",
     "n": "non significatif",
     "p": "provisoire",
     "r": "révisé",
     "s": "estimation Eurostat",
     "u": "peu fiable",
+    "z": "sans objet",
 }
+# Flags that explain why a value is absent; "p" or "b" only qualify a value that exists.
+MISSING_FLAGS = frozenset("cmnuz")
+MISSING_LABELS = tuple(EUROSTAT_FLAG_LABELS[flag] for flag in sorted(MISSING_FLAGS))
+
+
+def explains_missing(flags: str) -> bool:
+    """Whether the flags of an absent value say why it is absent."""
+    return any(flag in MISSING_FLAGS for flag in normalize_flags(flags))
 
 
 def normalize_flags(flags: str) -> str:

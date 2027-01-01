@@ -10,6 +10,7 @@ import pandas as pd
 from .catalog import INDICATORS
 from .countries import COUNTRIES, display_country_name
 from .drees_pipeline import DREES_QUESTIONS
+from .eurostat import MISSING_LABELS
 from .international import ADDICTION_INDICATORS, INTERNATIONAL_INDICATORS
 from .rsa_pipeline import RSA_YEARS
 from .sector_pipeline import CAR_PRODUCTION_INDEX, SECTOR_INDICATORS, SECTOR_PARTITION, SECTOR_SHARE
@@ -489,7 +490,8 @@ def validate_sector_observations(frame: pd.DataFrame) -> None:
     if rows.empty:
         return
     values = pd.to_numeric(rows["value"], errors="coerce")
-    silent = values.isna() & rows["status"].fillna("").astype(str).isin({"", "published"})
+    explained = rows["status"].fillna("").astype(str).str.contains("|".join(MISSING_LABELS))
+    silent = values.isna() & ~explained
     if silent.any():
         raise ValueError("Sector observations contain a missing value without a flag.")
     for indicator_id, series in rows.groupby("indicator_id"):

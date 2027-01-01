@@ -86,8 +86,11 @@ provisional):
   reader can tell which input is provisional. A response with other codes or
   extra dimensions than the query is refused, at fetch time too: the last
   good archive then stays current.
-- `source_entity` keeps the entity as Eurostat names it (English labels, as
-  the International rows do); `geography_name` is the French name.
+- `source_entity` keeps the entity as Eurostat names it (English labels, like
+  the ILO and UIS rows); `geography_name` is the French name.
+- Only a flag that explains an absent value (`c`, `m`, `n`, `u`, `z`) excuses
+  it; `p` or `b` qualify a value that exists. Each absent input needs its own
+  such flag.
 - Checks: `validate_sector_observations` in `quality.py` (PRD D7).
 - The frozen responses in `tests/fixtures/eurostat_sectors/` reproduce the
   figures above (France C29: 1.17 % in 1995, 0.57 % in 2024; employment

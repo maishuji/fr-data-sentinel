@@ -18,11 +18,11 @@ industry, the long trend, the latest months and a comparison with neighbours.
 
 ## 2. Questions the page answers
 
-1. What share of the value created in France comes from each broad sector
-   (industry, construction, trade, public services, and so on), and how has it
-   changed since 1995?
-2. What share does car manufacturing represent, how many people does it
-   employ, and how does France compare with Germany, Spain and Italy?
+1. What share of the value added in France comes from each broad sector
+   (industry, construction, trade, administration, education and health, and
+   so on), and how has it changed since 1995?
+2. What share of value added and of employment does car manufacturing
+   represent, and how does France compare with Germany, Spain and Italy?
 3. What do the latest months say: is car output in France rising or falling?
 
 ## 3. Out of scope
@@ -32,18 +32,21 @@ industry, the long trend, the latest months and a comparison with neighbours.
   [ADR 0016](../adr/0016-origin-of-cars-sold.md)).
 - Forecasts, and claims of cause and effect (energy prices, regulation,
   imports).
-- The wider automotive "filière" of Insee (1.1 % of GDP in 2023), which counts
-  suppliers classified in other industries. It is cited in a note, not charted:
-  it is a survey published every few years, not a national accounts series.
+- The wider automotive "filière" measured by Insee (Insee Première n° 2083,
+  data for 2023: 31.2 billion euros of value added, which Insee compares with
+  GDP as "1,1 % du PIB"). It counts suppliers classified in other industries.
+  It is cited in a note with Insee's own wording, not charted: it is a survey,
+  not a national accounts series.
 - Regional or department breakdowns.
 
 ## 4. Users and use
 
 - A visitor checking a claim ("the car industry is collapsing") who needs the
-  scale (share of the economy, jobs) and the latest trend, with dates.
-- A reader comparing France with Germany, where the same industry grew.
+  scale (share of value added and of jobs) and the latest trend, with dates.
+- A reader comparing France with Germany, where car manufacturing value added
+  grew in current prices between 1995 and 2024.
 - A reviewer reading the code, who should find the definitions (value added,
-  NACE codes), the update lags and the confidentiality rules documented.
+  NACE codes), the update lags and the flag rules documented.
 
 ## 5. Definitions
 
@@ -51,11 +54,22 @@ industry, the long trend, the latest months and a comparison with neighbours.
   all industries' VA is the gross value added (GVA) of the economy. GDP equals
   GVA plus taxes on products minus subsidies, so the page speaks of
   "part de la valeur ajoutée", never "part du PIB".
-- **Shares** are computed from current prices, because a share compares values
-  of the same year.
+- **Shares** are computed in Silver from values in current prices (million
+  euros), the industry divided by `TOTAL` for the same country and year.
+- **Price effect:** prices of manufactured goods rise more slowly than those
+  of services. A manufacturing share in current prices can therefore fall
+  while output in volume is stable. The notes say so and point to the output
+  index ([ADR 0015](../adr/0015-monthly-output-index-as-fresh-signal.md)) for
+  volume.
 - **Car manufacturing** is NACE Rev. 2 division C29, "Manufacture of motor
-  vehicles, trailers and semi-trailers". It includes parts and equipment
-  makers classified in C29.
+  vehicles, trailers and semi-trailers", including parts makers classified in
+  C29. Its employment excludes agency workers, who are counted in services
+  (N78).
+- **Sector names** are the official A*10 labels. `O-Q` is "administration
+  publique, enseignement, santé humaine et action sociale" (public and
+  private). `L`, real estate, includes the rent that owners living in their
+  home would pay (imputed rent), which explains most of its size; the chart
+  note says so.
 
 ## 6. Requirements
 
@@ -63,48 +77,54 @@ industry, the long trend, the latest months and a comparison with neighbours.
 
 | ID | Requirement |
 |---|---|
-| D1 | Broad sectors come from Eurostat `nama_10_a10` (A*10 breakdown, GVA, current prices, % of total), France and EU27, from 1995 ([ADR 0014](../adr/0014-value-added-from-eurostat-national-accounts.md)). |
-| D2 | Car manufacturing VA comes from `nama_10_a64` (C29 and TOTAL, current prices, million euros); the share is computed in Silver and checked against the published total. Countries: FR, DE, ES, IT. |
-| D3 | Car manufacturing employment comes from `nama_10_a64_e` (C29, persons employed, thousands), same countries. |
-| D4 | Monthly output comes from `sts_inpr_m` (C29, seasonally and calendar adjusted, index 2021 = 100), France ([ADR 0015](../adr/0015-monthly-output-index-as-fresh-signal.md)). |
-| D5 | Eurostat flags are kept: `p` is shown as provisional, `b` opens a new chart segment, `c`/`C` (confidential) is shown as "non publié", never as zero or as a gap filled by interpolation. |
-| D6 | Every series keeps its Eurostat `updated` timestamp, shown next to the chart, because the annual detail by industry lags by about a year and the monthly index by about two months. |
-| D7 | Quality checks block publication when: the A*10 shares of a year do not sum to 100 ± 0.5; a C29 share is computed from a total of another unit or year; a country is missing for a year where the others are present without a confidentiality flag. |
+| D1 | Broad sectors come from Eurostat `nama_10_a10` (GVA, current prices, million euros, every A*10 code and `TOTAL`), France and EU27, from 1995 ([ADR 0014](../adr/0014-value-added-from-eurostat-national-accounts.md)). |
+| D2 | Car manufacturing VA comes from `nama_10_a64` (C29 and `TOTAL`, current prices, million euros), FR, DE, ES, IT, from 1995. |
+| D3 | Employment comes from `nama_10_a64_e` (C29 and `TOTAL`, persons employed, thousands), same countries and years. The chart shows the C29 share of total employment; headcounts are in the table. |
+| D4 | Monthly output comes from `sts_inpr_m` (C29, seasonally and calendar adjusted, index 2021 = 100), France, from January 2015 ([ADR 0015](../adr/0015-monthly-output-index-as-fresh-signal.md)). |
+| D5 | These series go through a new multi-dimension JSON-stat parser that keeps periods without a value and their flags, and through the break logic used for context series (`_eurostat_segments`). Flags are matched without regard to case, so `C` is labelled "confidentiel" like `c` (with a test). Provisional values are labelled; a break opens a new chart segment; a confidential value is shown as "non publié", never as zero or interpolated. |
+| D6 | Every row keeps the Eurostat `updated` timestamp of its dataset, shown in the source note: the annual detail by industry lags by about a year, the monthly index by about two months. |
+| D7 | Quality checks block publication when: the A*10 sectors of a country and year (without `C`, which is part of `B-E`, and without `TOTAL`) differ from `TOTAL` by more than 0.1 %, the rounding of values published to 0.1 million euros; a share is computed from an industry and a total of different country, year or unit; a value is missing without a flag inside a country's own published range. A country whose latest year is not yet published is not an error: each country is shown up to its own last year. |
+| D8 | Rows for DE, ES and IT carry `comparability` and `source_entity` like the International page rows; all four countries follow the same regulation (ESA 2010), so they are `comparable`. |
 
 ### Page
 
 | ID | Requirement |
 |---|---|
-| P1 | Two new sections in the existing `economie` page, after `indicateurs`: `secteurs` and `automobile`. No new tab ([ADR 0013](../adr/0013-sector-sections-in-economy-page.md)). |
+| P1 | Two new sections in the existing `economie` page, after `indicateurs`: `secteurs` and `automobile`, each with a control that keeps its selection in the URL ([ADR 0013](../adr/0013-sector-sections-in-economy-page.md)). |
 | P2 | `secteurs`: a bar chart of the latest year's shares, sorted, with the 1995 share marked on each bar; a sector selector that shows its share over time, France and EU27. Table and CSV export. |
-| P3 | `automobile`: three charts, each with its own unit and axis: C29 share of VA (FR, DE, ES, IT); C29 employment (FR, with DE, ES, IT as a selectable comparison); monthly output index (FR, last 36 months, with its annual average line). |
-| P4 | A short note on `automobile` states the scope: division C29 only; the Insee filière figure and where it comes from; why brand market shares are not shown. |
+| P3 | `automobile`: three charts, each with its own unit and axis: C29 share of value added (FR, DE, ES, IT on one axis, all in %); C29 share of employment (same countries); monthly output index (FR, last 36 months; an average line for each full calendar year in the window, none for part-years). Table and CSV export for each chart. |
+| P4 | A short note on `automobile` states the scope: division C29 only, the price effect, agency workers excluded, the Insee filière figure in Insee's own words, and why brand market shares are not shown. |
 | P5 | Titles are neutral and descriptive ("Part de la fabrication automobile dans la valeur ajoutée"), with the period in the subtitle. No "collapse" or "record" wording. |
-| P6 | Home page: no new card in the first version (owner decision, see section 9). |
+| P6 | "Voir aussi" links both ways with International › economy, whose World Bank indicators give industry, services and agriculture as a share of GDP (ISIC, another source): the note explains why the figures differ. |
+| P7 | Home page: no new card in the first version (owner decision, see section 9). |
+| P8 | The CSV exports keep `status`, `break_id` and `source_release`. |
 
 ### Non-functional
 
 - Gold only at runtime; the Pi serves the pages without calling Eurostat.
-- Tests run without network access, with small JSON-stat fixtures.
-- The demo holds every row of these series (they are small: a few thousand
-  rows at most).
+- Tests run without network access, with small JSON-stat fixtures frozen from
+  the 2027-01-01 responses.
+- Series are not told apart by colour alone (markers or direct labels); the
+  tables are the text alternative of the charts.
+- The demo holds every row of these series (a few thousand rows at most).
 
 ## 7. Milestones (one PR each)
 
 | Milestone | Content | Done when |
 |---|---|---|
 | M1 | PRD and ADRs | Merged after review. |
-| M2 | Fetch, Bronze, Silver and Gold for D1–D4, quality checks D7, catalogue entries | Gold reproduces the figures in the ADR 0014 and 0015 notes (FR C29 share 2024: 0.57 %; Oct 2026 index: 98.7); checks fail on bad fixtures. |
-| M3 | Sections `secteurs` and `automobile` | Smoke test; layout checked at 1366 px and 390 px; navigation still on one line. |
+| M2 | Multi-dimension parser, fetch, Bronze, Silver and Gold for D1–D4, quality checks D7, catalogue entries | From the fixtures frozen on 2027-01-01, Gold reproduces the figures of the ADR 0014 and 0015 context sections; checks fail on bad fixtures. Results in ADR 0014 and 0015 implementation notes. |
+| M3 | Sections `secteurs` and `automobile`, "voir aussi" links | Smoke test; layout checked at 1366 px and 390 px; navigation still on one line. |
 | M4 | Docs and demo | Indicator catalogue, data coverage, README coverage row, sources page, demo fixture. |
 | M5 (later) | Origin of cars sold | Only once a reusable source is confirmed ([ADR 0016](../adr/0016-origin-of-cars-sold.md)). |
 
 ## 8. Success measures
 
-- Each value shown has its year, unit, source and Eurostat update date on
-  hover or in the source note.
-- The France C29 share can be rebuilt by hand from the two Eurostat figures.
-- A confidential EU figure is never displayed as a number.
+- Each value shown has its year, unit, status, source and Eurostat update date
+  on hover or in the source note.
+- The France C29 share can be rebuilt by hand from the two Eurostat figures in
+  the table.
+- A value flagged confidential is never displayed as a number.
 
 ## 9. Open questions for the owner
 

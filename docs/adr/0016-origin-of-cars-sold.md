@@ -6,21 +6,23 @@
 ## Context
 The owner wants to see the part of French groups (Renault, Stellantis) and the
 rise of Chinese brands. Three different measures are often mixed:
-1. **Brand of the cars sold in France.** Figures exist (Renault group 26.4 %
-   and Stellantis 25.8 % of new cars in 2025; Chinese brands about 4.8 % in the
-   first half of 2026, 10.8 % in November 2026), but they come from PFA,
-   AAA Data and the press. The SDES open data on registrations gives totals
-   and energy types, not brands, as far as checked on 2027-01-01. PFA puts
-   most Chinese brands under "Autres".
+1. **Brand of the cars sold in France.** Figures are published by the
+   manufacturers' association PFA with AAA Data and quoted by the press (for
+   2025, Renault group 26.4 % and Stellantis 25.8 % of new passenger cars,
+   reported on 1 January 2026). Shares of "Chinese brands" in the press use
+   different lists of brands and periods, so they are not quoted here. PFA
+   puts most Chinese brands under "Autres". The SDES open data on
+   registrations gives totals and energy types, not brands, as far as checked
+   on 2027-01-01.
 2. **Cars built in France**, whatever the brand (PFA: about 1.46 million
    vehicles in 2025). A French brand is not a car built in France: many
    Peugeots are built in Spain, Slovakia or Morocco, and Stellantis is
    registered in the Netherlands.
-3. **Imports by partner country** (Eurostat Comext, HS 8703, open). France
-   imported 15 M€ of cars directly from China in 2019 and 349 M€ in 2025,
-   against 10.4 G€ from Germany. Cars shipped through a port in another member
-   state are recorded as imports from that state, so this understates Chinese
-   origin.
+3. **Imports by partner country** (Eurostat Comext, HS 8703, open; update of
+   16 December 2026). Imports declared in France with China as country of
+   origin were worth 15 M€ in 2019 and 349 M€ in 2025, against 10.4 G€ of
+   imports from Germany in 2025. Cars cleared in another member state arrive
+   as intra-EU trade from that state, so this understates Chinese origin.
 
 ## Decision
 - Leave brand shares out of the first version. Do not scrape press releases

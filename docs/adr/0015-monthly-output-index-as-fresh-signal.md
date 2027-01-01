@@ -6,23 +6,26 @@
 ## Context
 The owner wants the latest data. Annual value added by industry stops at
 2024 (ADR 0014). The industrial production index by industry is monthly and
-published about two months after the month: on 2027-01-01, Eurostat
-`sts_inpr_m` for France C29 (seasonally and calendar adjusted, 2021 = 100)
-runs to October 2026 (98.7; 101.8 in October 2025; low of 92.3 in August
-2026). Insee computes this index; Eurostat republishes it.
+published about two months after the month. Insee computes it; Eurostat
+republishes it in `sts_inpr_m`. Checked on 2027-01-01 (update of 17 December
+2026), France C29, seasonally and calendar adjusted, 2021 = 100: 101.8 in
+October 2025, 92.3 in August 2026 (lowest since April 2022), 98.7 in October
+2026, the last month published.
 
 ## Decision
-- Use `sts_inpr_m` with `nace_r2=C29`, `s_adj=SCA`, `unit=I21`, `geo=FR`.
-- Chart the last 36 months on their own axis, with each year's average as a
-  reference line, and the month of the last value in the subtitle.
+- Use `sts_inpr_m` with `nace_r2=C29`, `s_adj=SCA`, `unit=I21`, `geo=FR`,
+  kept in Bronze from January 2015.
+- Chart the last 36 months on their own axis, with the month of the last value
+  in the subtitle, and an average line for each full calendar year in the
+  window. A part-year gets no average line.
 - Never draw the index on the same axis as value added or employment, and
   never convert it into euros.
 
 ## Consequences
 - The page can answer "what happened this year" months before the annual
   accounts.
-- Monthly values are revised; the source note says so, and the value of the
-  last month is labelled provisional when Eurostat flags it.
+- Monthly values are revised; the source note says so, and a value flagged
+  provisional is labelled.
 
 ## Alternatives considered
 - **Registrations (car sales in France):** measure demand, including imports,

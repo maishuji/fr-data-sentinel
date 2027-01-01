@@ -7,47 +7,64 @@
 The size of a sector is measured by its value added (output minus purchased
 inputs), from the national accounts. Insee publishes them for France; Eurostat
 publishes the same French figures, transmitted by Insee, together with the
-other EU countries, in one API the project already uses (ADR 0001).
+other EU countries (same regulation, ESA 2010), in an API the project already
+uses (ADR 0001).
 
-Checked on 2027-01-01 (Eurostat updates of 17 to 23 December 2026):
-- `nama_10_a10` (10 broad sectors, % of total GVA) covers France and EU27
-  from 1995 to 2025. The codes are `A`, `B-E`, `C`, `F`, `G-I`, `J`, `K`, `L`,
-  `M_N`, `O-Q`, `R-U`; `C` (manufacturing) is part of `B-E` (industry).
-- `nama_10_a64` (64 industries) gives C29 for France up to 2024; 2025 is not
-  published yet. France C29: 16 457 M€ of 1 373 817 M€ in 2001 (1.20 %),
-  14 904 M€ of 2 624 893 M€ in 2024 (0.57 %).
+Checked on 2027-01-01 (Eurostat updates of 2 to 23 December 2026; `p` means
+provisional):
+- `nama_10_a10` (10 broad sectors) covers France and EU27 from 1995 to 2025
+  (France from 1975). The codes are `TOTAL`, `A`, `B-E`, `C`, `F`, `G-I`, `J`,
+  `K`, `L`, `M_N`, `O-Q`, `R-U`; `C` (manufacturing) is part of `B-E`
+  (industry). In million euros, the ten sectors without `C` add up to `TOTAL`
+  in every country and year (largest gap 0.00001 %).
+- `nama_10_a64` (64 industries) gives C29 for France from 1993 to 2024; 2025
+  is not published yet. France C29: 12 716 M€ of 1 090 855 M€ in 1995
+  (1.17 %), 14 904 M€ (p) of 2 624 893 M€ (p) in 2024 (0.57 %).
 - EU27 C29 is flagged `C` (confidential) from 2015, because some member
   states do not publish it.
-- `nama_10_a64_e` gives C29 employment: France 203 000 persons in 2000,
-  101 000 in 2024.
+- `nama_10_a64_e` gives C29 employment: France 198 600 persons in 1995,
+  100 900 (p) in 2024.
+- World Bank indicators on the International page give industry, services
+  and agriculture as a share of GDP, in ISIC and from another compiler; they
+  differ from these shares of value added.
 
 ## Decision
-- Use Eurostat as the single publisher for these series: `nama_10_a10`
-  (`na_item=B1G`, `unit=PC_TOT`) for broad sectors, FR and EU27;
-  `nama_10_a64` (`B1G`, `CP_MEUR`, `nace_r2=C29,TOTAL`) and
-  `nama_10_a64_e` (`EMP_DC`, `THS_PER`, `nace_r2=C29`) for FR, DE, ES, IT.
-- Compute the C29 share in Silver from C29 and TOTAL of the same country,
-  year and unit. Keep both inputs in Gold so a reader can rebuild the share.
-- Do not chart `C` next to the other A*10 sectors as if it were one more
-  slice: it is drawn as part of industry, and the sum check (PRD D7) excludes
-  it.
-- Label every chart "part de la valeur ajoutée", not "part du PIB".
-- Confidential values stay in Silver as missing with the flag, and are shown
-  as "non publié". EU27 is not shown in the car charts.
+- Use Eurostat as the single publisher for these series, all in current
+  prices (`unit=CP_MEUR`, `na_item=B1G`) or persons (`EMP_DC`, `THS_PER`):
+  `nama_10_a10`, every code, FR and EU27; `nama_10_a64` and `nama_10_a64_e`,
+  `nace_r2=C29,TOTAL`, FR, DE, ES, IT; from 1995.
+- Compute every share in Silver from the industry and `TOTAL` of the same
+  country, year and unit. Keep both inputs in Gold so a reader can rebuild the
+  share.
+- Draw `C` as part of industry, not as one more slice; the sum check (PRD D7)
+  leaves it out.
+- Label every chart "part de la valeur ajoutée", not "part du PIB", and link
+  the International indicators with a note on the difference.
+- Parse the responses with a new multi-dimension JSON-stat parser (the
+  existing one accepts one value per dimension); it keeps missing periods and
+  their flags. Confidential values are shown as "non publié". EU27 is not
+  shown in the car charts.
+- Rows for DE, ES and IT carry `comparability` and `source_entity`, as the
+  International rows do.
 
 ## Consequences
-- The annual car figures lag by about a year; the monthly index
-  (ADR 0015) gives the recent trend.
-- Revisions: Eurostat revises recent years; each Gold release keeps the
-  `updated` timestamp, and provisional values are labelled.
+- The annual car figures lag by about a year; the monthly index (ADR 0015)
+  gives the recent trend.
+- Shares in current prices include a price effect: manufacturing prices rise
+  more slowly than service prices. The notes say so.
+- Eurostat revises recent years; each Gold release keeps the `updated`
+  timestamp, and provisional values are labelled.
 - Insee's long series since 1949 is not used in the first version (PRD open
   question 4).
 
 ## Alternatives considered
 - **Insee national accounts files:** same French figures, longer history, but
   one more parser and no neighbour countries.
-- **Insee "filière automobile" survey (1.1 % of GDP):** wider scope including
-  suppliers from other industries, but published for a few years only; cited
-  in a note (PRD P4).
+- **Published percentages (`unit=PC_TOT`):** simpler, but rounded to one
+  decimal and not available for C29; computing every share the same way keeps
+  one method and an exact sum check.
+- **Insee "filière automobile" survey:** wider scope including suppliers
+  from other industries, but a survey for a few years only; cited in a note
+  (PRD P4).
 - **Chain-linked volumes:** right for growth rates, wrong for shares (volumes
-  of different industries do not add up). Possibly later for a growth chart.
+  of different industries do not add up).

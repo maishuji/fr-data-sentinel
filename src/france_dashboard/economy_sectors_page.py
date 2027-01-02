@@ -89,7 +89,8 @@ def _with_segments(rows: pd.DataFrame) -> pd.DataFrame:
     rows["_year"] = pd.to_numeric(period.str[:4], errors="coerce")
     months = pd.to_numeric(period.str[5:7], errors="coerce").fillna(0)
     step = rows["_year"] * 12 + months if period.str.len().gt(4).any() else rows["_year"]
-    breaks = rows["break_id"].fillna("").astype(str).ne("") | step.diff().gt(1)
+    rows["_skipped"] = step.diff().gt(1)
+    breaks = rows["break_id"].fillna("").astype(str).ne("") | rows["_skipped"]
     rows["_segment"] = breaks.cumsum()
     return rows
 
@@ -162,7 +163,7 @@ def build_sector_trend(data: pd.DataFrame, code: str):
     rows = _rows(data, SECTOR_SHARE)
     rows = _drawn(rows[rows["category"].eq(code)])
     figure = go.Figure()
-    years = []
+    years, skipped = [], False
     for style, (geography_id, name) in enumerate(((FRANCE, "France"), (EUROPE, "Union européenne (27 pays)"))):
         series = _with_segments(rows[rows["geography_id"].eq(geography_id)])
         if series.empty:
@@ -170,10 +171,11 @@ def build_sector_trend(data: pd.DataFrame, code: str):
         add_line(figure, series, name=name, unit="%", digits=1, style=style, legend=True, segment="_segment",
                  value_name="Part")
         years.extend(series.loc[series["value"].notna(), "_year"])
+        skipped |= bool(series["_skipped"].any())
     if not years:
         return empty_figure(title, EMPTY_MESSAGE)
     first, last = int(min(years)), int(max(years))
-    base_figure(figure, title, f"{first}–{last}, en % de la valeur ajoutée, prix courants" + _gap_note(rows))
+    base_figure(figure, title, f"{first}–{last}, en % de la valeur ajoutée, prix courants" + _gap_note(rows, skipped))
     year_axis(figure, years)
     figure.update_yaxes(title="% de la valeur ajoutée", rangemode="tozero")
     return figure
@@ -199,8 +201,9 @@ def sector_table(data: pd.DataFrame):
                     className="fdv-table-scroll")
 
 
-def _gap_note(rows: pd.DataFrame) -> str:
-    return " · valeurs non publiées laissées vides" if rows["value"].isna().any() else ""
+def _gap_note(rows: pd.DataFrame, skipped: bool = False) -> str:
+    note = " · valeurs non publiées laissées vides" if rows["value"].isna().any() else ""
+    return note + (" · périodes absentes non reliées" if skipped else "")
 
 
 def _latest_release(data: pd.DataFrame, indicator_id: str) -> str:
@@ -243,7 +246,7 @@ def build_car_share_figure(data: pd.DataFrame, indicator_id: str, comparison: st
     rows = _rows(data, indicator_id)
     rows = _drawn(rows[rows["category"].eq(CAR_INDUSTRY) & rows["geography_id"].isin(_countries(comparison))])
     figure = go.Figure()
-    years = []
+    years, skipped = [], False
     for style, geography_id in enumerate(_countries(comparison)):
         series = _with_segments(rows[rows["geography_id"].eq(geography_id)])
         if series.empty:
@@ -252,11 +255,12 @@ def build_car_share_figure(data: pd.DataFrame, indicator_id: str, comparison: st
         add_line(figure, series, name=name, unit="%", digits=2, style=style, legend=True, segment="_segment",
                  value_name="Part")
         years.extend(series.loc[series["value"].notna(), "_year"])
+        skipped |= bool(series["_skipped"].any())
     if not years:
         return empty_figure(title, EMPTY_MESSAGE)
     first, last = int(min(years)), int(max(years))
     subtitle = f"Division C29, {first}–{last}, en {unit}{prices} · chaque pays jusqu’à sa dernière année publiée"
-    subtitle += _gap_note(rows)
+    subtitle += _gap_note(rows, skipped)
     base_figure(figure, title, subtitle)
     year_axis(figure, years)
     figure.update_yaxes(title=unit, rangemode="tozero")
@@ -304,7 +308,7 @@ def build_car_index_figure(data: pd.DataFrame):
     last = rows.iloc[-1]
     base_figure(figure, title, "Indice de volume, base 100 en 2021, corrigé des variations saisonnières et des jours "
                 f"ouvrables · {french_period(rows['period'].iloc[0])} à {french_period(last['period'])}"
-                + _gap_note(rows))
+                + _gap_note(rows, bool(rows["_skipped"].any())))
     ticks = [month for month in rows["_month"] if month.month in (1, 7)]
     figure.update_xaxes(title=None, tickvals=ticks,
                         ticktext=[f"{SHORT_MONTHS[month.month - 1]} {month.year}" for month in ticks])

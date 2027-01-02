@@ -79,10 +79,17 @@ def _drawn(rows: pd.DataFrame) -> pd.DataFrame:
 
 
 def _with_segments(rows: pd.DataFrame) -> pd.DataFrame:
-    """Sort by period and number the segments: a break starts a new one."""
+    """Sort by period and number the segments: a break or a skipped year or month starts a new one.
+
+    Full Gold never skips a period (the pipeline refuses unflagged gaps), but the demo keeps 1995 and
+    the years from 2015 only: the line must not join them.
+    """
     rows = rows.sort_values("period").copy()
-    rows["_year"] = pd.to_numeric(rows["period"].astype(str).str[:4], errors="coerce")
-    breaks = rows["break_id"].fillna("").astype(str).ne("")
+    period = rows["period"].astype(str)
+    rows["_year"] = pd.to_numeric(period.str[:4], errors="coerce")
+    months = pd.to_numeric(period.str[5:7], errors="coerce").fillna(0)
+    step = rows["_year"] * 12 + months if period.str.len().gt(4).any() else rows["_year"]
+    breaks = rows["break_id"].fillna("").astype(str).ne("") | step.diff().gt(1)
     rows["_segment"] = breaks.cumsum()
     return rows
 

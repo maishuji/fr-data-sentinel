@@ -106,7 +106,9 @@ industry, the long trend, the latest months and a comparison with neighbours.
   the 2027-01-01 responses.
 - Series are not told apart by colour alone (markers or direct labels); the
   tables are the text alternative of the charts.
-- The demo holds every row of these series (a few thousand rows at most).
+- The demo keeps 1995 and the years from 2015 for the annual series, and the months from January 2023 for
+  the index, to stay under its 3 MB limit; `selection_rules` in `demo/gold/manifest.json` is the reference.
+  The charts never join the years it skips.
 
 ## 7. Milestones (one PR each)
 

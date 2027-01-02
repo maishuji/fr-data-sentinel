@@ -11,7 +11,7 @@ and recorded offenses are not all crime.
 
 | Page | Headline measures | Supporting views |
 | --- | --- | --- |
-| Economy and public finances | Real GDP per capita; employment; unemployment; HICP inflation; public debt/GDP | None |
+| Economy and public finances | Real GDP per capita; employment; unemployment; HICP inflation; public debt/GDP | None (sector views added later: [economy sector indicators](#economy-sector-indicators)) |
 | Population and migration | Immigrant share; foreign-national share; first residence titles; valid-title stock | Immigrant and foreign-national counts |
 | Safety | SSMSI recorded-offense categories with counts and compatible rates; recorded homicide victims per 100,000 inhabitants | Victims and persons “mis en cause” by French/foreign nationality |
 | Social assistance — RSA | Share of the resident population covered by RSA | Covered-person count; adult-beneficiary profiles; ten-year year-end presence and seniority; annual RSA exit share |
@@ -177,17 +177,17 @@ indicator's contract is in `src/france_dashboard/catalog.py`.
 | `economy_sector_value_added_share` | `nama_10_a10` | Share of an A*10 sector in gross value added, current prices |
 | `car_industry_value_added_share` | `nama_10_a64` | Share of division C29 in gross value added, current prices |
 | `car_industry_employment_share` | `nama_10_a64_e` | Share of division C29 in total employment (persons) |
-| `car_industry_production_index` | `sts_inpr_m` | Volume of C29 output, 2021 = 100, seasonally adjusted |
+| `car_industry_production_index` | `sts_inpr_m` | Volume of C29 output, 2021 = 100, seasonally and calendar adjusted |
 
 - **Same country, same year.** Each share divides the industry by the total
   (`TOTAL`) of the same country, year and release; the row keeps both in
   `count` and `denominator_value`, and the flags of the total in
   `denominator_status`.
-- **Partition.** The ten A*10 sectors add up to the total within 0.1 %;
-  manufacturing (`C`) is part of industry (`B-E`) and is not added again.
+- **Partition.** Publication is blocked unless the ten A*10 sectors add up
+  to the total within 0.1 %; manufacturing (`C`) is part of industry (`B-E`) and is not added again.
 - **Missing values.** A value absent from the source is kept only when a flag
-  explains it (confidential, not available, not applicable); a provisional or
-  break flag never excuses a gap. A break opens a new segment on the charts.
+  explains it (the five flags listed in PRD D5, such as confidential or not
+  available); a provisional or break flag never excuses a gap. A break opens a new segment on the charts.
 - **Not GDP, not volume.** Value added excludes net taxes on products, and a
   share at current prices can fall while output holds. The monthly index is a
   volume, not a share.

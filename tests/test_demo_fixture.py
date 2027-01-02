@@ -40,6 +40,8 @@ points = {
     "housing_ranking": app.update_housing_prices("house", "median", "2025", "DEP")[1],
     "housing_tax": app.update_housing_tax("FR")[0],
     "housing_comparison": app.housing_page.build_comparison_figure(data),
+    "sector_bars": app.sectors_page.build_sector_bars(data),
+    "car_index": app.sectors_page.build_car_index_figure(data),
 }
 print(json.dumps({
     "rows": len(data),
@@ -127,6 +129,16 @@ class DemoBuilderTests(unittest.TestCase):
             "value": ["1", "2", "3", "4", "5", "6", "7"],
         })
         self.assertEqual(select_demo_rows(gold)["value"].tolist(), ["1", "2", "4", "6", "7"])
+
+    def test_sector_series_keep_1995_and_the_last_decade(self):
+        gold = pd.DataFrame({
+            "source_id": ["eurostat_sector_value_added"] * 3 + ["eurostat_car_employment", "eurostat_car_production_index",
+                                                                 "eurostat_car_production_index"],
+            "geography_id": ["FR"] * 6,
+            "period": ["1995", "2005", "2015", "2024", "2022-12", "2023-01"],
+            "value": ["1", "2", "3", "4", "5", "6"],
+        })
+        self.assertEqual(select_demo_rows(gold)["value"].tolist(), ["1", "3", "4", "6"])
 
     def test_rebuilding_from_the_sample_is_reproducible(self):
         with tempfile.TemporaryDirectory() as temporary:

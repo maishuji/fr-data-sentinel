@@ -109,7 +109,9 @@ the choices are in the [economy sectors PRD](prd/economy-sectors.md).
 - **Industrie automobile:** the share of the manufacture of motor vehicles
   (division C29) in value added and in employment, 1995–2024, for France,
   Germany, Spain and Italy; the monthly output index of C29 in France,
-  2021 = 100, seasonally adjusted, January 2015 to October 2026.
+  2021 = 100, seasonally and calendar adjusted: the chart shows the last 36
+  months, the CSV every month from January 2015, about two months after the
+  month.
 
 What it does not cover:
 
@@ -119,7 +121,8 @@ What it does not cover:
   agency workers, who are counted in employment services (N78).
 - Brand or company shares, and the origin of cars sold: no reusable open
   source yet ([ADR 0016](adr/0016-origin-of-cars-sold.md)).
-- The EU27 C29 aggregate, flagged confidential by Eurostat from 2015.
+- The EU27 C29 aggregate: it is not fetched, because Eurostat flags it
+  confidential from 2015 ([ADR 0014](adr/0014-value-added-from-eurostat-national-accounts.md)).
 
 Sources: Eurostat `nama_10_a10`, `nama_10_a64`, `nama_10_a64_e` and
 `sts_inpr_m`, under the Eurostat reuse policy.

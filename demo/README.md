@@ -19,7 +19,9 @@ exclusion.
   cautious choice, not a legal conclusion.
 - **Reduced:** regional recorded crime covers France, Île-de-France and
   Provence-Alpes-Côte d'Azur; Camme starts in January 2020; international
-  series start in 2018 for a subset of countries.
+  series start in 2018 for a subset of countries; the sector and car series
+  keep 1995 and the years from 2015, and the monthly car index starts in
+  January 2023.
 
 **Logement** has France figures for every year, 2022–2025, so the headline,
 the tax chart and the comparison work for any year. Region and department

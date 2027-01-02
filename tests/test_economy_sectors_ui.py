@@ -113,6 +113,16 @@ class CarSectionTests(unittest.TestCase):
         figure = page.build_car_share_figure(self.data, page.CAR_VALUE_ADDED_SHARE, "voisins")
         self.assertEqual(len([trace for trace in figure.data if trace.name == "Italie"]), 2)
 
+    def test_a_skipped_year_is_not_joined(self):
+        # The demo keeps 1995 and the years from 2015 only.
+        period = pd.to_numeric(self.data["period"], errors="coerce")
+        data = self.data[~period.between(1996, 2014)]
+        figure = page.build_car_share_figure(data, page.CAR_VALUE_ADDED_SHARE, "france")
+        self.assertEqual([list(trace.x) for trace in figure.data][0], [1995])
+        self.assertEqual(len(figure.data), 2)
+        trend = page.build_sector_trend(data, "B-E")
+        self.assertEqual(len([trace for trace in trend.data if trace.name == "France"]), 2)
+
     def test_france_alone(self):
         figure = page.build_car_share_figure(self.data, page.CAR_EMPLOYMENT_SHARE, "france")
         self.assertEqual({trace.name for trace in figure.data}, {"France"})

@@ -106,7 +106,8 @@ def methods_layout(data: pd.DataFrame, indicators: dict, metadata: dict[str, str
                     "Cette version affiche un extrait de valeurs réelles, copiées sans modification. Rien n’est simulé. "
                     "Les sources dont les conditions de réutilisation sont restrictives ou incertaines en sont absentes : FMI, OCDE (PISA), UNESCO, "
                     "deux séries de l’OMS et plusieurs séries taïwanaises. Les faits enregistrés ne couvrent que la France et deux régions, "
-                    "les comparaisons internationales commencent en 2018 et l’enquête Camme en janvier 2020.",
+                    "les comparaisons internationales commencent en 2018 et l’enquête Camme en janvier 2020. "
+                    "Les séries par secteur gardent 1995 et les années depuis 2015, l’indice automobile commence en janvier 2023.",
                     style={**text, "marginBottom": 0},
                 ),
             ],

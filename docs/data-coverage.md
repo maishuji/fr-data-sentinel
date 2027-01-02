@@ -110,8 +110,8 @@ the choices are in the [economy sectors PRD](prd/economy-sectors.md).
   (division C29) in value added and in employment, 1995–2024, for France,
   Germany, Spain and Italy; the monthly output index of C29 in France,
   2021 = 100, seasonally and calendar adjusted: the chart shows the last 36
-  months, the CSV every month from January 2015, about two months after the
-  month.
+  months, the CSV every month from January 2015; each month is published
+  about two months later.
 
 What it does not cover:
 

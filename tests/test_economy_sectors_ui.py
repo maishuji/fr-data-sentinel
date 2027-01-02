@@ -122,6 +122,13 @@ class CarSectionTests(unittest.TestCase):
         self.assertEqual(len(figure.data), 2)
         trend = page.build_sector_trend(data, "B-E")
         self.assertEqual(len([trace for trace in trend.data if trace.name == "France"]), 2)
+        self.assertIn("périodes absentes non reliées", trend.layout.meta["subtitle"])
+        self.assertNotIn("absentes", page.build_sector_trend(self.data, "B-E").layout.meta["subtitle"])
+
+    def test_a_skipped_month_is_not_joined(self):
+        data = self.data[~(self.data["indicator_id"].eq(page.CAR_PRODUCTION_INDEX) & self.data["period"].eq("2025-05"))]
+        figure = page.build_car_index_figure(data)
+        self.assertEqual(len([trace for trace in figure.data if trace.legendgroup != "average"]), 2)
 
     def test_france_alone(self):
         figure = page.build_car_share_figure(self.data, page.CAR_EMPLOYMENT_SHARE, "france")
